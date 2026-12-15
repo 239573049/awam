@@ -110,6 +110,12 @@ public class NativeIntegrationTests
         Assert.True(snap.CpuPerCore.Length > 0);
         Assert.True(snap.MemoryTotalBytes > 0);
         Assert.True(snap.MemoryUsedBytes > 0 && snap.MemoryUsedBytes <= snap.MemoryTotalBytes);
+        var self = snap.FindProcess(Environment.ProcessId);
+        Assert.NotNull(self);
+        Assert.True(self!.Value.CommitBytes > 0);
+        Assert.True(self.Value.EffectivePrivateWorkingSetBytes > 0);
+        Assert.True(self.Value.EffectivePrivateWorkingSetBytes <= self.Value.WorkingSetBytes);
+        Assert.True(self.Value.CommitBytes >= self.Value.EffectivePrivateWorkingSetBytes);
         Assert.True(snap.TotalThreads > 0);
         Assert.True(snap.TotalHandles > 0);
         Assert.InRange(snap.CpuPercent, 0, 100);
@@ -223,6 +229,7 @@ public class StoreTests
         using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
         Assert.False(store.Snapshot.Peek().IsEmpty);
         Assert.True(store.IsDemo.Peek());
+        Assert.True(store.IsLight.Peek());
         Assert.Equal(ProcessSortColumn.Name, store.SortColumn.Peek());
         Assert.False(store.SortDescending.Peek());
 
@@ -245,10 +252,10 @@ public class StoreTests
         store.SelectProcess(12120);
         Assert.Equal(0, store.SelectedPid.Peek());
 
-        store.IsLight.Value = true;
+        store.IsLight.Value = false;
         store.SetQuery("x");
         store.ResetUiDefaults();
-        Assert.False(store.IsLight.Peek());
+        Assert.True(store.IsLight.Peek());
         Assert.Equal(string.Empty, store.Query.Peek());
         Assert.Equal(ProcessViewMode.Applications, store.ViewMode.Peek());
         Assert.Equal(ProcessSortColumn.Name, store.SortColumn.Peek());

@@ -20,11 +20,11 @@ public sealed partial class SettingsPage : Component
 
         scroll.Children.Add(Card(
             "外观与主题",
-            "行内样式变量控制整套配色。切换主题不会重建监控引擎，也不会清空进程或历史数据。",
+            "默认浅色主题，可随时切换深色。主窗口使用无系统边框的自绘标题栏与窗口按钮，主题由 CSS 变量控制；切换主题不会重建监控引擎，也不会清空进程或历史数据。",
             [
                 Row("主题", [
                     OptionButton("settings-theme-dark", "深色", !light, () => { if (store.IsLight.Peek()) store.ToggleTheme(); }),
-                    OptionButton("settings-theme-light", "浅色", light, () => { if (!store.IsLight.Peek()) store.ToggleTheme(); }),
+                    OptionButton("settings-theme-light", "浅色（默认）", light, () => { if (!store.IsLight.Peek()) store.ToggleTheme(); }),
                 ]),
             ]));
 
@@ -41,9 +41,9 @@ public sealed partial class SettingsPage : Component
             [
                 Row("采样间隔", intervalButtons),
                 Row("采样控制", [
-                    Ui.Button("settings-pause-toggle", paused ? "恢复采样" : "暂停采样", _ => store.SetPaused(!paused), paused ? "btn primary sm" : "btn sm"),
-                    Ui.Button("settings-sample-now", "立即采样一次", _ => store.RefreshNow(), "btn sm"),
-                    Ui.Button("settings-export-diagnostics", "导出诊断信息", _ => BeginExportDiagnostics(store), "btn sm"),
+                    Ui.IconTextButton("settings-pause-toggle", paused ? UiIcons.Play : UiIcons.Pause, paused ? "恢复采样" : "暂停采样", _ => store.SetPaused(!paused), paused ? "btn primary sm" : "btn sm", iconSize: "12px"),
+                    Ui.IconTextButton("settings-sample-now", UiIcons.Refresh, "立即采样一次", _ => store.RefreshNow(), "btn sm", iconSize: "12px"),
+                    Ui.IconTextButton("settings-export-diagnostics", UiIcons.Download, "导出诊断信息", _ => BeginExportDiagnostics(store), "btn sm", iconSize: "12px"),
                 ]),
                 new Div
                 {
@@ -95,10 +95,10 @@ public sealed partial class SettingsPage : Component
 
         scroll.Children.Add(Card(
             "恢复默认",
-            "恢复深色主题、1 秒采样间隔、按应用分组与名称升序，并清空搜索与当前进程选择。不会修改数据源或系统设置。",
+            "恢复默认浅色主题、1 秒采样间隔、按应用分组与名称升序，并清空搜索、当前进程选择与右键菜单。不会修改数据源或系统设置。",
             [
                 Row("默认偏好", [
-                    Ui.Button("settings-reset", "恢复默认界面偏好", _ => store.ResetUiDefaults(), "btn sm"),
+                    Ui.IconTextButton("settings-reset", UiIcons.Refresh, "恢复默认界面偏好", _ => store.ResetUiDefaults(), "btn sm", iconSize: "12px"),
                 ]),
             ]));
 

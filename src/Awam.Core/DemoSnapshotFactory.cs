@@ -171,16 +171,22 @@ public static class DemoSnapshotFactory
             if (memMb > 0)
                 memMb *= 1.36 + 0.035 * Math.Sin(t * 2 * Math.PI / Math.Max(11, s.Period) + s.Phase) + 0.015 * Hash(i, 9, seed);
             long workingSet = (long)(memMb * 1024.0 * 1024.0);
+            // Deterministic synthetic memory model with three distinct, realistic metrics:
+            // full working set (includes shareable pages), private commit ("提交内存") and private working set
+            // (the summable value shown in the process table). Keeping private WS < commit < full WS also makes
+            // the UI memory explanations and grouping sums testable in demo mode.
+            long commit = (long)(workingSet * 0.92);
+            long privateWorkingSet = (long)(workingSet * 0.76);
             double diskReadShare = diskWeightSum > 0 ? diskRead * diskWeights[i] / diskWeightSum : 0;
             double diskWriteShare = diskWeightSum > 0 ? diskWrite * diskWeights[i] / diskWeightSum : 0;
             long createTime = timestamp.AddHours(-s.StartHoursAgo).ToFileTime();
             double processGpu = gpuWeightSum > 0 ? gpu * gpuWeights[i] / gpuWeightSum * (1.0 + 0.22 * Hash(i, 15, seed)) : 0;
             processes[i] = new ProcessInfo(
                 s.Pid, s.ParentPid, 1, s.Name, meta, s.Category,
-                Math.Round(cpu, 3), workingSet, (long)(workingSet * 0.72),
+                Math.Round(cpu, 3), workingSet, commit,
                 diskReadShare, diskWriteShare,
                 s.Threads, Math.Max(0, (int)(s.Handles * (0.97 + 0.06 * Hash(i, 11, seed)))), s.Priority, createTime,
-                Math.Round(Math.Clamp(processGpu, 0, 100), 3));
+                Math.Round(Math.Clamp(processGpu, 0, 100), 3), privateWorkingSet);
             totalThreads += s.Threads;
             totalHandles += processes[i].Handles;
         }

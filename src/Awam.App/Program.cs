@@ -42,14 +42,23 @@ public sealed class AwamDesktopApplication : Application
         switch (Lifetime)
         {
             case DesktopApplicationLifetime desktop:
-                desktop.MainWindow = new Window(new WindowOptions
+                // Manual without Position lets AwAUI center the window on the monitor using its actual DPI-aware
+                // working area (its CenterScreen path double-applies DPI scaling and can go off-screen at 125%).
+                // 1260x700 logical also fits a 1366x768 work area while remaining comfortable at 125%/150%.
+                var window = new Window(new WindowOptions
                 {
                     Title = "Awam · Awa Task Manager — Argus 复刻验证（AwAUI）",
-                    Size = new Size(1340, 800),
-                })
-                {
-                    Content = new AwamApp(_store, autoStart: _autoStart),
-                };
+                    Size = new Size(1260, 700),
+                    MinWidth = 920,
+                    MinHeight = 600,
+                    Decorations = WindowDecorations.None,
+                    StartupLocation = WindowStartupLocation.Manual,
+                });
+                _store.HostWindow = window;
+                _store.IsMaximized.Value = window.WindowState == WindowState.Maximized;
+                window.StateChanged += w => _store.IsMaximized.Value = w.WindowState == WindowState.Maximized;
+                window.Content = new AwamApp(_store, autoStart: _autoStart);
+                desktop.MainWindow = window;
                 break;
             case SingleViewApplicationLifetime singleView:
                 singleView.MainView = new AwamApp(_store, autoStart: _autoStart);

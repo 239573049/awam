@@ -119,7 +119,9 @@ public class UiInteractionTests
         Assert.Equal("edge", store.Query.Peek());
 
         session.PressKey(PhysicalKey.KeyL, KeyModifiers.Control);
-        Assert.True(store.IsLight.Peek());
+        Assert.True(store.IsLight.Peek()); // session started dark; Ctrl+L toggles to the now-default light theme
+        session.PressKey(PhysicalKey.KeyL, KeyModifiers.Control);
+        Assert.False(store.IsLight.Peek());
         Assert.Equal(0, session.ErrorCount);
     }
 
@@ -140,4 +142,100 @@ public class UiInteractionTests
         Assert.Equal(0, session.ErrorCount);
     }
 
+    [Fact]
+    public void DefaultTheme_IsLight_AndCustomTitleBar_ExposesCaptionButtons()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        Assert.True(store.IsLight.Peek());
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        Assert.NotNull(session.FindById("titlebar"));
+        Assert.NotNull(session.FindById("title-drag"));
+        Assert.NotNull(session.FindById("title-minimize"));
+        Assert.NotNull(session.FindById("title-maximize"));
+        Assert.NotNull(session.FindById("title-close"));
+        Assert.NotNull(session.FindById("refresh-now"));
+        Assert.NotNull(session.FindById("toggle-theme"));
+        Assert.Null(session.FindById("title-minimize")!.GetAttribute("data-noop"));
+        Assert.Equal(0, session.ErrorCount);
+    }
+
+    [Fact]
+    public void ApplicationsView_ParentRow_CarriesAggregatedMemory_AndRightClickMenuWorks()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+
+        var edgeParent = session.Descendants().First(e =>
+            e.GetAttribute("data-app-parent") == "true" && e.GetAttribute("data-process-id") == "11020");
+        Assert.Equal("4", edgeParent.GetAttribute("data-member-count"));
+        long shownMemory = long.Parse(edgeParent.GetAttribute("data-memory-bytes")!, System.Globalization.CultureInfo.InvariantCulture);
+        var snap = store.Snapshot.Peek();
+        long expected = snap.Processes.Where(p => p.Pid is 11020 or 12040 or 13480 or 15120)
+            .Sum(p => p.EffectivePrivateWorkingSetBytes);
+        Assert.Equal(expected, shownMemory);
+        var memoryCell = session.Descendants().First(e => e.GetAttribute("data-memory") == expected.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains("提交内存", memoryCell.GetAttribute("title"));
+
+        // Demo data exposes an explicit simulated leak badge on Teams.
+        Assert.Contains(session.Descendants(), e => e.GetAttribute("data-leak") == "memory" && e.GetAttribute("data-process-id") == "15420");
+
+        session.RightClick(edgeParent);
+        Assert.NotNull(store.ContextMenu.Peek());
+        Assert.NotNull(session.FindById("context-menu"));
+        Assert.NotNull(session.FindById("ctx-kill-all"));
+        Assert.NotNull(session.FindById("ctx-eco"));
+        Assert.NotNull(session.FindById("ctx-copy-name"));
+
+        // Priority submenu expands inline, then choosing a level opens the confirmation modal.
+        session.Click(session.FindById("ctx-priority")!);
+        Assert.True(store.ContextPriorityOpen.Peek());
+        Assert.NotNull(session.FindById("ctx-priority-normal"));
+        session.Click(session.FindById("ctx-priority-normal")!);
+        Assert.Null(store.ContextMenu.Peek());
+        Assert.NotNull(store.Pending.Peek());
+        store.DismissPending();
+        session.Settle(2);
+        Assert.Equal(0, session.ErrorCount);
+    }
+
+    [Fact]
+    public void ContextMenu_CollapseAppParent_AndOutsideClickCloses()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        var parent = session.Descendants().First(e =>
+            e.GetAttribute("data-app-parent") == "true" && e.GetAttribute("data-process-id") == "11020");
+
+        session.RightClick(parent);
+        Assert.NotNull(session.FindById("ctx-collapse"));
+        session.Click(session.FindById("ctx-collapse")!);
+        Assert.Null(store.ContextMenu.Peek());
+        Assert.True(store.IsCollapsed("app:11020"));
+        // Collapsed parent stays visible with aggregate memory; child rows disappear.
+        var collapsed = session.Descendants().First(e => e.GetAttribute("data-process-id") == "11020" && e.GetAttribute("data-app-parent") == "true");
+        Assert.Equal("true", collapsed.GetAttribute("data-collapsed"));
+        Assert.DoesNotContain(session.Descendants(), e => e.GetAttribute("data-process-id") == "12040");
+
+        // Right click again opens menu; clicking outside closes it without triggering a row action.
+        session.RightClick(collapsed);
+        Assert.NotNull(session.FindById("context-menu"));
+        session.ClickAt(6, 6);
+        Assert.Null(store.ContextMenu.Peek());
+        Assert.Equal(0, session.ErrorCount);
+    }
+
+    [Fact]
+    public void ContextMenu_OnCategoryGroup_OffersCollapseButNoKill()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 6);
+        var bgGroup = session.FindByAttribute("data-group", "group:bg");
+        Assert.NotNull(bgGroup);
+        session.RightClick(bgGroup!);
+        Assert.NotNull(session.FindById("context-menu"));
+        Assert.NotNull(session.FindById("ctx-collapse"));
+        Assert.Null(session.FindById("ctx-kill-all"));
+        Assert.Null(session.FindById("ctx-kill"));
+        Assert.Equal(0, session.ErrorCount);
+    }
 }

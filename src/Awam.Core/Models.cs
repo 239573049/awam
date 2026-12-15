@@ -62,7 +62,19 @@ public sealed class ProcessMetadata
     public int BadgeIndex { get; }
 }
 
-/// <summary>A single process sample. Immutable value type; snapshots own an array of these.</summary>
+/// <summary>
+/// A single process sample. Immutable value type; snapshots own an array of these.
+/// Memory semantics:
+/// <list type="bullet">
+/// <item><see cref="WorkingSetBytes"/> — full working set, including pages shared with other processes
+/// (summing it across processes double-counts shared memory).</item>
+/// <item><see cref="CommitBytes"/> — private committed memory (Pagefile/Private bytes), the "提交内存"
+/// shown by Task Manager; includes pages paged out to disk.</item>
+/// <item><see cref="PrivateWorkingSetBytes"/> — private working set, i.e. the part of the commit that is
+/// resident and private to this process; this is the primary per-process memory column value because it
+/// can be summed across a process tree without double-counting shared pages.</item>
+/// </list>
+/// </summary>
 public readonly record struct ProcessInfo(
     int Pid,
     int ParentPid,
@@ -72,17 +84,25 @@ public readonly record struct ProcessInfo(
     ProcessCategory Category,
     double CpuPercent,
     long WorkingSetBytes,
-    long PrivateBytes,
+    long CommitBytes,
     double DiskReadBytesPerSec,
     double DiskWriteBytesPerSec,
     int Threads,
     int Handles,
     int PriorityClass,
     long CreateTime100ns,
-    double GpuPercent = 0)
+    double GpuPercent = 0,
+    long PrivateWorkingSetBytes = -1)
 {
     public string FriendlyName => Meta.FriendlyName;
     public bool IsProtected => Pid <= 4;
+
+    /// <summary>Private working set used for the process/app memory column, with a safe fallback for older test fixtures.</summary>
+    public long EffectivePrivateWorkingSetBytes =>
+        PrivateWorkingSetBytes >= 0 ? PrivateWorkingSetBytes : Math.Min(Math.Max(0, WorkingSetBytes), Math.Max(0, CommitBytes));
+
+    /// <summary>Backward-compatible alias for private commit bytes.</summary>
+    public long PrivateBytes => CommitBytes;
 }
 
 /// <summary>One immutable monitoring frame. Published atomically to the UI.</summary>

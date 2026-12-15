@@ -16,7 +16,7 @@ public static class DiagnosticsReport
         var sb = new StringBuilder(2048);
         sb.AppendLine("Awam (Awa Task Manager) diagnostics");
         sb.Append("generated_utc=").AppendLine(DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", inv));
-        sb.Append("version=").AppendLine("0.3.0");
+        sb.Append("version=").AppendLine("0.4.0");
         sb.Append("data_source=").AppendLine(store.IsDemo.Peek() ? "demo (synthetic snapshots, never persisted)" : "live (Windows native sampler)");
         sb.Append("theme=").AppendLine(store.IsLight.Peek() ? "light" : "dark");
         sb.Append("sampling_interval_ms=").AppendLine(store.IntervalMs.Peek().ToString(inv));
@@ -98,6 +98,17 @@ public static class DiagnosticsReport
             sb.Append("journal_pending=").AppendLine(journal.PendingCount.ToString(inv));
             sb.Append("journal_last_error=").AppendLine(journal.LastError ?? string.Empty);
         }
+        sb.AppendLine();
+        sb.AppendLine("[memory_and_leaks]");
+        sb.AppendLine("process_memory_column=private_working_set (summable, excludes shared pages)");
+        sb.AppendLine("process_commit_metric=private_commit_bytes (提交内存)");
+        var leaks = store.LeakFindings;
+        sb.Append("suspected_leaks=").AppendLine(leaks.Length.ToString(inv));
+        for (int i = 0; i < leaks.Length; i++)
+            sb.Append("leak_").Append(i).Append('=').Append(leaks[i].Kind).Append(' ').Append(leaks[i].Name)
+                .Append(" pid=").Append(leaks[i].Pid).Append(" growth=").Append(leaks[i].Growth)
+                .Append(" span_min=").Append(leaks[i].ObservedMinutes.ToString("0.#", inv))
+                .AppendLine(leaks[i].Simulated ? " simulated=true" : "");
         sb.AppendLine();
         sb.AppendLine("[notes]");
         sb.AppendLine("All counters are collected locally. Saving this file only writes the path you choose in the native save dialog.");

@@ -4,7 +4,7 @@ namespace Awam.App;
 public static class AppStyles
 {
     public const string Css = """
-        .app {
+        .app, .app-scope {
             --bg: #0d141e;
             --bg-elev: #111a26;
             --card: #151f2c;
@@ -28,8 +28,12 @@ public static class AppStyles
             --row-selected: rgba(87, 173, 255, 0.14);
             --group-bg: rgba(255, 255, 255, 0.022);
             --shadow: 0 18px 54px rgba(0, 0, 0, 0.45);
+        }
+
+        .app {
             width: 100%;
             height: 100%;
+            position: relative;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -39,7 +43,7 @@ public static class AppStyles
             font-size: 13px;
         }
 
-        .app.theme-light {
+        .app.theme-light, .app-scope.theme-light {
             --bg: #edf2f8;
             --bg-elev: #f7fafd;
             --card: #ffffff;
@@ -65,13 +69,48 @@ public static class AppStyles
             --shadow: 0 18px 54px rgba(24, 44, 72, 0.20);
         }
 
+        .titlebar {
+            height: 36px; flex-shrink: 0; display: flex; align-items: stretch;
+            background-color: var(--bg-elev); border-bottom: 1px solid var(--border-soft);
+        }
+        .title-drag { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; }
+        .title-logo {
+            width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            background-color: var(--accent); color: var(--accent-ink);
+        }
+        .title-name { color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .title-tagline { color: var(--muted); font-size: 10px; white-space: nowrap; }
+        .title-chip {
+            height: 20px; padding: 0 8px; border-radius: 999px; display: flex; align-items: center;
+            border: 1px solid var(--border); background-color: var(--card); color: var(--text-2); font-size: 9.5px; white-space: nowrap;
+        }
+        .title-chip.warn { color: var(--warn); border-color: rgba(245, 165, 36, 0.25); background-color: rgba(245, 165, 36, 0.08); }
+        .title-controls { display: flex; align-items: stretch; flex-shrink: 0; }
+        .title-btn {
+            width: 46px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center;
+            border: none; border-radius: 0; background-color: transparent; color: var(--text-2); cursor: pointer;
+        }
+        .title-btn:hover { background-color: var(--card-2); color: var(--text); }
+        .title-btn.close:hover { background-color: #e5484d; color: #ffffff; }
+
+        .resize-edge { position: absolute; z-index: 40; }
+        .re-n { top: 0; left: 8px; right: 8px; height: 4px; cursor: n-resize; }
+        .re-s { bottom: 0; left: 8px; right: 8px; height: 4px; cursor: s-resize; }
+        .re-w { left: 0; top: 8px; bottom: 8px; width: 4px; cursor: w-resize; }
+        .re-e { right: 0; top: 8px; bottom: 8px; width: 4px; cursor: e-resize; }
+        .re-nw { left: 0; top: 0; width: 8px; height: 8px; cursor: nw-resize; }
+        .re-ne { right: 0; top: 0; width: 8px; height: 8px; cursor: ne-resize; }
+        .re-sw { left: 0; bottom: 0; width: 8px; height: 8px; cursor: sw-resize; }
+        .re-se { right: 0; bottom: 0; width: 8px; height: 8px; cursor: se-resize; }
+
         .header {
-            height: 54px;
+            height: 48px;
             flex-shrink: 0;
             display: flex;
             align-items: center;
-            gap: 14px;
-            padding: 0 14px;
+            gap: 12px;
+            padding: 0 12px 0 14px;
             background-color: var(--bg-elev);
             border-bottom: 1px solid var(--border-soft);
         }
@@ -92,11 +131,12 @@ public static class AppStyles
         }
 
         .search-wrap {
-            flex: 1; min-width: 160px; max-width: 560px; height: 34px; margin: 0 auto;
+            flex: 1; min-width: 160px; max-width: 680px; height: 32px; margin: 0;
             display: flex; align-items: center; gap: 7px; padding: 0 9px;
             border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg);
         }
         .search-wrap:focus-within { border-color: var(--accent); }
+        .search-icon { color: var(--muted); flex-shrink: 0; }
         .search-glyph { width: 14px; height: 14px; border-radius: 999px; border: 1.5px solid var(--muted); flex-shrink: 0; }
         .search-input {
             flex: 1; min-width: 0; height: 28px; padding: 0; border: none; outline: none;
@@ -106,7 +146,7 @@ public static class AppStyles
             height: 19px; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px;
             display: flex; align-items: center; background-color: var(--card); color: var(--muted); font-size: 9.5px;
         }
-        .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+        .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; margin-left: auto; }
 
         .btn {
             height: 30px; padding: 0 10px; flex-shrink: 0;
@@ -120,6 +160,8 @@ public static class AppStyles
         .btn.primary:hover { background-color: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
         .btn.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.30); background-color: rgba(248, 113, 113, 0.08); }
         .btn.danger:hover { background-color: rgba(248, 113, 113, 0.17); border-color: rgba(248, 113, 113, 0.52); }
+        .btn.icon-btn { width: 30px; padding: 0; flex-shrink: 0; }
+        .btn.icon-btn .aw-icon { flex-shrink: 0; }
         .btn.danger-solid { background-color: #d93838; border-color: #d93838; color: #ffffff; font-weight: 600; }
         .btn.danger-solid:hover { background-color: #e54848; border-color: #e54848; color: #ffffff; }
         .btn.ghost { border-color: transparent; background-color: transparent; }
@@ -134,8 +176,8 @@ public static class AppStyles
             background-color: var(--bg-elev); border-bottom: 1px solid var(--border);
         }
         .nav-item {
-            height: 40px; padding: 0 14px; flex-shrink: 0;
-            display: flex; align-items: center;
+            height: 40px; padding: 0 12px; flex-shrink: 0;
+            display: flex; align-items: center; gap: 6px;
             border: none; border-bottom: 2px solid transparent; border-radius: 0;
             background-color: transparent; color: var(--text-2); font-size: 12px; cursor: pointer;
         }
@@ -186,8 +228,8 @@ public static class AppStyles
         .spacer { flex: 1; }
         .seg { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); }
         .seg-btn {
-            height: 23px; padding: 0 8px; flex-shrink: 0;
-            display: flex; align-items: center; border: 1px solid transparent; border-radius: 6px;
+            height: 23px; padding: 0 7px; flex-shrink: 0;
+            display: flex; align-items: center; gap: 4px; border: 1px solid transparent; border-radius: 6px;
             background-color: transparent; color: var(--text-2); font-size: 10.5px; cursor: pointer;
         }
         .seg-btn:hover { background-color: transparent; color: var(--text); }
@@ -207,13 +249,29 @@ public static class AppStyles
         .th.name { justify-content: flex-start; }
         .th:hover { background-color: transparent; color: var(--text); }
         .th.is-active { color: var(--accent); }
-        .th-arrow { font-size: 8px; margin-left: 3px; }
+        .th-arrow { margin-left: 3px; flex-shrink: 0; }
         .tbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; }
         .trow { height: 32px; border-bottom: 1px solid var(--border-soft); background-color: transparent; cursor: default; }
         .trow:hover { background-color: var(--row-hover); }
         .trow.is-selected { background-color: var(--row-selected); }
         .trow.group { height: 32px; background-color: var(--group-bg); cursor: pointer; }
         .trow.group:hover { background-color: var(--card-2); }
+        .trow.app-parent { background-color: var(--group-bg); }
+        .trow.app-parent:hover { background-color: var(--row-hover); }
+        .trow.app-parent.is-selected { background-color: var(--row-selected); }
+        .trow.app-parent .pfriendly { font-weight: 600; }
+        .pname-fill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+        .app-chev { cursor: pointer; border-radius: 4px; }
+        .app-chev:hover { background-color: var(--card-3); color: var(--text); }
+        .leak-tag {
+            height: 19px; padding: 0 6px; flex-shrink: 0; display: flex; align-items: center; gap: 3px;
+            border: 1px solid rgba(245, 165, 36, 0.32); border-radius: 999px;
+            background-color: rgba(245, 165, 36, 0.10); color: var(--warn); font-size: 9.5px; font-weight: 600; white-space: nowrap;
+        }
+        .leak-header-pill { gap: 4px; }
+        .leak-section { border-color: rgba(245, 165, 36, 0.32); background-color: rgba(245, 165, 36, 0.06); }
+        .leak-reason { display: flex; align-items: flex-start; gap: 6px; color: var(--warn); }
+        .leak-reason .aw-icon { flex-shrink: 0; margin-top: 2px; }
         .tcell {
             min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 5px;
             color: var(--text-2); font-size: 11.5px; border-radius: 4px;
@@ -314,6 +372,30 @@ public static class AppStyles
         .modal-title { color: var(--text); font-size: 16px; font-weight: 700; }
         .modal-message { color: var(--text-2); font-size: 12px; line-height: 20px; white-space: normal; }
         .modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+
+        .ctx-backdrop { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 200; background-color: transparent; }
+        .ctx-menu {
+            position: fixed; display: flex; flex-direction: column; gap: 1px; padding: 6px;
+            border: 1px solid var(--border-strong); border-radius: 10px; background-color: var(--card); box-shadow: var(--shadow);
+        }
+        .ctx-head { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px 6px 9px; margin-bottom: 4px; border-bottom: 1px solid var(--border-soft); }
+        .ctx-title { color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ctx-sub { color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ctx-meta { color: var(--text-2); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ctx-section { padding: 4px 9px 2px 9px; color: var(--muted); font-size: 9.5px; font-weight: 600; }
+        .ctx-item {
+            min-height: 28px; padding: 0 8px; display: flex; align-items: center; gap: 8px;
+            border-radius: 6px; cursor: pointer; color: var(--text-2); font-size: 11.5px;
+        }
+        .ctx-item:hover { background-color: var(--card-2); color: var(--text); }
+        .ctx-item.danger { color: var(--danger); }
+        .ctx-item.danger:hover { background-color: rgba(248, 113, 113, 0.10); color: var(--danger); }
+        .ctx-item.disabled { color: var(--muted); cursor: default; }
+        .ctx-item.disabled:hover { background-color: transparent; color: var(--muted); }
+        .ctx-icon { width: 14px; height: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: inherit; }
+        .ctx-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ctx-hint { color: var(--muted); font-size: 9.5px; }
+        .ctx-sep { height: 1px; margin: 4px 5px; background-color: var(--border-soft); }
         .toast {
             position: fixed; right: 16px; bottom: 44px; max-width: 440px; display: flex; align-items: center; gap: 8px;
             padding: 10px 13px; border: 1px solid var(--border-strong); border-radius: 9px; background-color: var(--card); box-shadow: var(--shadow);

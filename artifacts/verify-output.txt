@@ -1,10 +1,8 @@
 === 1/4 Build (Release) ===
   姝ｅ湪纭畾瑕佽繕鍘熺殑椤圭洰鈥?
-  宸茶繕鍘?F:\gitlab\awa-wtm\tests\Awam.Tests\Awam.Tests.csproj (鐢ㄦ椂 337 姣)銆?
-  宸茶繕鍘?F:\gitlab\awa-wtm\tools\Awam.Preview\Awam.Preview.csproj (鐢ㄦ椂 335 姣)銆?
-  宸茶繕鍘?F:\gitlab\awa-wtm\src\Awam.Core\Awam.Core.csproj (鐢ㄦ椂 335 姣)銆?
-  宸茶繕鍘?F:\gitlab\awa-wtm\src\Awam.App\Awam.App.csproj (鐢ㄦ椂 335 姣)銆?
-  1 涓」鐩?鍏?5 涓?鏄渶鏂扮殑锛屾棤娉曡繕鍘熴€?
+  宸茶繕鍘?F:\gitlab\awa-wtm\src\Awam.Core\Awam.Core.csproj (鐢ㄦ椂 17 姣)銆?
+  宸茶繕鍘?F:\gitlab\awa-wtm\src\Awam.App\Awam.App.csproj (鐢ㄦ椂 24 姣)銆?
+  3 涓」鐩?鍏?5 涓?鏄渶鏂扮殑锛屾棤娉曡繕鍘熴€?
   Awam.Core -> F:\gitlab\awa-wtm\src\Awam.Core\bin\Release\net10.0-windows\Awam.Core.dll
   Awam.Bench -> F:\gitlab\awa-wtm\tools\Awam.Bench\bin\Release\net10.0-windows\Awam.Bench.dll
   Awam.App -> F:\gitlab\awa-wtm\src\Awam.App\bin\Release\net10.0-windows\Awam.dll
@@ -15,38 +13,40 @@
     0 涓鍛?
     0 涓敊璇?
 
-宸茬敤鏃堕棿 00:00:08.35
+宸茬敤鏃堕棿 00:00:02.06
 === 2/4 Tests (Release) ===
 F:\gitlab\awa-wtm\tests\Awam.Tests\bin\Release\net10.0-windows\Awam.Tests.dll (.NETCoreApp,Version=v10.0)鐨勬祴璇曡繍琛?
 鎬诲叡 1 涓祴璇曟枃浠朵笌鎸囧畾妯″紡鐩稿尮閰嶃€?
 
-宸查€氳繃! - 澶辫触:     0锛岄€氳繃:    62锛屽凡璺宠繃:     0锛屾€昏:    62锛屾寔缁椂闂? 10 s - Awam.Tests.dll (net10.0)
+宸查€氳繃! - 澶辫触:     0锛岄€氳繃:    74锛屽凡璺宠繃:     0锛屾€昏:    74锛屾寔缁椂闂? 12 s - Awam.Tests.dll (net10.0)
 === 3/4 Performance allocation gate ===
 === Allocation & timing profile (current process, single thread) ===
-PDH.Sample alternating GPU/core x40: 2.95 ms/sample, 0 B/sample allocated (gpu=True, gpu%=0.8, gpu-procs=1)
-   PDH core-only=2.56 ms (collect=2.45, read=0.01), GPU-heavy=3.37 ms
-   PDH heavy breakdown: coreCollect=2.23 coreRead=0.00 gpuCollect=0.21 gpuRead=0.52
-WindowsSystemSampler.Sample x5 (250 ms apart): 12.11 ms/sample, 58,067 B/sample allocated, avg-processes=555
-   last profile: total=9.82 mem=0.06 cpu=0.15 pdh=4.02 procs=5.59 (ntquery=5.20 windows=0.24 parseLoop=0.11)
-Perf gate: PDH 2.95 ms / 0 B per sample (budget 12.0 ms / 512 B); native 12.11 ms / 104.6 B per process, 555 processes (budget 60.0 ms / 200.0 B)
+PDH.Sample alternating GPU/core x40: 2.87 ms/sample, 0 B/sample allocated (gpu=True, gpu%=0.0, gpu-procs=0)
+   PDH core-only=2.52 ms (collect=2.83, read=0.01), GPU-heavy=3.35 ms
+   PDH heavy breakdown: coreCollect=3.38 coreRead=0.01 gpuCollect=0.25 gpuRead=0.55
+WindowsSystemSampler.Sample x5 (250 ms apart): 12.08 ms/sample, 62,385 B/sample allocated, avg-processes=554
+   last profile: total=12.83 mem=0.02 cpu=0.24 pdh=3.98 procs=8.58 (ntquery=8.16 windows=0.26 parseLoop=0.11)
+Perf gate: PDH 2.87 ms / 0 B per sample (budget 12.0 ms / 512 B); native 12.08 ms / 112.6 B per process, 554 processes (budget 60.0 ms / 200.0 B)
 Perf gate PASSED.
 === 4/4 Deterministic screenshot previews ===
 Wrote F:\gitlab\awa-wtm\artifacts\processes-dark.png (1600x1000, page=Processes, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\processes-selected.png (1600x1000, page=Processes, live=False, light=False, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\processes-selected.png (1600x1000, page=Processes, live=False, light=True, warnings=0, errors=0)
 Wrote F:\gitlab\awa-wtm\artifacts\processes-light.png (1600x1000, page=Processes, live=False, light=True, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\processes-1360.png (1360x820, page=Processes, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\performance-overview.png (1600x1000, page=Performance, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\performance-cpu.png (1600x1000, page=Performance, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\performance-memory.png (1600x1000, page=Performance, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\performance-disk.png (1600x1000, page=Performance, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\performance-network.png (1600x1000, page=Performance, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\performance-gpu.png (1600x1000, page=Performance, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\history.png (1600x1000, page=History, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\services.png (1600x1000, page=Services, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\startup.png (1600x1000, page=Startup, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\connections.png (1600x1000, page=Connections, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\files.png (1600x1000, page=Files, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\settings.png (1600x1000, page=Settings, live=False, light=False, warnings=0, errors=0)
-Wrote F:\gitlab\awa-wtm\artifacts\about.png (1600x1000, page=About, live=False, light=False, warnings=0, errors=0)
-Screenshots rendered (17 headless PNGs, all expected warnings=0 errors=0).
-All verification steps passed. Stable comparison baseline is ready.
+Wrote F:\gitlab\awa-wtm\artifacts\processes-leak.png (1600x1000, page=Processes, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\processes-context.png (1600x1000, page=Processes, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\processes-1360.png (1360x820, page=Processes, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\performance-overview.png (1600x1000, page=Performance, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\performance-cpu.png (1600x1000, page=Performance, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\performance-memory.png (1600x1000, page=Performance, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\performance-disk.png (1600x1000, page=Performance, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\performance-network.png (1600x1000, page=Performance, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\performance-gpu.png (1600x1000, page=Performance, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\history.png (1600x1000, page=History, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\services.png (1600x1000, page=Services, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\startup.png (1600x1000, page=Startup, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\connections.png (1600x1000, page=Connections, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\files.png (1600x1000, page=Files, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\settings.png (1600x1000, page=Settings, live=False, light=True, warnings=0, errors=0)
+Wrote F:\gitlab\awa-wtm\artifacts\about.png (1600x1000, page=About, live=False, light=True, warnings=0, errors=0)
+Screenshots rendered (19 headless PNGs, all expected warnings=0 errors=0).
+All verification steps passed. v0.4.0 verification complete.

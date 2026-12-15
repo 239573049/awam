@@ -7,11 +7,11 @@
 - 界面框架：AwAUI 0.2.16 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记
 - 运行环境：Windows 10 22H2+ / Windows 11 · .NET 10（`net10.0-windows`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.3.0 稳定对照版（Stable Comparison Baseline）** —— P1 功能（历史磁盘持久化、CSV/诊断导出、EcoQoS 效率模式）+ P2 工程（真实指针/键盘事件无头 UI 测试、分配预算门禁、验证脚本、GitHub Actions、NativeAOT 发布流水线）
+- 当前版本：**v0.4.0** —— 内存口径修正（专用工作集 / 提交内存 / 完整工作集）、应用父行汇总并按真实应用大小排序、疑似内存/句柄泄漏提示、进程/应用/分组右键菜单、默认浅色主题、无系统边框自绘窗口与图标按钮
 
-![Awam 进程页（深色主题 · 演示数据源）](artifacts/processes-dark.png)
+![Awam 进程页（默认浅色主题 · 演示数据源）](artifacts/processes-light.png)
 
-> 真实桌面运行截图（NativeAOT 发布版 `Awam.exe --demo`，最大化窗口）：`artifacts/desktop-demo.png`。
+> 真实桌面运行截图（NativeAOT 发布版 `Awam.exe --demo`，无系统边框自绘窗口）：`artifacts/desktop-demo.png`。
 
 ---
 
@@ -19,7 +19,7 @@
 
 - **Argus** 是 [Ray-lea](https://github.com/Ray-lea) 使用 **Rust + GPUI Kit** 开发的现代 Windows 任务管理器，遵循 **AGPL-3.0-or-later**，项目地址：<https://github.com/Ray-lea/Argus>。
 - **Awam** 是独立的 **C# / AwAUI 复刻验证项目**（非 Argus 官方，也不隶属于 Argus 或 AwAUI 团队），以 **MIT** 许可证发布。
-- Awam 仅参考 Argus 公开的产品形态、页面信息架构与交互布局进行独立实现；**不包含复制 Argus 的 Rust 源代码、图标或图片资源**。原始 Argus 仓库中的任何资源均未复制进本仓库；本仓库的图标由文字/圆角徽章 + CSS 构成。
+- Awam 仅参考 Argus 公开的产品形态、页面信息架构与交互布局进行独立实现；**不包含复制 Argus 的 Rust 源代码、图标或图片资源**。原始 Argus 仓库中的任何资源均未复制进本仓库；界面图标来自 `AwAUI.Icons.Lucide`（Lucide，ISC/MIT）与项目内自绘 SVG，进程徽章由文字 + CSS 构成。
 - 项目名称“Argus”与相关链接仅用于说明复刻对象与致谢，相关权利归其原作者所有。若你是 Argus 作者并认为此处引用方式需要调整，请通过 Issue 联系。
 
 ---
@@ -28,27 +28,85 @@
 
 所有页面截图均由仓库内置的无头预览工具生成（`tools/Awam.Preview`，1600×1000，`HeadlessPlatform + SoftwareRenderBackend`，确定性演示数据，AwAUI 诊断 **0 警告 / 0 错误**）。
 
-| 进程页（选中进程显示详情） | 进程页（浅色主题） |
+| 进程页（默认浅色 · 应用父行汇总） | 进程页（应用右键菜单） |
 | --- | --- |
-| ![进程详情](artifacts/processes-selected.png) | ![浅色主题](artifacts/processes-light.png) |
+| ![进程页默认浅色](artifacts/processes-light.png) | ![应用右键菜单](artifacts/processes-context.png) |
 
-| 性能总览 | 性能 · CPU 与每逻辑处理器 |
+| 进程页（疑似内存泄漏详情） | 进程页（深色主题） |
 | --- | --- |
-| ![性能总览](artifacts/performance-overview.png) | ![CPU 性能](artifacts/performance-cpu.png) |
+| ![泄漏提示](artifacts/processes-leak.png) | ![深色主题](artifacts/processes-dark.png) |
 
-| 历史回溯（单击曲线回看时刻） | 服务 |
+| 进程页（选中应用显示汇总详情） | 性能总览 |
 | --- | --- |
-| ![历史](artifacts/history.png) | ![服务](artifacts/services.png) |
+| ![应用详情](artifacts/processes-selected.png) | ![性能总览](artifacts/performance-overview.png) |
 
-| 启动项 | 连接与端口 |
+| 性能 · CPU 与每逻辑处理器 | 历史回溯（单击曲线回看时刻） |
 | --- | --- |
-| ![启动项](artifacts/startup.png) | ![连接](artifacts/connections.png) |
+| ![CPU 性能](artifacts/performance-cpu.png) | ![历史](artifacts/history.png) |
 
-| 文件占用 | 设置（含快捷键说明） | 关于（复刻声明） |
+| 服务 | 启动项 |
+| --- | --- |
+| ![服务](artifacts/services.png) | ![启动项](artifacts/startup.png) |
+
+| 连接与端口 | 文件占用 |
+| --- | --- |
+| ![连接](artifacts/connections.png) | ![文件](artifacts/files.png) |
+
+| 设置（含默认浅色说明） | 关于（复刻声明） |
+| --- | --- |
+| ![设置](artifacts/settings.png) | ![关于](artifacts/about.png) |
+
+其他截图：`artifacts/performance-memory.png`、`performance-disk.png`、`performance-network.png`、`performance-gpu.png`、`processes-1360.png`（1360×820 紧凑窗口）、`desktop-demo.png`（真实桌面窗口，AOT）。全部 19 张无头截图与 1 张真实桌面截图均由本项目代码生成。
+
+---
+
+## v0.4.0 更新（内存口径、右键菜单、默认浅色自绘窗口）
+
+这一版针对实际使用反馈修正了内存展示误区，补齐进程/应用右键交互，并把主窗口改为默认浅色、无系统边框的自绘窗口与图标化按钮。
+
+### 1. 内存显示口径（明确区分三种指标）
+
+| 指标 | 采集来源 | 展示位置与用途 |
 | --- | --- | --- |
-| ![文件](artifacts/files.png) | ![设置](artifacts/settings.png) | ![关于](artifacts/about.png) |
+| **专用工作集（Private Working Set）** | `SYSTEM_PROCESS_INFORMATION.WorkingSetPrivateSize`（x64 偏移 8） | 进程表的**内存列**、应用父行/分类分组汇总、概览与历史占比。它是进程独占且驻留物理内存的部分，可跨进程/子树相加而不会重复计算共享页；悬停内存单元格可看到三项数值与合计说明。 |
+| **提交内存（Private Commit）** | `PrivatePageCount / PagefileUsage`（x64 偏移 200） | 进程详情明确标注为“提交内存（Private Commit）”，包含已换页到磁盘的私有提交；悬停内存单元格、右键菜单标题、应用“应用整体”合计、复制详细信息与诊断报告都包含该值。 |
+| **完整工作集（Full Working Set）** | `WorkingSetSize`（x64 偏移 144） | 仅在详情和悬停说明中作为辅助口径（含共享页），不再作为可排序/可求和的进程内存列，避免把共享页重复累加成“内存”。 |
 
-其他截图：`artifacts/performance-memory.png`、`performance-disk.png`、`performance-network.png`、`performance-gpu.png`、`processes-1360.png`（1360×820 紧凑窗口）、`desktop-demo.png`（真实桌面窗口）。
+- **应用父行汇总并按真实应用大小排序**：按应用视图中，顶层应用行显示其自身及全部后代的 CPU / GPU / 专用工作集 / 提交内存 / 磁盘 / 线程 / 句柄合计，附 `N 个进程` 标识；按内存、CPU、磁盘、GPU、线程列排序时使用应用汇总值，而非根进程单个数值。父行可点击箭头或右键折叠/展开；折叠后仍保留汇总值与子进程数量。
+- **详情面板一致**：选中应用父行时，右侧除了根进程信息，还新增“应用整体（N 个进程）”区块，给出专用工作集、提交内存、完整工作集、CPU/GPU、磁盘、线程/句柄合计；说明“应用内存按子进程专用工作集合计，不重复计入共享页”。
+- **演示数据同样区分三项**：演示采样器生成 `专用工作集 < 提交内存 < 完整工作集` 的确定性数值，便于验证口径与汇总。
+
+### 2. 疑似资源泄漏提示
+
+- 新增 `LeakTracker`（每 30 秒记录一次，保留最近 60 分钟）：至少观察 **10 分钟**后，把窗口按时间五等分，要求每段最低值（floor）不下降、总抬升达到绝对阈值且不少于起始值的一半、线性趋势解释度 r² ≥ 80%，才判定为疑似泄漏；一次性缓存增长或单步跳变不会被误报。
+- 检测两类：**提交内存持续增长**（最小增长 64 MB 且 ≥ 起始 floor 的 50%）与**句柄泄漏**（≥ 1,000 且满足 growth 条件，或 ≥ 100,000 立即提示；System 除外）。
+- 行内名称后显示琥珀色“疑似内存泄漏 / 句柄泄漏”标签；表头工具条显示“疑似泄漏 N”；详情顶部给出依据与处理建议；诊断导出包含泄漏列表。
+- **演示模式说明**：演示数据源会为 Microsoft Teams 生成一条明确标注为“演示数据模拟”的泄漏示例，便于立即看到标签、详情与截图；切换实时数据后清空演示示例并只使用真实 10 分钟以上观察结果。
+
+### 3. 进程/应用右键菜单
+
+- 在进程行、应用父行或分类分组行上右键打开自绘 Portal 菜单（定位到指针处，自动避开窗口边缘；点击外部或 Esc 关闭）：
+  - **进程/应用行**：结束任务、结束进程树（单进程）、结束应用全部 N 个进程（多进程应用，确认框只出现一次）、设置优先级子菜单（高 / 高于正常 / 正常 / 低于正常 / 低）、开启/关闭效率模式、复制名称 / PID / 进程路径 / 详细信息、打开文件位置。
+  - **应用父行 / 分类分组**：折叠/展开子进程或分组，随后是上述可用操作（分类分组只有折叠/展开）。
+  - 复制走 AwAUI 平台 `Clipboard`，复制失败会给出通知；打开文件位置使用 `explorer.exe /select`。
+- 尚未复刻的右键项：表头列菜单/选择列对话框、多选批量操作、进程“窗口”子菜单（置前/最小化/最大化/关闭）、暂停与恢复进程、I/O 与内存优先级、创建转储/调试、添加规则/观察进程；这些列入后续方向。
+
+### 4. 默认浅色主题、自绘窗口与图标
+
+- 默认主题改为**浅色**（`ResetUiDefaults` 同样恢复浅色；深色主题仍可一键切换并用于图表配色）。
+- 主窗口改用 `WindowDecorations.None` **无系统边框**：自绘标题栏（品牌、状态胶囊、拖动区、最小化/最大化或还原/关闭按钮），窗口四边与四角提供自绘 resize 边缘，调用 AwAUI `IWindowChrome.BeginDragMove / ToggleMaximize / Minimize` 与 `BeginDragResize`。已在本机实测标题栏拖动、最大化/还原（贴合工作区）与关闭按钮。默认逻辑窗口 1260×700，适配 1366×768 及更高分辨率/DPI 缩放。
+- 引入 `AwAUI.Icons.Lucide` 0.2.16 并补充少量项目内 Lucide 风格 SVG：顶部刷新/暂停/继续/主题/设置按钮改为图标按钮（含 tooltip 与 aria-label）；导航、视图切换、表头排序、分组/应用折叠箭头、详情操作、设置/历史/诊断按钮与右键菜单使用图标；主要文字操作（结束任务、导出等）保留图标 + 文字。
+
+### v0.4.0 验证结果
+
+| 项目 | 结果 |
+| --- | --- |
+| `scripts/verify.ps1` | 退出码 **0**；Release 构建 **0 警告 0 错误**；**74 / 74** 测试通过（Debug/Release）；性能门禁 **PASSED**；**19** 张无头截图全部 `warnings=0, errors=0` |
+| 新增测试 | 12 项：`LeakTracker` 3 项、演示内存/模拟泄漏 2 项、应用父行聚合/排序/折叠/内存口径 3 项、真实右键菜单/标题栏/默认主题 UI 交互 4 项 |
+| 性能门禁（最新） | PDH **2.87 ms / 0 B 样本**；原生 **12.08 ms / 112.6 B 每进程**，554 进程（预算 60 ms / 200 B） |
+| NativeAOT | `artifacts/publish-aot/Awam.exe` **13,450,752 字节（约 12.8 MiB）**，版本 0.4.0.0 |
+| AOT 启动（3 次，`--demo`） | 719 / 449 / 432 ms，中位数 **449 ms**（窗口句柄出现） |
+| 真实桌面验证 | 自绘窗口在 2560×1440 桌面居中显示；标题栏拖动 Δ(-120,-60) 生效；最大化贴合工作区 (0,50)-(2560,1440)；关闭按钮退出进程；截图 `artifacts/desktop-demo.png` |
 
 ---
 
@@ -99,7 +157,7 @@
 
 - 产品名由 “Argus AwAUI” 改为 **Awam（Awa Task Manager）**；品牌名、窗口标题、页脚、关于页、程序集与命名空间全部统一为 `Awam.*`，NativeAOT 产物为 `Awam.exe`。
 - 新增 **MIT `LICENSE`**；README 与“关于”页显著说明 Awam 是 Argus 的独立复刻验证项目，并给出原始 Argus 仓库链接与非官方声明。
-- 移除未使用的 `AwAUI.Icons.Lucide` 包引用；无外部图片/图标资源依赖，截图均由本项目代码生成。
+- 移除未使用的 `AwAUI.Icons.Lucide` 包引用；无外部图片/图标资源依赖，截图均由本项目代码生成（v0.4.0 因图标按钮重新引入 `AwAUI.Icons.Lucide` 0.2.16）。
 
 ### 2. 逐进程 GPU 利用率（功能进一步复刻）
 
@@ -203,7 +261,7 @@
 | 演示历史预载（24 小时 @5 秒 + 64 秒 @1 秒 = 17,331 点） | 约 130 ms，缓冲约 1.55 MiB |
 | 原生采样探针（真实 542 进程） | 约 9.4–15.1 ms/帧；PDH 约 3.0–3.7 ms |
 | 服务 / 启动项 / 连接枚举 | 321 个服务约 121 ms；13 个启动项约 1.2 ms；610 个连接约 11 ms |
-| 自动化测试 | **62 / 62 通过**（Debug 与 Release 均通过；含 17 个 AwAUI 无头测试：12 个页面渲染 Smoke + 5 个真实指针/键盘事件交互测试）；Release 构建 **0 警告 0 错误** |
+| 自动化测试 | **74 / 74 通过**（Debug 与 Release 均通过；含 21 个 AwAUI 无头测试：12 个页面/弹窗渲染 Smoke + 9 个真实指针/键盘/右键交互测试）；Release 构建 **0 警告 0 错误** |
 
 ---
 
@@ -211,16 +269,16 @@
 
 | 模块 | Awam 已实现 | 相对 Argus 的简化或未实现 |
 | --- | --- | --- |
-| 进程 | 应用聚合（顶层应用拥有全部后代，树内父先于子前序排列）、进程树、平铺列表；名称/精确 PID 搜索；9 列排序（含 GPU）；分组折叠；CPU/内存/GPU 热区；详情面板（CPU、GPU、内存、私有内存、磁盘读写、线程、句柄、优先级、父进程、会话、启动时间、路径） | 未显示逐进程网络、电源使用趋势；无列宽拖拽、自定义列显隐、右键弹出菜单（改为详情按钮 + 确认框） |
-| 进程操作 | 结束任务、结束进程树、低/普通/高优先级；确认对话框；PID ≤ 4 与当前进程硬保护；校验创建时间防 PID 复用误杀；EcoQoS 效率模式开关（Windows 11 22H2+，旧系统优雅禁用并提示） | 未实现“运行新任务”、重启资源管理器、UWP 挂起 |
+| 进程 | 应用聚合（顶层应用拥有全部后代；**父行显示整棵应用子树的专用工作集/提交内存/CPU/GPU/磁盘/线程汇总**并可按真实应用大小排序；可折叠）、进程树、平铺列表；名称/精确 PID 搜索；9 列排序（含 GPU）；分类分组折叠；CPU/内存/GPU 热区；详情面板（专用工作集、提交内存、完整工作集、CPU/GPU、磁盘读写、线程、句柄、优先级、父进程、会话、启动时间、路径）；疑似内存/句柄泄漏标签与依据 | 未显示逐进程网络、电源使用趋势；无列宽拖拽、自定义列显隐、表头列菜单 |
+| 进程操作 | 结束任务、结束进程树、应用全部子进程；右键菜单（结束、优先级子菜单、效率模式、复制名称/PID/路径/详情、打开文件位置、折叠/展开）；确认对话框；PID ≤ 4 与当前进程硬保护；校验创建时间防 PID 复用误杀；EcoQoS 效率模式开关（Windows 11 22H2+，旧系统优雅禁用并提示） | 未实现“运行新任务”、重启资源管理器、UWP 挂起；未实现多选批量操作、窗口子菜单、暂停/恢复、I/O 与内存优先级、转储/调试 |
 | 性能 | 5 张顶部概览卡 + 自绘 sparkline；总览、CPU、内存、磁盘、网络收发双曲线、GPU 六个设备页；每逻辑处理器小曲线；悬停十字线零重建；60 秒历史 | 无 CPU 温度/功耗/每核实时频率（需内核传感器）；GPU 逐进程利用率仅在进程表与详情中，尚未在 GPU 设备页列出 GPU 进程排行 |
 | 历史 | 分块惰性环形缓冲（30 天 @1 秒容量 2,592,000 点）；7 个时间范围；5 指标；单击曲线选时刻 + 高亮 + 回到最新；最忙进程 Top 5 快照；真实样本按 UTC 日分片持久化到本机日志（`AWAMH1`，36 字节/样本，30 天，15 样本批写，`--no-history` 可关），重启自动恢复；当前窗口降采样 CSV 导出 | Top 进程快照不落盘，只覆盖当前会话最近 17,280 个样本（约 4.8 小时 @1 秒）；暂无历史文件压缩/导入/跨版本迁移工具；演示历史不写入磁盘 |
 | 服务 | SCM 枚举 Win32 服务、状态、启动类型、PID；搜索 / 过滤；启动 / 停止（确认 + 异步刷新） | 不支持改启动类型、恢复策略、驱动服务 |
 | 启动 | HKCU / HKLM（含 32 位视图）Run 项；读取/写 `StartupApproved\Run`；启用/禁用/删除（确认 + 权限失败提示） | 未包含启动文件夹、计划任务 |
 | 连接 | TCP/UDP IPv4/IPv6 端点表；状态/进程/PID；每 2.2 秒刷新；搜索、过滤；IPv4 TCP 断开（确认 + 权限提示） | IPv6/UDP 不断开；无流量/延迟；无按应用分组 |
 | 文件 | Restart Manager 查询占用进程；`Root.StorageProvider` 原生文件选择器或手动输入；占用进程可确认后结束 | 仅文件不支持文件夹；不支持窗口拖放 |
-| 设置 / 关于 | 深/浅主题；0.5/1/2/5 秒采样间隔；暂停/继续；立即采样；实时/演示数据源；诊断状态与**诊断信息文本导出**；历史日志状态/错误；恢复默认；窗口内快捷键；参考链接（`Root.Launcher`） | 无托盘图标、无系统级全局热键、无多语言、无自动更新、无 Mica/系统强调色 |
-| 验证工具 | **62 个自动测试**（历史/日志/CSV/诊断/预算/视图逻辑/原生集成/Store/AwAUI 渲染 Smoke/真实指针键盘交互）；基准探针（core/live/profile）；分配预算门禁脚本；一键验证脚本；GitHub Actions CI + NativeAOT 流水线；确定性截图预览 | 尚无表头拖拽列宽、窗口拖放文件、系统级热键等高级交互的自动化；无真实 D3D11 GPU 帧率 CI 门禁（GPU 路径靠本地桌面实测） |
+| 设置 / 关于 | **默认浅色主题**/深色切换；无系统边框自绘标题栏与窗口控制；Lucide 图标按钮；0.5/1/2/5 秒采样间隔；暂停/继续；立即采样；实时/演示数据源；诊断状态与**诊断信息文本导出**；历史日志状态/错误；恢复默认；窗口内快捷键；参考链接（`Root.Launcher`） | 无托盘图标、无系统级全局热键、无多语言、无自动更新、无 Mica/系统强调色、无安装器 |
+| 验证工具 | **74 个自动测试**（历史/日志/CSV/诊断/预算/视图逻辑/内存口径/泄漏检测/原生集成/Store/AwAUI 渲染 Smoke/真实指针键盘与右键交互）；基准探针（core/live/profile）；分配预算门禁脚本；一键验证脚本；GitHub Actions CI + NativeAOT 流水线；19 张确定性截图预览 | 尚无表头拖拽列宽/右键列菜单、窗口拖放文件、系统级热键等的自动化；无真实 D3D11 GPU 帧率 CI 门禁（GPU 路径靠本地桌面实测） |
 
 > **演示模式说明**：演示数据源仅替换**进程、性能与历史**为确定性合成遥测（预载 24 小时合成历史，含逐进程 GPU 合成值）；**服务、启动项、连接、文件占用**页面仍只读浏览本机实时系统。演示模式不会结束任何进程或修改系统设置。
 
@@ -251,7 +309,7 @@ dotnet run --project src\Awam.App -c Release -- --no-history
 
 > 实时模式下，默认每 15 个真实样本批量写入 `%LocalAppData%\Awam\history\history-yyyyMMdd.bin`（UTC 日分片，保留 30 天）；`--demo` 的合成历史永不写入磁盘。
 
-已发布的 NativeAOT 可执行文件位于 `artifacts\publish-aot\Awam.exe`（约 12.6 MiB，可独立运行，无需预装 .NET 运行时）：
+已发布的 NativeAOT 可执行文件位于 `artifacts\publish-aot\Awam.exe`（约 12.8 MiB，可独立运行，无需预装 .NET 运行时）：
 
 ```powershell
 .\artifacts\publish-aot\Awam.exe --demo
@@ -273,7 +331,7 @@ dotnet run --project tools\Awam.Bench -c Release -- profile
 # NativeAOT 发布
 dotnet publish src\Awam.App -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true -o artifacts\publish-aot
 
-# 一键稳定版验证：Release 构建 → 62 测试 → 分配预算门禁 → 17 张无头截图
+# 一键验证：Release 构建 → 74 测试 → 分配预算门禁 → 19 张无头截图
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify.ps1
 
 # 单独运行分配预算门禁（PDH ≤ 512 B/样本，原生 ≤ 200 B/进程；耗时为宽松上限）
@@ -293,9 +351,9 @@ dotnet run --project tools\Awam.Preview -c Release -- --page history --out artif
 dotnet run --project tools\Awam.Preview -c Release -- --page services --frames 10 --out artifacts\services.png
 ```
 
-参数：`--page processes|performance|services|startup|connections|history|files|settings|about`、`--perf 0..5`、`--select <pid>`、`--light` / `--theme light`、`--width`、`--height`、`--frames`、`--out`。
+参数：`--page processes|performance|services|startup|connections|history|files|settings|about`、`--perf 0..5`、`--select <pid>`、`--menu <pid>`（打开真实右键菜单做预览）、`--light`（默认）/ `--dark` / `--theme light|dark`、`--width`、`--height`、`--frames`、`--out`。
 
-批量重渲染全部 17 张无头截图：
+批量重渲染全部 19 张无头截图：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\render-screenshots.ps1 -Configuration Release
@@ -317,30 +375,33 @@ Awam.slnx
 │  │  ├─ HistoryStore.cs                # 分块惰性环形缓冲 + 降采样 + Top 进程环
 │  │  ├─ HistoryJournal.cs              # 真实历史按 UTC 日分片追加日志（AWAMH1，36 B/记录，30 天清理，容忍截断尾部）
 │  │  ├─ HistoryCsv.cs                  # 当前窗口 320 桶降采样结果 → CSV 文本
-│  │  ├─ ViewLogic.cs                   # 应用聚合/树/列表、过滤、排序、GPU 聚合（纯函数）
-│  │  ├─ DemoSnapshotFactory.cs         # 确定性合成遥测（含逐进程 GPU）
+│  │  ├─ LeakTracker.cs                 # 提交内存/句柄每 30s 采样、60min 保留、10min 五段低值 + 线性趋势泄漏判定
+│  │  ├─ ViewLogic.cs                   # 应用聚合/树/列表、过滤、排序、应用子树汇总、专用工作集口径（纯函数）
+│  │  ├─ DemoSnapshotFactory.cs         # 确定性合成遥测（含逐进程 GPU 与专用工作集/提交/完整工作集）
 │  │  ├─ Monitoring.cs                  # IMonitorSampler、DemoSystemSampler、CoreUsageHistory、MonitorEngine
 │  │  └─ Models.cs / ProcessCatalog.cs / Formatting.cs / AssemblyInfo.cs
 │  └─ Awam.App/                         # WinExe，纯 C# code-first AwAUI 应用
-│     ├─ Program.cs                     # AwAppBuilder + AwAUI Desktop + 窗口创建（--demo/--software/--no-history）
-│     ├─ AwamStore.cs                   # UI State<T>、确认/通知、数据源切换、历史日志编排、操作编排、快捷键
-│     ├─ Shell.cs                       # 根组件（焦点/快捷键）、Header、Nav、OverviewStrip、Footer、Modal、Toast
-│     ├─ ProcessPage.cs                 # 9 列进程表 + 详情面板（含 GPU/效率模式）+ 本机配置面板
+│     ├─ Program.cs                     # AwAppBuilder + 自绘无边框主窗口与窗口状态同步（--demo/--software/--no-history）
+│     ├─ AwamStore.cs                   # UI State<T>、确认/通知、数据源切换、历史日志、泄漏状态、右键菜单、操作编排、快捷键
+│     ├─ Shell.cs                       # 根组件、自绘 TitleBar、Header、Nav、OverviewStrip、Footer、Modal、Toast
+│     ├─ ContextMenus.cs                # 进程/应用/分组 Portal 右键菜单（优先级子菜单、复制、效率模式、结束）
+│     ├─ ProcessPage.cs                 # 9 列进程表 + 应用父行汇总/折叠 + 详情（三项内存/应用整体/泄漏）+ 本机配置
 │     ├─ PerformancePage.cs             # 设备栏 + 总览 tiles + 各设备详情 + 核心网格
 │     ├─ HistoryPage.cs / ServicesPage.cs / StartupPage.cs / ConnectionsPage.cs / FilesPage.cs
 │     ├─ SettingsPage.cs / AboutPage.cs
-│     ├─ DiagnosticsReport.cs           # 设置页诊断文本（硬件、采样分段、历史日志状态）
+│     ├─ DiagnosticsReport.cs           # 设置页诊断文本（硬件、采样分段、历史日志、内存口径与泄漏）
 │     ├─ FileExport.cs                  # 基于 StorageProvider 的 CSV/文本保存对话框封装
 │     ├─ Charting.cs                    # DrawingSurface 自绘折线/面积/网格/悬停十字线/选中标记
-│     ├─ AppStyles.cs                   # 全局 CSS（变量、深/浅主题、Flex/Grid 布局）
+│     ├─ UiIcons.cs                     # Lucide 图标子集 + 自绘图标（暂停/播放/叶子/最大化/网络等）
+│     ├─ AppStyles.cs                   # 全局 CSS（变量、深/浅主题、标题栏、右键菜单、动画-safe 图标按钮）
 │     └─ Ui.cs
-├─ tests/Awam.Tests/                    # 62 个测试：历史/视图逻辑/日志/CSV/预算/原生集成/Store/无头渲染/真实事件交互
+├─ tests/Awam.Tests/                    # 74 个测试：历史/视图逻辑/内存口径/泄漏/日志/CSV/预算/原生集成/Store/无头渲染/真实事件交互
 ├─ tools/Awam.Bench/                    # bench / live / profile 基准与探针
-├─ tools/Awam.Preview/                  # 无头确定性截图工具
+├─ tools/Awam.Preview/                  # 无头确定性截图工具（默认浅色，支持 --dark/--menu）
 ├─ scripts/
 │  ├─ verify.ps1                        # 一键验证（构建→测试→性能门禁→截图）
 │  ├─ perf-gate.ps1                     # 分配预算门禁（写 artifacts/bench-profile-gate.txt）
-│  └─ render-screenshots.ps1            # 批量渲染 17 张确定性截图
+│  └─ render-screenshots.ps1            # 批量渲染 19 张确定性截图
 ├─ .github/workflows/ci.yml             # GitHub Actions：构建/测试/门禁/截图 + NativeAOT artifact
 ├─ artifacts/                           # 最终截图、前后对比与基准文本、验证日志、NativeAOT 发布输出
 ├─ LICENSE                              # MIT
@@ -384,8 +445,9 @@ AwamApp 根组件（只订阅 页面/主题/弹窗/通知 等结构状态；根�
 - CSS Flex/Grid、变量、`:hover`、`:focus-within`、圆角、阴影足以复刻 Argus 风格；浅色主题仅切换 CSS 变量与图表调色板。
 - `DrawingSurface` + `DrawingContext` 的 `FillRect` / 渐变 `FillPath` / `StrokePath` / `FillRoundRect` 自绘折线、面积、网格与十字线很自然；`DrawingSurfaceElement.InvalidatePaint()` 的零重建悬停路径工作正常。
 - `Input` 受控输入、内建 `Button`、`Portal` 覆盖层、`State<T>` 后台写入调度、`GlobalStyleSheet`、根元素 `TabIndex + OnKeyDown` 键盘事件冒泡、`Ref<Element>.Focus()` 都按预期工作。
-- `AwAUI.Headless` + `SoftwareRenderBackend` + `ManualUIClock` 的确定性渲染非常适合 CI 截图回归；本次 17 张页面截图、12 个渲染 Smoke 用例与 5 个真实指针/键盘事件交互用例均基于它。
-- NativeAOT 发布链路可用：`Awam.exe` 约 12.6 MiB，窗口句柄出现时间相对 JIT 约减少 63%，稳态 CPU 明显低于 JIT/Debug 版本。
+- `AwAUI.Headless` + `SoftwareRenderBackend` + `ManualUIClock` 的确定性渲染非常适合 CI 截图回归；本次 19 张页面截图、12 个渲染 Smoke 用例与 9 个真实指针/键盘/右键交互用例均基于它。
+- `WindowDecorations.None` + `IWindowChrome`（`BeginDragMove` / `Minimize` / `ToggleMaximize`）与 `BeginDragResize` 可实现可用的无边框自绘窗口；`AwAUI.Icons.Lucide` 0.2.16 的 `Icon` / `Svg` 渲染路径正常，`Portal` 弹出层需自行复制 CSS 变量作用域（本项目用 `.app-scope`）。
+- NativeAOT 发布链路可用：`Awam.exe` 约 12.8 MiB，窗口句柄出现中位数约 0.45 s，稳态 CPU 明显低于 JIT/Debug 版本。
 
 **注意点 / 文档缺口**
 
@@ -398,23 +460,31 @@ AwamApp 根组件（只订阅 页面/主题/弹窗/通知 等结构状态；根�
 
 ---
 
-## 后续改进方向（v0.3.0 稳定对照版之后）
+## 后续改进方向（v0.4.0 之后）
+
+### 已在 v0.4.0 完成
+
+- 内存口径：内存列改为专用工作集，应用父行按子进程汇总并按真实应用大小排序，详情区分专用工作集/提交内存/完整工作集。
+- 泄漏提示：提交内存与句柄每 30 秒采样的 10 分钟趋势检测，行内标签、详情依据、表头计数；演示模式有明确模拟示例。
+- 右键菜单：进程/应用/分类分组的 Portal 菜单（结束全部、优先级、效率模式、复制、打开文件位置、折叠/展开）。
+- 界面：默认浅色主题、无系统边框自绘标题栏与缩放边缘、Lucide + 自绘图标按钮。
 
 ### 已在 v0.3.0 完成（P1–P2 已落地）
 
 - P1：真实历史 30 天磁盘持久化（分片追加 + 启动恢复 + 过期清理 + 截断容错）、当前窗口 CSV 导出、诊断信息导出、EcoQoS 效率模式开关、相关隐私/状态提示。
-- P2：真实指针/键盘事件无头交互测试 5 项、分配预算单测 + `perf-gate.ps1` 门禁、`verify.ps1` 一键验证、`render-screenshots.ps1`、GitHub Actions CI + NativeAOT artifact。
+- P2：真实指针/键盘事件无头交互测试、分配预算单测 + `perf-gate.ps1` 门禁、`verify.ps1` 一键验证、`render-screenshots.ps1`、GitHub Actions CI + NativeAOT artifact。
 
 ### P3 · 下一阶段建议（按性价比排序）
 
 1. **硬件传感器**：CPU 温度/封装功耗/每核实时频率、GPU 温度与功耗（Argus 通过 PawnIO 与厂商寄存器表）；可先做传感器插件接口 + LibreHardwareMonitorLib 可选桥接，再逐步原生实现。
 2. **历史数据增强**：持久化最忙进程 Top 快照（当前仅当前会话最近约 4.8 小时）；对旧日志做分桶压缩与校验/修复工具；导入/导出与跨版本格式迁移；可选 SQLite 索引。
-3. **进程体验完善**：运行新任务（多运行身份，需安全处理凭据）、重启 Windows 资源管理器、右键上下文菜单（Portal + 指针坐标）、列宽拖拽与列显隐持久化、可执行文件图标提取与缓存（保持 NativeAOT 友好）。
-4. **文件占用增强**：文件夹递归占用（Restart Manager 多文件登记）、窗口拖放（`IWindowDragDropEvents`）、NTFS USN/MFT 全盘反查（管理员权限 + 索引）。
-5. **服务 / 启动项 / 连接**：修改服务启动类型与恢复策略、驱动服务；启动文件夹与计划任务（读取 `%SystemRoot%\System32\Tasks` XML 或 Task Scheduler）；UDP/IPv6 断开、按应用分组、逐进程网络（ETW，成本较高）。
-6. **系统集成**：托盘图标 + CPU 悬浮读数、系统级全局热键（`RegisterHotKey` / AwAUI 平台服务）、Mica 材质与系统强调色跟随、多语言资源、自动更新/安装器；均需 NativeAOT 验证。
-7. **性能深化**：GPU 重查询移出进程采样关键路径并做前台/最小化自适应采样；进程快照双缓冲/池化减少剩余 ~57 KB/帧；静态进程字段按帧分层刷新；评估更低成本磁盘计数器。
-8. **工程深化**：为自绘画布补充可访问性摘要；GitHub Actions 增加 win-arm64 构建、真实 D3D11 截图冒烟（如 runner 支持）与 Release 自动生成；按需接入签名；继续跟踪 AwAUI 的 Props 源生成器、`DrawingSurface` 尺寸解析与无头事件 API 更新。
+3. **进程体验完善**：运行新任务（多运行身份，需安全处理凭据）、重启 Windows 资源管理器、多选与批量操作、表头列菜单/选择列对话框、窗口子菜单（前沿/最小化/最大化/关闭）、I/O 与内存优先级、暂停/恢复、创建转储与调试、添加规则、可执行文件图标提取与缓存（保持 NativeAOT 友好）。
+4. **右键菜单增强**：表头/列右键菜单、应用/进程多选、移动端/触屏长按、子菜单浮层（当前优先级子菜单为内联展开）；以及右键菜单的方向键/焦点可访问性完整化。
+5. **文件占用增强**：文件夹递归占用（Restart Manager 多文件登记）、窗口拖放（`IWindowDragDropEvents`）、NTFS USN/MFT 全盘反查（管理员权限 + 索引）。
+6. **服务 / 启动项 / 连接**：修改服务启动类型与恢复策略、驱动服务；启动文件夹与计划任务（读取 `%SystemRoot%\System32\Tasks` XML 或 Task Scheduler）；UDP/IPv6 断开、按应用分组、逐进程网络（ETW，成本较高）。
+7. **系统集成**：托盘图标 + CPU 悬浮读数、系统级全局热键（`RegisterHotKey` / AwAUI 平台服务）、Mica 材质与系统强调色跟随、多语言资源、自动更新/安装器；均需 NativeAOT 验证。
+8. **性能深化**：GPU 重查询移出进程采样关键路径并做前台/最小化自适应采样；进程快照双缓冲/池化减少剩余约 57 KB/帧；静态进程字段按帧分层刷新；评估更低成本磁盘计数器；泄漏跟踪器在大量长时间进程下的内存上限优化。
+9. **工程深化**：为自绘画布补充可访问性摘要；GitHub Actions 增加 win-arm64 构建、真实 D3D11 截图冒烟（如 runner 支持）与 Release 自动生成；按需接入签名；继续跟踪 AwAUI 的 Props 源生成器、`DrawingSurface` 尺寸解析、Portal CSS 变量继承与无头事件 API 更新。
 ### 持续跟踪 AwAUI 演进
 
 - 关注后续版本是否提供手写组件 Props 源生成器、`DrawingSurface` 弹性尺寸改进、以及 `AwAUI.Headless` 更完整的交互测试宿主 API；这些会直接降低本项目的样板代码并增强自动化能力。

@@ -102,6 +102,23 @@ public static unsafe class ProcessActions
 
     public static bool IsProtected(int pid) => pid <= 4 || pid == Environment.ProcessId;
 
+    /// <summary>Opens Explorer with the process executable selected. Returns null on success or a readable error.</summary>
+    public static string? OpenFileLocation(int pid)
+    {
+        string? path = TryGetPath(pid);
+        if (string.IsNullOrEmpty(path)) return "无法读取进程的可执行文件路径（可能需要更高权限或进程已退出）。";
+        try
+        {
+            if (!File.Exists(path)) return "可执行文件已不存在：" + path;
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return "打开文件位置失败：" + ex.Message;
+        }
+    }
+
     /// <summary>Terminates a process (optionally its entire tree). Returns null on success or a readable error.</summary>
     public static string? Kill(int pid, bool entireTree, long expectedCreateTime100ns = 0)
     {

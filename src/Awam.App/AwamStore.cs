@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Awam.Core;
@@ -22,6 +24,9 @@ public sealed record PendingAction(
     bool Destructive,
     Func<Task> Execute);
 
+/// <summary>Open context-menu request anchored at pointer coordinates in the logical client area.</summary>
+public sealed record ContextMenuRequest(double X, double Y, ProcessRow Row);
+
 /// <summary>
 /// UI-facing application state. Discrete structural state lives in AwAUI <see cref="State{T}"/>; monitoring goes through
 /// a single immutable <see cref="MonitorSnapshot"/> state so every component that reads it updates once per sample.
@@ -34,11 +39,13 @@ public sealed class AwamStore : IDisposable
 
     readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal) { "group:sys" };
     readonly object _engineGate = new();
+    readonly LeakTracker _leakTracker = new();
     HistoryJournal? _journal;
     Timer? _noticeTimer;
     int _noticeVersion;
     bool _running;
     bool _disposed;
+    LeakFinding? _demoLeak;
 
     public AwamStore(MonitorEngine engine, HardwareInfo hardware, bool primeSnapshot = false, HistoryJournal? journal = null)
     {
@@ -52,6 +59,7 @@ public sealed class AwamStore : IDisposable
             _journal.Load(engine.History, DateTimeOffset.Now);
         MonitorSnapshot initial = MonitorSnapshot.Empty;
         if (primeSnapshot) initial = engine.SampleOnce();
+        if (initial.IsDemo) _demoLeak = BuildDemoLeak(initial);
         Snapshot = new State<MonitorSnapshot>(initial);
         engine.SnapshotProduced += OnEngineSnapshot;
     }
@@ -63,6 +71,9 @@ public sealed class AwamStore : IDisposable
 
     /// <summary>Forces pending real samples to disk (used by diagnostics/tests and on shutdown).</summary>
     public void FlushHistory() => _journal?.Flush();
+
+    /// <summary>Assigned by the desktop application after the main Window is created; null in headless single-view sessions.</summary>
+    public Window? HostWindow { get; set; }
 
     public MonitorEngine Engine { get; private set; }
     public HardwareInfo Hardware { get; private set; }
@@ -82,13 +93,16 @@ public sealed class AwamStore : IDisposable
     public State<int> SelectedPid { get; } = new(0);
     public State<int> LayoutVersion { get; } = new(0);
     public State<int> PerformanceDevice { get; } = new(0);
-    public State<bool> IsLight { get; } = new(false);
+    public State<bool> IsLight { get; } = new(true);
     public State<bool> Paused { get; } = new(false);
     public State<int> IntervalMs { get; } = new(1000);
     public State<bool> IsDemo { get; }
     public State<string?> NoticeText { get; } = new((string?)null);
     public State<NoticeKind> NoticeKindState { get; } = new(NoticeKind.Info);
     public State<PendingAction?> Pending { get; } = new((PendingAction?)null);
+    public State<ContextMenuRequest?> ContextMenu { get; } = new((ContextMenuRequest?)null);
+    public State<bool> ContextPriorityOpen { get; } = new(false);
+    public State<bool> IsMaximized { get; } = new(false);
 
     public ChartPalette Palette => IsLight.Value ? ChartPalette.Light : ChartPalette.Dark;
 
@@ -126,9 +140,40 @@ public sealed class AwamStore : IDisposable
     void OnEngineSnapshot(MonitorSnapshot snapshot)
     {
         if (_disposed) return;
+        if (snapshot.IsDemo)
+        {
+            _demoLeak = BuildDemoLeak(snapshot);
+        }
+        else
+        {
+            _demoLeak = null;
+            _leakTracker.Observe(snapshot);
+        }
         Snapshot.Value = snapshot;
         _journal?.Enqueue(snapshot);
     }
+
+    static LeakFinding? BuildDemoLeak(MonitorSnapshot snapshot)
+    {
+        // Demo data is synthetic: simulate one deterministic suspected commit-memory leak so the leak badge,
+        // detail explanation and menu can be validated without waiting ten real minutes.
+        var teams = snapshot.FindProcess(15420);
+        if (teams is not { } p || p.CommitBytes <= 0) return null;
+        long baseline = (long)(p.CommitBytes * 0.68);
+        return new LeakFinding(LeakKind.Memory, p.Pid, p.CreateTime100ns, p.FriendlyName,
+            baseline, p.CommitBytes, p.CommitBytes - baseline, 35 * 60_000L, Simulated: true);
+    }
+
+    public LeakFinding? GetLeak(ProcessInfo process)
+    {
+        if (IsDemo.Peek())
+            return _demoLeak is { } simulated && simulated.Matches(process) ? simulated : null;
+        return _leakTracker.Find(process);
+    }
+
+    public LeakFinding[] LeakFindings => IsDemo.Peek()
+        ? (_demoLeak is { } simulated ? [simulated] : [])
+        : _leakTracker.Findings;
 
     /// <summary>Starts background sampling. Call from the root component's OnMount.</summary>
     public void Start()
@@ -211,6 +256,9 @@ public sealed class AwamStore : IDisposable
             Engine.Stop();
             Engine.SnapshotProduced -= OnEngineSnapshot;
             _journal?.Flush(); // persist pending real samples before swapping the engine
+            _leakTracker.Reset();
+            _demoLeak = null;
+            ContextMenu.Value = null;
             Engine.Dispose();
 
             if (demo)
@@ -235,7 +283,9 @@ public sealed class AwamStore : IDisposable
 
             if (demo)
             {
-                Snapshot.Value = Engine.SampleOnce();
+                var demoSnapshot = Engine.SampleOnce();
+                _demoLeak = BuildDemoLeak(demoSnapshot);
+                Snapshot.Value = demoSnapshot;
             }
             else
             {
@@ -282,6 +332,12 @@ public sealed class AwamStore : IDisposable
         bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
         string key = e.Key;
         if (string.IsNullOrEmpty(key)) return false;
+        if (key.Equals("Escape", StringComparison.OrdinalIgnoreCase))
+        {
+            if (ContextMenu.Peek() is not null) { CloseRowContextMenu(); return true; }
+            if (Pending.Peek() is not null) { DismissPending(); return true; }
+            return false;
+        }
         if (key.Equals("F5", StringComparison.OrdinalIgnoreCase))
         {
             RefreshNow();
@@ -366,6 +422,7 @@ public sealed class AwamStore : IDisposable
 
     public void RequestConfirm(string title, string message, string confirmLabel, bool destructive, Func<Task> execute)
     {
+        ContextMenu.Value = null;
         Pending.Value = new PendingAction(title, message, confirmLabel, destructive, execute);
     }
 
@@ -430,7 +487,7 @@ public sealed class AwamStore : IDisposable
 
     public void ResetUiDefaults()
     {
-        if (IsLight.Peek()) IsLight.Value = false;
+        if (!IsLight.Peek()) IsLight.Value = true;
         if (Paused.Peek()) SetPaused(false);
         if (IntervalMs.Peek() != 1000) SetInterval(1000);
         Query.Value = string.Empty;
@@ -438,8 +495,204 @@ public sealed class AwamStore : IDisposable
         SortColumn.Value = ProcessSortColumn.Name;
         SortDescending.Value = false;
         SelectedPid.Value = 0;
+        ContextMenu.Value = null;
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
-        Notify("已恢复默认界面偏好：深色主题、1 秒采样、按应用分组、名称升序。", NoticeKind.Success);
+        Notify("已恢复默认界面偏好：浅色主题、1 秒采样、按应用分组、名称升序。", NoticeKind.Success);
+    }
+
+    public void OpenRowContextMenu(ProcessRow row, double x, double y)
+    {
+        if (row.Kind == ProcessRowKind.Process)
+            SelectedPid.Value = row.Process.Pid;
+        ContextPriorityOpen.Value = false;
+        ContextMenu.Value = new ContextMenuRequest(Math.Max(0, x), Math.Max(0, y), row);
+    }
+
+    public void CloseRowContextMenu()
+    {
+        ContextPriorityOpen.Value = false;
+        ContextMenu.Value = null;
+    }
+
+    static ProcessInfo[] RowMembers(ProcessRow row) => row.Members.Length > 0 ? row.Members : [row.Process];
+
+    public void RequestKillRow(ProcessRow row)
+    {
+        var targets = RowMembers(row);
+        if (targets.Length == 1 && !row.IsApplicationRoot)
+        {
+            RequestKill(row.Process, false);
+            return;
+        }
+        var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
+        if (allowed.Length == 0)
+        {
+            Notify($"「{row.Title}」中没有可结束的进程（受保护或属于当前 Awam）。", NoticeKind.Error);
+            return;
+        }
+        string title = allowed.Length > 1 ? "结束全部进程" : "结束任务";
+        string message = allowed.Length > 1
+            ? $"将结束「{row.Title}」的全部 {allowed.Length} 个进程（共 {targets.Length} 个，受保护进程会跳过）。未保存的数据可能会丢失。"
+            : $"将结束「{row.Title}」(PID {allowed[0].Pid})。未保存的数据可能会丢失。";
+        RequestConfirm(title, message, title, true, async () =>
+        {
+            var errors = await Task.Run(() =>
+            {
+                var failures = new List<string>();
+                foreach (var p in allowed)
+                {
+                    string? error = ProcessActions.Kill(p.Pid, false, p.CreateTime100ns);
+                    if (error is not null) failures.Add($"{p.FriendlyName} (PID {p.Pid}): {error}");
+                }
+                return failures;
+            }).ConfigureAwait(true);
+            if (errors.Count == 0)
+            {
+                Notify(allowed.Length > 1 ? $"已结束「{row.Title}」的 {allowed.Length} 个进程。" : $"已结束 {row.Title} (PID {allowed[0].Pid})。", NoticeKind.Success);
+                RefreshAfterAction();
+            }
+            else
+            {
+                Notify($"已结束 {allowed.Length - errors.Count} 个进程，{errors.Count} 个失败：{errors[0]}", NoticeKind.Error);
+            }
+        });
+    }
+
+    public void RequestPriorityRow(ProcessRow row, uint priorityClass, string label)
+    {
+        var targets = RowMembers(row);
+        var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
+        if (allowed.Length == 0)
+        {
+            Notify($"「{row.Title}」中的进程受保护，不能调整优先级。", NoticeKind.Error);
+            return;
+        }
+        string message = targets.Length > 1
+            ? $"将「{row.Title}」的 {allowed.Length} 个进程优先级设为「{label}」？"
+            : $"将「{row.Title}」(PID {allowed[0].Pid}) 的优先级设为「{label}」？";
+        RequestConfirm("调整优先级", message, "应用", false, async () =>
+        {
+            var errors = await Task.Run(() =>
+            {
+                var failures = new List<string>();
+                foreach (var p in allowed)
+                {
+                    string? error = ProcessActions.SetPriority(p.Pid, priorityClass);
+                    if (error is not null) failures.Add($"{p.FriendlyName} (PID {p.Pid}): {error}");
+                }
+                return failures;
+            }).ConfigureAwait(true);
+            if (errors.Count == 0)
+            {
+                Notify(targets.Length > 1 ? $"「{row.Title}」的 {allowed.Length} 个进程优先级已设为「{label}」。" : $"{row.Title} 的优先级已设为「{label}」。", NoticeKind.Success);
+                RefreshAfterAction();
+            }
+            else
+            {
+                Notify($"部分进程优先级设置失败：{errors[0]}", NoticeKind.Error);
+            }
+        });
+    }
+
+    public void RequestEfficiencyRow(ProcessRow row, bool enable)
+    {
+        var targets = RowMembers(row);
+        if (targets.Length == 1) { SetEfficiencyMode(targets[0], enable); return; }
+        var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
+        if (allowed.Length == 0)
+        {
+            Notify($"「{row.Title}」中的进程受保护，不能调整效率模式。", NoticeKind.Error);
+            return;
+        }
+        _ = ApplyEfficiencyRowAsync(row.Title, allowed, enable);
+    }
+
+    async Task ApplyEfficiencyRowAsync(string title, ProcessInfo[] targets, bool enable)
+    {
+        var errors = await Task.Run(() =>
+        {
+            var failures = new List<string>();
+            foreach (var p in targets)
+            {
+                string? error = ProcessActions.SetEfficiencyMode(p.Pid, enable);
+                if (error is not null) failures.Add(error);
+            }
+            return failures;
+        }).ConfigureAwait(true);
+        if (errors.Count == 0)
+        {
+            Notify($"已为「{title}」的 {targets.Length} 个进程{(enable ? "开启" : "关闭")}效率模式。", NoticeKind.Success);
+            RefreshAfterAction();
+        }
+        else
+        {
+            Notify($"部分进程效率模式调整失败：{errors[0]}", NoticeKind.Error);
+        }
+    }
+
+    public void RequestOpenFileLocation(ProcessRow row)
+    {
+        _ = OpenRowLocationAsync(row);
+    }
+
+    async Task OpenRowLocationAsync(ProcessRow row)
+    {
+        string? error = await Task.Run(() => ProcessActions.OpenFileLocation(row.Process.Pid)).ConfigureAwait(true);
+        if (error is null) Notify($"已打开 {row.Title} 的文件位置。", NoticeKind.Success);
+        else Notify(error, NoticeKind.Error);
+    }
+
+    /// <summary>Builds clipboard text for a context-menu Copy action without touching the clipboard itself.</summary>
+    public static string BuildRowClipboardText(ProcessRow row, string mode)
+    {
+        var members = RowMembers(row);
+        switch (mode)
+        {
+            case "name":
+                return row.Title;
+            case "pid":
+                return row.Process.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            case "path":
+                return ProcessActions.TryGetPath(row.Process.Pid) ?? string.Empty;
+            case "details":
+            {
+                var sb = new StringBuilder();
+                if (members.Length > 1)
+                {
+                    var agg = ProcessViewLogic.Aggregate(members);
+                    sb.Append("应用: ").Append(row.Title).Append('（').Append(members.Length).AppendLine(" 个进程）");
+                    sb.Append("内存（专用工作集合计）: ").AppendLine(Formatting.Bytes(agg.PrivateWorkingSetBytes));
+                    sb.Append("提交内存合计: ").AppendLine(Formatting.Bytes(agg.CommitBytes));
+                    sb.Append("完整工作集合计: ").AppendLine(Formatting.Bytes(agg.WorkingSetBytes));
+                    sb.Append("CPU 合计: ").AppendLine(Formatting.Percent(agg.CpuPercent));
+                    sb.Append("GPU 合计: ").AppendLine(Formatting.Percent(agg.GpuPercent));
+                    sb.Append("线程 / 句柄: ").Append(agg.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" / ").AppendLine(agg.Handles.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    sb.AppendLine();
+                    foreach (var p in members)
+                    {
+                        sb.Append("PID ").Append(p.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                            .Append(" · ").Append(p.FriendlyName)
+                            .Append(" · 内存 ").Append(Formatting.Bytes(p.EffectivePrivateWorkingSetBytes))
+                            .Append(" · 提交 ").AppendLine(Formatting.Bytes(p.CommitBytes));
+                    }
+                    return sb.ToString().TrimEnd();
+                }
+                var proc = members[0];
+                sb.Append("名称: ").AppendLine(proc.FriendlyName);
+                sb.Append("映像: ").AppendLine(proc.Name);
+                sb.Append("PID: ").AppendLine(proc.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append("内存（专用工作集）: ").AppendLine(Formatting.Bytes(proc.EffectivePrivateWorkingSetBytes));
+                sb.Append("提交内存: ").AppendLine(Formatting.Bytes(proc.CommitBytes));
+                sb.Append("完整工作集: ").AppendLine(Formatting.Bytes(proc.WorkingSetBytes));
+                sb.Append("CPU: ").AppendLine(Formatting.Percent(proc.CpuPercent));
+                sb.Append("GPU: ").AppendLine(Formatting.Percent(proc.GpuPercent));
+                sb.Append("线程: ").AppendLine(proc.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append("句柄: ").AppendLine(proc.Handles.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return sb.ToString().TrimEnd();
+            }
+            default:
+                return string.Empty;
+        }
     }
 
     public void ChangePriority(ProcessInfo process, uint priorityClass, string label)

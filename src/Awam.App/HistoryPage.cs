@@ -106,13 +106,15 @@ public sealed partial class HistoryPage : Component
                 new Div { Class = (ClassValue)"seg", Children = windowChips },
                 new Div { Class = (ClassValue)"spacer" },
                 new Div { Class = (ClassValue)"seg", Children = metricChips },
-                Ui.Button(
+                Ui.IconTextButton(
                     "history-export",
+                    UiIcons.Download,
                     "导出 CSV",
                     _ => BeginExport(frame, windowSeconds, metric),
                     "btn sm",
                     disabled: !hasData,
-                    tooltip: "将当前时间范围与指标粒度的降采样历史导出为 CSV 文件"),
+                    tooltip: "将当前时间范围与指标粒度的降采样历史导出为 CSV 文件",
+                    iconSize: "12px"),
             ],
         };
 
@@ -177,7 +179,7 @@ public sealed partial class HistoryPage : Component
             new Text(isLatest ? $"最新 · {Formatting.DateTimeShort(effectiveSelected)}" : $"所选 · {Formatting.DateTimeShort(effectiveSelected)}") { Class = (ClassValue)"strong-text" },
             hasData ? new Text($"CPU {Formatting.Percent(BucketValue(frame, effectiveSelected, HistoryMetric.Cpu))} · 内存 {Formatting.Percent(BucketValue(frame, effectiveSelected, HistoryMetric.Memory))} · 磁盘 {BucketValue(frame, effectiveSelected, HistoryMetric.Disk):0.0} MB/s · 网络 {BucketValue(frame, effectiveSelected, HistoryMetric.Net):0.0} MB/s · GPU {Formatting.Percent(BucketValue(frame, effectiveSelected, HistoryMetric.Gpu))}") : null,
             new Div { Class = (ClassValue)"spacer" },
-            isLatest ? null : Ui.Button("history-latest", "回到最新", _ => _selectedMs.Value = 0, "btn sm ghost"),
+            isLatest ? null : Ui.IconTextButton("history-latest", UiIcons.Clock, "回到最新", _ => _selectedMs.Value = 0, "btn sm ghost", iconSize: "12px"),
         };
         var context = new Div { Class = (ClassValue)"history-context", Children = contextChildren };
 

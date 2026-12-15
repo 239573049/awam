@@ -244,7 +244,7 @@ public sealed class MonitorEngine : IDisposable
         for (int i = 0; i < count; i++)
         {
             var p = snapshot.Processes[indices[i]];
-            entries[i] = new TopProcessEntry(p.Pid, (float)p.CpuPercent, (float)(p.WorkingSetBytes * 100.0 / memTotal), p.FriendlyName);
+            entries[i] = new TopProcessEntry(p.Pid, (float)p.CpuPercent, (float)(p.EffectivePrivateWorkingSetBytes * 100.0 / memTotal), p.FriendlyName);
         }
         return new TopProcessSet(snapshot.Timestamp.ToUnixTimeMilliseconds(), entries);
     }

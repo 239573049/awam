@@ -9,6 +9,18 @@ public enum ProcessRowKind
     Process,
 }
 
+public readonly record struct ProcessAggregate(
+    int Count,
+    double CpuPercent,
+    double GpuPercent,
+    long PrivateWorkingSetBytes,
+    long CommitBytes,
+    long WorkingSetBytes,
+    double DiskRead,
+    double DiskWrite,
+    int Threads,
+    int Handles);
+
 /// <summary>One row in the process view. Groups and processes share the same shape so the renderer stays simple.</summary>
 public sealed class ProcessRow
 {
@@ -18,14 +30,27 @@ public sealed class ProcessRow
     public int Depth { get; init; }
     public bool Collapsed { get; init; }
     public int Count { get; init; }
+    public int MemberCount { get; init; } = 1;
+    public bool IsApplicationRoot { get; init; }
+    public bool HasChildren { get; init; }
     public ProcessCategory Category { get; init; }
     public ProcessInfo Process { get; init; }
     public double CpuPercent { get; init; }
     public double GpuPercent { get; init; }
     public double MemoryPercent { get; init; }
+    /// <summary>Summable memory column value: private working set (专用工作集), not full working set.</summary>
     public long MemoryBytes { get; init; }
+    /// <summary>Private committed memory (提交内存), including pages paged out to disk.</summary>
+    public long CommitBytes { get; init; }
+    /// <summary>Full working set including shareable pages (shown only as secondary detail, never summed in the table).</summary>
+    public long WorkingSetBytes { get; init; }
     public double DiskRead { get; init; }
     public double DiskWrite { get; init; }
+    public int Threads { get; init; }
+    public int Handles { get; init; }
+    /// <summary>For an application parent row or a group row: all included processes; empty for a single process row.</summary>
+    public ProcessInfo[] Members { get; init; } = [];
+    public LeakFinding? Leak { get; init; }
     public bool IsGroup => Kind == ProcessRowKind.Group;
 }
 
@@ -47,7 +72,7 @@ public readonly struct ProcessInfoComparer : IComparer<ProcessInfo>
             ProcessSortColumn.Name => string.Compare(a.FriendlyName, b.FriendlyName, StringComparison.CurrentCultureIgnoreCase),
             ProcessSortColumn.Pid => a.Pid.CompareTo(b.Pid),
             ProcessSortColumn.Cpu => a.CpuPercent.CompareTo(b.CpuPercent),
-            ProcessSortColumn.Memory => a.WorkingSetBytes.CompareTo(b.WorkingSetBytes),
+            ProcessSortColumn.Memory => a.EffectivePrivateWorkingSetBytes.CompareTo(b.EffectivePrivateWorkingSetBytes),
             ProcessSortColumn.DiskRead => a.DiskReadBytesPerSec.CompareTo(b.DiskReadBytesPerSec),
             ProcessSortColumn.DiskWrite => a.DiskWriteBytesPerSec.CompareTo(b.DiskWriteBytesPerSec),
             ProcessSortColumn.Threads => a.Threads.CompareTo(b.Threads),
@@ -87,6 +112,28 @@ public static class ProcessViewLogic
         return result;
     }
 
+    public static ProcessAggregate Aggregate(IReadOnlyList<ProcessInfo> members)
+    {
+        int count = members.Count;
+        double cpu = 0, gpu = 0, read = 0, write = 0;
+        long privateWs = 0, commit = 0, workingSet = 0;
+        int threads = 0, handles = 0;
+        for (int i = 0; i < count; i++)
+        {
+            var p = members[i];
+            cpu += p.CpuPercent;
+            gpu += p.GpuPercent;
+            privateWs += p.EffectivePrivateWorkingSetBytes;
+            commit += p.CommitBytes;
+            workingSet += p.WorkingSetBytes;
+            read += p.DiskReadBytesPerSec;
+            write += p.DiskWriteBytesPerSec;
+            threads += p.Threads;
+            handles += p.Handles;
+        }
+        return new ProcessAggregate(count, cpu, gpu, privateWs, commit, workingSet, read, write, threads, handles);
+    }
+
     /// <summary>Builds rows for the current view mode. Pure logic, unit-tested without the UI.</summary>
     public static List<ProcessRow> BuildRows(
         MonitorSnapshot snapshot,
@@ -94,7 +141,8 @@ public static class ProcessViewLogic
         string? query,
         ProcessSortColumn column,
         bool descending,
-        Func<string, bool> isCollapsed)
+        Func<string, bool> isCollapsed,
+        Func<ProcessInfo, LeakFinding?>? leakLookup = null)
     {
         var rows = new List<ProcessRow>(Math.Max(16, snapshot.Processes.Length + 4));
         if (snapshot.Processes.Length == 0) return rows;
@@ -103,15 +151,15 @@ public static class ProcessViewLogic
         {
             var sorted = FilterAndSort(snapshot.Processes, query, column, descending, out _);
             for (int i = 0; i < sorted.Length; i++)
-                rows.Add(MakeProcessRow(sorted[i], 0, snapshot.MemoryTotalBytes));
+                rows.Add(MakeProcessRow(sorted[i], 0, snapshot.MemoryTotalBytes, leakLookup));
         }
         else if (mode == ProcessViewMode.Tree)
         {
-            BuildTreeRows(rows, snapshot, query, column, descending);
+            BuildTreeRows(rows, snapshot, query, column, descending, leakLookup);
         }
         else
         {
-            BuildApplicationRows(rows, snapshot, query, column, descending, isCollapsed);
+            BuildApplicationRows(rows, snapshot, query, column, descending, isCollapsed, leakLookup);
         }
         return rows;
     }
@@ -130,7 +178,13 @@ public static class ProcessViewLogic
         return byPid;
     }
 
-    static void BuildTreeRows(List<ProcessRow> rows, MonitorSnapshot snapshot, string? query, ProcessSortColumn column, bool descending)
+    static void BuildTreeRows(
+        List<ProcessRow> rows,
+        MonitorSnapshot snapshot,
+        string? query,
+        ProcessSortColumn column,
+        bool descending,
+        Func<ProcessInfo, LeakFinding?>? leakLookup)
     {
         var byPid = Index(snapshot.Processes);
         var children = new Dictionary<int, List<ProcessInfo>>(byPid.Count);
@@ -167,8 +221,8 @@ public static class ProcessViewLogic
             }
             if (!hasQuery || included > 0)
             {
-                if (rows.Count == insertAt) rows.Add(MakeProcessRow(p, depth, snapshot.MemoryTotalBytes));
-                else rows.Insert(insertAt, MakeProcessRow(p, depth, snapshot.MemoryTotalBytes));
+                if (rows.Count == insertAt) rows.Add(MakeProcessRow(p, depth, snapshot.MemoryTotalBytes, leakLookup));
+                else rows.Insert(insertAt, MakeProcessRow(p, depth, snapshot.MemoryTotalBytes, leakLookup));
             }
             return included;
         }
@@ -204,24 +258,12 @@ public static class ProcessViewLogic
         return false;
     }
 
-    static void BuildApplicationRows(
-        List<ProcessRow> rows,
-        MonitorSnapshot snapshot,
-        string? query,
-        ProcessSortColumn column,
-        bool descending,
-        Func<string, bool> isCollapsed)
+    static Dictionary<int, int> ComputeClusterOf(ProcessInfo[] processes, Dictionary<int, ProcessInfo> byPid)
     {
-        var byPid = Index(snapshot.Processes);
-        var comparer = new ProcessInfoComparer(column, descending);
-        var nodeComparer = new NodeComparer(comparer);
-        bool hasQuery = !string.IsNullOrWhiteSpace(query);
-
         // The topmost Application ancestor owns the whole descendant subtree, including helper processes that
-        // themselves own a window. If there is no Application ancestor, an Application is its own root and every
-        // other process is standalone (negative marker).
+        // themselves own a window. If there is no Application ancestor, the process is standalone (negative key).
         var clusterOf = new Dictionary<int, int>(byPid.Count);
-        foreach (var p in snapshot.Processes)
+        foreach (var p in processes)
         {
             int appAncestor = 0;
             int cur = p.ParentPid;
@@ -239,6 +281,92 @@ public static class ProcessViewLogic
             int found = appAncestor > 0 ? appAncestor : (p.Category == ProcessCategory.Application ? p.Pid : -p.Pid);
             clusterOf[p.Pid] = found;
         }
+        return clusterOf;
+    }
+
+    /// <summary>
+    /// Returns all processes belonging to the application cluster rooted at <paramref name="rootPid"/>, plus
+    /// the aggregated memory/CPU values. Used by the detail panel so the application parent heading and its
+    /// details report the same totals.
+    /// </summary>
+    public static bool TryGetApplicationCluster(
+        MonitorSnapshot snapshot, int rootPid, out ProcessInfo[] members, out ProcessAggregate aggregate)
+    {
+        members = [];
+        aggregate = default;
+        if (snapshot.Processes.Length == 0) return false;
+        var byPid = Index(snapshot.Processes);
+        if (!byPid.TryGetValue(rootPid, out var root) || root.Category != ProcessCategory.Application) return false;
+        var clusterOf = ComputeClusterOf(snapshot.Processes, byPid);
+        if (!clusterOf.TryGetValue(rootPid, out int key) || key != rootPid) return false;
+        var list = new List<ProcessInfo>();
+        foreach (var p in snapshot.Processes)
+            if (clusterOf[p.Pid] == rootPid) list.Add(p);
+        if (list.Count == 0) return false;
+        members = list.ToArray();
+        aggregate = Aggregate(members);
+        return true;
+    }
+
+    sealed class AppCluster
+    {
+        public ProcessInfo Root;
+        public ProcessInfo[] Members = [];
+        public ProcessAggregate Aggregate;
+        public bool RootMatches;
+        public List<ProcessInfo> VisibleMembers = [];
+    }
+
+    readonly struct AppClusterComparer : IComparer<AppCluster>
+    {
+        readonly ProcessSortColumn _column;
+        readonly bool _descending;
+        public AppClusterComparer(ProcessSortColumn column, bool descending)
+        {
+            _column = column;
+            _descending = descending;
+        }
+
+        public int Compare(AppCluster? x, AppCluster? y)
+        {
+            if (ReferenceEquals(x, y)) return 0;
+            if (x is null) return -1;
+            if (y is null) return 1;
+            int c = _column switch
+            {
+                ProcessSortColumn.Pid => x.Root.Pid.CompareTo(y.Root.Pid),
+                ProcessSortColumn.Cpu => x.Aggregate.CpuPercent.CompareTo(y.Aggregate.CpuPercent),
+                ProcessSortColumn.Memory => x.Aggregate.PrivateWorkingSetBytes.CompareTo(y.Aggregate.PrivateWorkingSetBytes),
+                ProcessSortColumn.DiskRead => x.Aggregate.DiskRead.CompareTo(y.Aggregate.DiskRead),
+                ProcessSortColumn.DiskWrite => x.Aggregate.DiskWrite.CompareTo(y.Aggregate.DiskWrite),
+                ProcessSortColumn.Gpu => x.Aggregate.GpuPercent.CompareTo(y.Aggregate.GpuPercent),
+                ProcessSortColumn.Threads => x.Aggregate.Threads.CompareTo(y.Aggregate.Threads),
+                ProcessSortColumn.Priority => Formatting.PriorityRank(x.Root.PriorityClass).CompareTo(Formatting.PriorityRank(y.Root.PriorityClass)),
+                _ => string.Compare(x.Root.FriendlyName, y.Root.FriendlyName, StringComparison.CurrentCultureIgnoreCase),
+            };
+            if (c == 0)
+            {
+                c = string.Compare(x.Root.Meta.ExeName, y.Root.Meta.ExeName, StringComparison.OrdinalIgnoreCase);
+                if (c == 0) c = x.Root.Pid.CompareTo(y.Root.Pid);
+            }
+            return _descending ? -c : c;
+        }
+    }
+
+    static void BuildApplicationRows(
+        List<ProcessRow> rows,
+        MonitorSnapshot snapshot,
+        string? query,
+        ProcessSortColumn column,
+        bool descending,
+        Func<string, bool> isCollapsed,
+        Func<ProcessInfo, LeakFinding?>? leakLookup)
+    {
+        var byPid = Index(snapshot.Processes);
+        var comparer = new ProcessInfoComparer(column, descending);
+        var nodeComparer = new NodeComparer(comparer);
+        bool hasQuery = !string.IsNullOrWhiteSpace(query);
+        var clusterOf = ComputeClusterOf(snapshot.Processes, byPid);
 
         // depth relative to the Application root (capped for stable compact indentation)
         int ClusterDepth(in ProcessInfo p, int appRoot)
@@ -263,34 +391,85 @@ public static class ProcessViewLogic
             list.Add(p);
         }
 
-        var appRoots = new List<ProcessInfo>();
+        var appClusters = new List<AppCluster>();
         foreach (var p in snapshot.Processes)
         {
-            if (p.Category == ProcessCategory.Application && clusterOf[p.Pid] == p.Pid) appRoots.Add(p);
-        }
-        appRoots.Sort(nodeComparer);
-
-        var appRows = new List<ProcessRow>(appRoots.Count * 2);
-        int appCount = 0;
-        double appCpu = 0, appGpu = 0, appRead = 0, appWrite = 0;
-        long appMemory = 0;
-
-        foreach (var root in appRoots)
-        {
-            if (!clusters.TryGetValue(root.Pid, out var members)) members = [root];
-            var shown = new List<ProcessInfo>(members.Count);
-            for (int i = 0; i < members.Count; i++)
+            if (p.Category != ProcessCategory.Application || clusterOf[p.Pid] != p.Pid) continue;
+            var members = clusters.TryGetValue(p.Pid, out var list) ? list.ToArray() : [p];
+            var cluster = new AppCluster
             {
-                var m = members[i];
-                if (m.Pid != root.Pid && hasQuery && !Matches(m, query)) continue;
-                shown.Add(m);
-            }
-            bool rootMatches = !hasQuery || Matches(root, query);
-            if (hasQuery && !rootMatches && shown.Count <= 1) continue;
+                Root = p,
+                Members = members,
+                Aggregate = Aggregate(members),
+                RootMatches = !hasQuery || Matches(p, query),
+            };
 
-            // Tree pre-order inside each app cluster: the root first, then descendants with each parent before its
-            // children and siblings ordered by the active sort column. This keeps the indentation meaningful even
-            // when a helper process's display name sorts before its parent's name.
+            // Visibility under search: always keep the application parent as context for matching children;
+            // if neither the root nor any child matches, the cluster is hidden.
+            var visible = new List<ProcessInfo>(members.Length) { p };
+            if (hasQuery)
+            {
+                bool anyChild = false;
+                for (int i = 0; i < members.Length; i++)
+                {
+                    var m = members[i];
+                    if (m.Pid == p.Pid) continue;
+                    if (Matches(m, query))
+                    {
+                        visible.Add(m);
+                        anyChild = true;
+                    }
+                }
+                if (!cluster.RootMatches && !anyChild) continue;
+            }
+            else
+            {
+                for (int i = 0; i < members.Length; i++)
+                    if (members[i].Pid != p.Pid) visible.Add(members[i]);
+            }
+            cluster.VisibleMembers = visible;
+            appClusters.Add(cluster);
+        }
+
+        // Global sorting in Applications view must use the aggregated application values (especially memory)
+        // rather than the root process's own counters, otherwise a multi-process app appears artificially small.
+        appClusters.Sort(new AppClusterComparer(column, descending));
+
+        var appRows = new List<ProcessRow>(appClusters.Count * 2);
+        int appCount = 0;
+        ProcessAggregate appAggregate = default;
+        LeakFinding? appLeak = null;
+
+        foreach (var cluster in appClusters)
+        {
+            var root = cluster.Root;
+            var members = cluster.Members;
+            var aggregate = cluster.Aggregate;
+            appCount += aggregate.Count;
+            appAggregate = new ProcessAggregate(
+                appAggregate.Count + aggregate.Count,
+                appAggregate.CpuPercent + aggregate.CpuPercent,
+                appAggregate.GpuPercent + aggregate.GpuPercent,
+                appAggregate.PrivateWorkingSetBytes + aggregate.PrivateWorkingSetBytes,
+                appAggregate.CommitBytes + aggregate.CommitBytes,
+                appAggregate.WorkingSetBytes + aggregate.WorkingSetBytes,
+                appAggregate.DiskRead + aggregate.DiskRead,
+                appAggregate.DiskWrite + aggregate.DiskWrite,
+                appAggregate.Threads + aggregate.Threads,
+                appAggregate.Handles + aggregate.Handles);
+
+            // Parent row always shows the full application size, even while collapsed or filtered.
+            LeakFinding? parentLeak = FindFirstLeak(members, leakLookup);
+            appLeak ??= parentLeak;
+            string appKey = "app:" + root.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            bool collapsed = !hasQuery && isCollapsed(appKey);
+
+            if (isCollapsed("group:app")) continue;
+
+            appRows.Add(MakeApplicationRow(root, members, aggregate, appKey, collapsed, snapshot.MemoryTotalBytes, parentLeak));
+            if (collapsed) continue;
+
+            var shown = cluster.VisibleMembers;
             shown.Sort((a, b) =>
             {
                 if (a.Pid == root.Pid) return -1;
@@ -299,32 +478,36 @@ public static class ProcessViewLogic
                 if (IsAncestorInCluster(b.Pid, a.Pid, root.Pid, byPid)) return 1;
                 return nodeComparer.Compare(a, b);
             });
-
-            foreach (var m in shown)
+            for (int i = 0; i < shown.Count; i++)
             {
-                appCount++;
-                appCpu += m.CpuPercent;
-                appGpu += m.GpuPercent;
-                appMemory += m.WorkingSetBytes;
-                appRead += m.DiskReadBytesPerSec;
-                appWrite += m.DiskWriteBytesPerSec;
+                if (shown[i].Pid == root.Pid) continue;
+                appRows.Add(MakeProcessRow(shown[i], ClusterDepth(shown[i], root.Pid), snapshot.MemoryTotalBytes, leakLookup));
             }
-
-            if (isCollapsed("group:app")) continue;
-            appRows.Add(MakeProcessRow(root, 0, snapshot.MemoryTotalBytes));
-            for (int i = 1; i < shown.Count; i++)
-                appRows.Add(MakeProcessRow(shown[i], ClusterDepth(shown[i], root.Pid), snapshot.MemoryTotalBytes));
         }
 
         if (appCount > 0)
         {
-            rows.Add(MakeGroupRow("group:app", "应用", ProcessCategory.Application, 0, isCollapsed("group:app"), appCount, appCpu, appGpu, appMemory, appRead, appWrite, snapshot.MemoryTotalBytes));
+            rows.Add(MakeGroupRow("group:app", "应用", ProcessCategory.Application, 0, isCollapsed("group:app"),
+                appCount, appAggregate.CpuPercent, appAggregate.GpuPercent, appAggregate.PrivateWorkingSetBytes,
+                appAggregate.CommitBytes, appAggregate.WorkingSetBytes, appAggregate.DiskRead, appAggregate.DiskWrite,
+                snapshot.MemoryTotalBytes, null, appLeak));
             rows.AddRange(appRows);
         }
 
         // Background and System groups contain only standalone roots; descendants of apps are shown inside their app cluster.
-        AddStandaloneGroup(rows, snapshot, query, nodeComparer, isCollapsed, ProcessCategory.Background, clusterOf, "group:bg", "后台进程");
-        AddStandaloneGroup(rows, snapshot, query, nodeComparer, isCollapsed, ProcessCategory.System, clusterOf, "group:sys", "Windows 系统进程");
+        AddStandaloneGroup(rows, snapshot, query, nodeComparer, isCollapsed, ProcessCategory.Background, clusterOf, "group:bg", "后台进程", leakLookup);
+        AddStandaloneGroup(rows, snapshot, query, nodeComparer, isCollapsed, ProcessCategory.System, clusterOf, "group:sys", "Windows 系统进程", leakLookup);
+    }
+
+    static LeakFinding? FindFirstLeak(ProcessInfo[] members, Func<ProcessInfo, LeakFinding?>? leakLookup)
+    {
+        if (leakLookup is null) return null;
+        for (int i = 0; i < members.Length; i++)
+        {
+            var leak = leakLookup(members[i]);
+            if (leak is not null) return leak;
+        }
+        return null;
     }
 
     static void AddStandaloneGroup(
@@ -336,7 +519,8 @@ public static class ProcessViewLogic
         ProcessCategory category,
         Dictionary<int, int> clusterOf,
         string key,
-        string title)
+        string title,
+        Func<ProcessInfo, LeakFinding?>? leakLookup)
     {
         bool hasQuery = !string.IsNullOrWhiteSpace(query);
         var members = new List<ProcessInfo>();
@@ -350,53 +534,114 @@ public static class ProcessViewLogic
         }
         if (members.Count == 0) return;
         members.Sort(comparer);
-        int count = members.Count;
-        double cpu = 0, gpu = 0, read = 0, write = 0;
-        long memory = 0;
-        for (int i = 0; i < members.Count; i++)
-        {
-            cpu += members[i].CpuPercent;
-            gpu += members[i].GpuPercent;
-            memory += members[i].WorkingSetBytes;
-            read += members[i].DiskReadBytesPerSec;
-            write += members[i].DiskWriteBytesPerSec;
-        }
+        var aggregate = Aggregate(members);
         bool collapsed = isCollapsed(key);
-        rows.Add(MakeGroupRow(key, title, category, 0, collapsed, count, cpu, gpu, memory, read, write, snapshot.MemoryTotalBytes));
+        rows.Add(MakeGroupRow(key, title, category, 0, collapsed, members.Count, aggregate.CpuPercent, aggregate.GpuPercent,
+            aggregate.PrivateWorkingSetBytes, aggregate.CommitBytes, aggregate.WorkingSetBytes, aggregate.DiskRead, aggregate.DiskWrite,
+            snapshot.MemoryTotalBytes, members.ToArray(), FindFirstLeak(members.ToArray(), leakLookup)));
         if (collapsed) return;
         for (int i = 0; i < members.Count; i++)
-            rows.Add(MakeProcessRow(members[i], 0, snapshot.MemoryTotalBytes));
+            rows.Add(MakeProcessRow(members[i], 0, snapshot.MemoryTotalBytes, leakLookup));
     }
 
-    static ProcessRow MakeProcessRow(in ProcessInfo p, int depth, long totalMemory) => new()
+    static ProcessRow MakeProcessRow(in ProcessInfo p, int depth, long totalMemory, Func<ProcessInfo, LeakFinding?>? leakLookup)
     {
-        Kind = ProcessRowKind.Process,
-        Key = "proc:" + p.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        Title = p.FriendlyName,
-        Depth = depth,
-        Process = p,
-        CpuPercent = p.CpuPercent,
-        GpuPercent = p.GpuPercent,
-        MemoryBytes = p.WorkingSetBytes,
-        MemoryPercent = totalMemory > 0 ? p.WorkingSetBytes * 100.0 / totalMemory : 0,
-        DiskRead = p.DiskReadBytesPerSec,
-        DiskWrite = p.DiskWriteBytesPerSec,
-    };
+        long memory = p.EffectivePrivateWorkingSetBytes;
+        return new ProcessRow
+        {
+            Kind = ProcessRowKind.Process,
+            Key = "proc:" + p.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Title = p.FriendlyName,
+            Depth = depth,
+            Process = p,
+            CpuPercent = p.CpuPercent,
+            GpuPercent = p.GpuPercent,
+            MemoryBytes = memory,
+            MemoryPercent = totalMemory > 0 ? memory * 100.0 / totalMemory : 0,
+            CommitBytes = p.CommitBytes,
+            WorkingSetBytes = p.WorkingSetBytes,
+            DiskRead = p.DiskReadBytesPerSec,
+            DiskWrite = p.DiskWriteBytesPerSec,
+            Threads = p.Threads,
+            Handles = p.Handles,
+            Leak = leakLookup?.Invoke(p),
+        };
+    }
 
-    static ProcessRow MakeGroupRow(string key, string title, ProcessCategory category, int depth, bool collapsed, int count, double cpu, double gpu, long memory, double read, double write, long totalMemory) => new()
+    static ProcessRow MakeApplicationRow(
+        in ProcessInfo root,
+        ProcessInfo[] members,
+        in ProcessAggregate aggregate,
+        string appKey,
+        bool collapsed,
+        long totalMemory,
+        LeakFinding? leak)
     {
-        Kind = ProcessRowKind.Group,
-        Key = key,
-        Title = title,
-        Category = category,
-        Depth = depth,
-        Collapsed = collapsed,
-        Count = count,
-        CpuPercent = cpu,
-        GpuPercent = gpu,
-        MemoryBytes = memory,
-        MemoryPercent = totalMemory > 0 ? memory * 100.0 / totalMemory : 0,
-        DiskRead = read,
-        DiskWrite = write,
-    };
+        return new ProcessRow
+        {
+            Kind = ProcessRowKind.Process,
+            Key = appKey,
+            Title = root.FriendlyName,
+            Depth = 0,
+            Process = root,
+            IsApplicationRoot = true,
+            HasChildren = members.Length > 1,
+            Collapsed = collapsed,
+            Count = members.Length,
+            MemberCount = members.Length,
+            Members = members,
+            CpuPercent = aggregate.CpuPercent,
+            GpuPercent = aggregate.GpuPercent,
+            MemoryBytes = aggregate.PrivateWorkingSetBytes,
+            MemoryPercent = totalMemory > 0 ? aggregate.PrivateWorkingSetBytes * 100.0 / totalMemory : 0,
+            CommitBytes = aggregate.CommitBytes,
+            WorkingSetBytes = aggregate.WorkingSetBytes,
+            DiskRead = aggregate.DiskRead,
+            DiskWrite = aggregate.DiskWrite,
+            Threads = aggregate.Threads,
+            Handles = aggregate.Handles,
+            Leak = leak,
+        };
+    }
+
+    static ProcessRow MakeGroupRow(
+        string key,
+        string title,
+        ProcessCategory category,
+        int depth,
+        bool collapsed,
+        int count,
+        double cpu,
+        double gpu,
+        long memory,
+        long commit,
+        long workingSet,
+        double read,
+        double write,
+        long totalMemory,
+        ProcessInfo[]? members,
+        LeakFinding? leak)
+    {
+        return new ProcessRow
+        {
+            Kind = ProcessRowKind.Group,
+            Key = key,
+            Title = title,
+            Category = category,
+            Depth = depth,
+            Collapsed = collapsed,
+            Count = count,
+            MemberCount = count,
+            CpuPercent = cpu,
+            GpuPercent = gpu,
+            MemoryBytes = memory,
+            MemoryPercent = totalMemory > 0 ? memory * 100.0 / totalMemory : 0,
+            CommitBytes = commit,
+            WorkingSetBytes = workingSet,
+            DiskRead = read,
+            DiskWrite = write,
+            Members = members ?? [],
+            Leak = leak,
+        };
+    }
 }

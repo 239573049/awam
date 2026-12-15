@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Awam.App;
 using Awam.Core;
@@ -26,7 +27,8 @@ public static class Program
         string output = Option("--out") ?? @"artifacts\awam.png";
         string pageText = Option("--page") ?? "processes";
         bool live = Has("--live");
-        bool light = Has("--light") || Option("--theme") == "light";
+        bool dark = Has("--dark") || Option("--theme") == "dark";
+        bool light = !dark;
         int width = Dimension("--width", 1600);
         int height = Dimension("--height", 1000);
         double scale = 1.0;
@@ -67,6 +69,17 @@ public static class Program
         };
 
         using var session = lifetime.Attach(application, args);
+
+        // Optional deterministic context-menu preview: open the real row menu at a fixed anchor.
+        if (Option("--menu") is { } menuText && int.TryParse(menuText, out int menuPid))
+        {
+            var menuSnap = store.Snapshot.Peek();
+            var menuRows = ProcessViewLogic.BuildRows(menuSnap, store.ViewMode.Peek(), store.Query.Peek(),
+                store.SortColumn.Peek(), store.SortDescending.Peek(), store.IsCollapsed, store.GetLeak);
+            var target = menuRows.FirstOrDefault(r => !r.IsGroup && r.Process.Pid == menuPid);
+            if (target is not null) store.OpenRowContextMenu(target, 420, 230);
+        }
+
         for (int i = 0; i < frames; i++)
         {
             // Pages backed by async system catalogs (services, startup, connections) need a short wall-clock slice

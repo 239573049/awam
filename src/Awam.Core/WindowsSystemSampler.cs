@@ -219,8 +219,14 @@ public sealed unsafe class WindowsSystemSampler : IMonitorSampler
             int ppid = (int)(long)*(nint*)(p + 88);
             int handleCount = *(int*)(p + 96);
             int sessionId = *(int*)(p + 100);
-            long workingSet = *(long*)(p + 144);
-            long privateBytes = *(long*)(p + 200);
+            // SYSTEM_PROCESS_INFORMATION (x64): offset 8 is WorkingSetPrivateSize (private resident bytes),
+            // offset 144 is the full WorkingSetSize (includes shared pages) and offset 200 is PrivatePageCount
+            // (private commit / "提交内存"). The private working set is the summable per-process memory metric.
+            long privateWorkingSet = Math.Max(0, *(long*)(p + 8));
+            long workingSet = Math.Max(0, *(long*)(p + 144));
+            long commitBytes = Math.Max(0, *(long*)(p + 200));
+            if (privateWorkingSet == 0 && workingSet > 0)
+                privateWorkingSet = Math.Min(workingSet, commitBytes);
             long readTransfer = *(long*)(p + 232);
             long writeTransfer = *(long*)(p + 240);
 
@@ -274,9 +280,9 @@ public sealed unsafe class WindowsSystemSampler : IMonitorSampler
                     Array.Resize(ref _processScratch, _processScratch.Length * 2);
                 _processScratch[processCount++] = new ProcessInfo(
                     pid, ppid, sessionId, name, meta, category,
-                    cpuPercent, workingSet, privateBytes, readRate, writeRate,
+                    cpuPercent, workingSet, commitBytes, readRate, writeRate,
                     threadCount, handleCount, PriorityClassFromBase(basePriority), createTime,
-                    _pdh.GetGpuPercentForProcess(pid));
+                    _pdh.GetGpuPercentForProcess(pid), privateWorkingSet);
                 totalThreads += Math.Max(0, threadCount);
                 totalHandles += Math.Max(0, handleCount);
             }

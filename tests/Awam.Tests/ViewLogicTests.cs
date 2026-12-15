@@ -10,7 +10,10 @@ public class ViewLogicTests
     static ProcessInfo P(int pid, int parent, string name, ProcessCategory cat, double cpu = 1, long memMb = 100, int threads = 5, double gpu = 0)
     {
         var meta = ProcessCatalog.Get(name);
-        return new ProcessInfo(pid, parent, 1, name, meta, cat, cpu, memMb * 1048576, memMb * 524288, 0, 0, threads, 10, 0x20, 0, gpu);
+        long fullWs = memMb * 1048576L;
+        long commit = (long)(fullWs * 0.92);
+        long privateWs = (long)(fullWs * 0.76);
+        return new ProcessInfo(pid, parent, 1, name, meta, cat, cpu, fullWs, commit, 0, 0, threads, 10, 0x20, 0, gpu, privateWs);
     }
 
     static MonitorSnapshot Snapshot(params ProcessInfo[] procs) => new()
@@ -179,16 +182,75 @@ public class ViewLogicTests
     }
 
     [Fact]
-    public void GroupTotals_MatchChildrenSums()
+    public void GroupTotals_MatchApplicationParentAggregates()
     {
         var snap = SampleTree();
         var rows = ProcessViewLogic.BuildRows(snap, ProcessViewMode.Applications, null, ProcessSortColumn.Name, false, static _ => false);
         var appIndex = rows.FindIndex(r => r.IsGroup && r.Key == "group:app");
         var appGroup = rows[appIndex];
-        var children = new List<ProcessRow>();
-        for (int i = appIndex + 1; i < rows.Count && !rows[i].IsGroup; i++) children.Add(rows[i]);
-        Assert.Equal(6, children.Count);
-        Assert.Equal(children.Sum(c => c.CpuPercent), appGroup.CpuPercent, 6);
-        Assert.Equal(children.Sum(c => c.MemoryBytes), appGroup.MemoryBytes);
+        var groupRows = new List<ProcessRow>();
+        for (int i = appIndex + 1; i < rows.Count && !rows[i].IsGroup; i++) groupRows.Add(rows[i]);
+        var parents = groupRows.FindAll(r => r.IsApplicationRoot);
+        Assert.Equal(6, parents.Sum(p => p.MemberCount));
+        Assert.Equal(parents.Sum(p => p.CpuPercent), appGroup.CpuPercent, 6);
+        // The application parent rows already carry the aggregated subtree sums, while child rows are
+        // individual processes; summing every displayed row would double-count children.
+        Assert.Equal(parents.Sum(p => p.MemoryBytes), appGroup.MemoryBytes);
+        Assert.Equal(parents.Sum(p => p.CommitBytes), appGroup.CommitBytes);
+    }
+
+    [Fact]
+    public void ApplicationsView_ParentRowShowsAggregatedPrivateWorkingSet_AndSortsByRealAppSize()
+    {
+        var snap = SampleTree();
+        var rows = ProcessViewLogic.BuildRows(snap, ProcessViewMode.Applications, null, ProcessSortColumn.Memory, descending: true, static _ => false);
+        var firstApp = rows.First(r => !r.IsGroup);
+        Assert.True(firstApp.IsApplicationRoot);
+        Assert.Equal(200, firstApp.Process.Pid); // chrome cluster 1150 MB > explorer 200 MB > pwsh/node 200 MB
+        Assert.Equal(3, firstApp.MemberCount);
+        Assert.True(firstApp.HasChildren);
+        var chromeMembers = snap.Processes.Where(p => p.Pid is 200 or 201 or 202).ToArray();
+        Assert.Equal(chromeMembers.Sum(p => p.EffectivePrivateWorkingSetBytes), firstApp.MemoryBytes);
+        Assert.Equal(chromeMembers.Sum(p => p.CommitBytes), firstApp.CommitBytes);
+        Assert.True(firstApp.MemoryBytes < chromeMembers.Sum(p => p.WorkingSetBytes)); // not full working set
+        // Child rows still display individual memory values.
+        var child = rows.First(r => !r.IsGroup && r.Process.Pid == 201);
+        Assert.Equal(snap.FindProcess(201)!.Value.EffectivePrivateWorkingSetBytes, child.MemoryBytes);
+        Assert.Equal(1, child.MemberCount);
+    }
+
+    [Fact]
+    public void ApplicationsView_CollapsedAppParent_HidesChildrenButKeepsAggregateMemory()
+    {
+        var snap = SampleTree();
+        var rows = ProcessViewLogic.BuildRows(snap, ProcessViewMode.Applications, null, ProcessSortColumn.Name, false,
+            static key => key == "app:200");
+        var root = rows.First(r => !r.IsGroup && r.Process.Pid == 200);
+        Assert.True(root.IsApplicationRoot);
+        Assert.True(root.Collapsed);
+        Assert.True(root.HasChildren);
+        Assert.Equal(3, root.MemberCount);
+        Assert.DoesNotContain(rows, r => !r.IsGroup && (r.Process.Pid == 201 || r.Process.Pid == 202));
+        var chromeMembers = snap.Processes.Where(p => p.Pid is 200 or 201 or 202).ToArray();
+        Assert.Equal(chromeMembers.Sum(p => p.EffectivePrivateWorkingSetBytes), root.MemoryBytes);
+    }
+
+    [Fact]
+    public void MemoryColumn_UsesPrivateWorkingSet_NotFullWorkingSet()
+    {
+        var meta = ProcessCatalog.Get("memtest");
+        var a = new ProcessInfo(1, 0, 1, "memtest", meta, ProcessCategory.Application, 1, 1000, 800, 0, 0, 1, 1, 0x20, 0, 0, 400);
+        var b = new ProcessInfo(2, 1, 1, "memtest", meta, ProcessCategory.Application, 2, 500, 420, 0, 0, 1, 1, 0x20, 0, 0, 200);
+        var snap = Snapshot(a, b);
+        var list = ProcessViewLogic.BuildRows(snap, ProcessViewMode.List, null, ProcessSortColumn.Name, false, static _ => false);
+        Assert.Equal(400, list[0].MemoryBytes);
+        Assert.Equal(800, list[0].CommitBytes);
+        Assert.Equal(1000, list[0].WorkingSetBytes);
+        var apps = ProcessViewLogic.BuildRows(snap, ProcessViewMode.Applications, null, ProcessSortColumn.Memory, true, static _ => false);
+        var parent = apps.First(r => r.IsApplicationRoot);
+        Assert.Equal(600, parent.MemoryBytes);
+        Assert.Equal(1220, parent.CommitBytes);
+        Assert.Equal(1500, parent.WorkingSetBytes);
+        Assert.Equal(2, parent.MemberCount);
     }
 }

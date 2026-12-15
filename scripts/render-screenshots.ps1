@@ -18,9 +18,11 @@ if (-not (Test-Path $exe)) { throw "Preview executable not found: $exe" }
 Push-Location $root
 try {
     $jobs = @(
-        @('--page', 'processes', '--out', 'artifacts\processes-dark.png', '--frames', '6'),
-        @('--page', 'processes', '--select', '12120', '--out', 'artifacts\processes-selected.png', '--frames', '6'),
+        @('--page', 'processes', '--dark', '--out', 'artifacts\processes-dark.png', '--frames', '6'),
+        @('--page', 'processes', '--select', '11020', '--out', 'artifacts\processes-selected.png', '--frames', '6'),
         @('--page', 'processes', '--light', '--out', 'artifacts\processes-light.png', '--frames', '6'),
+        @('--page', 'processes', '--select', '15420', '--out', 'artifacts\processes-leak.png', '--frames', '6'),
+        @('--page', 'processes', '--menu', '11020', '--out', 'artifacts\processes-context.png', '--frames', '6'),
         @('--page', 'processes', '--out', 'artifacts\processes-1360.png', '--width', '1360', '--height', '820', '--frames', '6'),
         @('--page', 'performance', '--perf', '0', '--out', 'artifacts\performance-overview.png', '--frames', '6'),
         @('--page', 'performance', '--perf', '1', '--out', 'artifacts\performance-cpu.png', '--frames', '6'),
@@ -43,4 +45,4 @@ try {
 } finally {
     Pop-Location
 }
-Write-Host 'Screenshots rendered (17 headless PNGs, all expected warnings=0 errors=0).' -ForegroundColor Green
+Write-Host 'Screenshots rendered (19 headless PNGs, all expected warnings=0 errors=0).' -ForegroundColor Green

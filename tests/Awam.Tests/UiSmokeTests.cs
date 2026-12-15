@@ -131,6 +131,25 @@ internal sealed class HeadlessSession : IDisposable
         Settle(3);
     }
 
+    /// <summary>Dispatches a real right-button move/down/up sequence at an element's layout center.</summary>
+    public void RightClick(Element element)
+    {
+        var p = element.BoundingRect.Center;
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, p, PointerButtons.None, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Down, PointerType.Mouse, 1, p, PointerButtons.Right, PointerButtons.Right, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Up, PointerType.Mouse, 1, p, PointerButtons.Right, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Settle(3);
+    }
+
+    public void ClickAt(float x, float y)
+    {
+        var p = new Point(x, y);
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, p, PointerButtons.None, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Down, PointerType.Mouse, 1, p, PointerButtons.Left, PointerButtons.Left, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Up, PointerType.Mouse, 1, p, PointerButtons.Left, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Settle(3);
+    }
+
     public void Settle(int frames = 3)
     {
         for (int i = 0; i < frames; i++) Tick();

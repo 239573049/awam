@@ -4,8 +4,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Awam.App</RootNamespace>
     <AssemblyName>Awam</AssemblyName>
-    <Version>0.3.0</Version>
-    <InformationalVersion>0.3.0-stable-comparison</InformationalVersion>
+    <Version>0.4.0</Version>
+    <InformationalVersion>0.4.0-memory-context-custom-chrome</InformationalVersion>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
     <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
     <IsAotCompatible>true</IsAotCompatible>
@@ -16,6 +16,7 @@
   <ItemGroup>
     <PackageReference Include="AwAUI" Version="0.2.16" />
     <PackageReference Include="AwAUI.Desktop.Windows" Version="0.2.16" />
+    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.2.16" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Awam.Core\Awam.Core.csproj" />

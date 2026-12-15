@@ -32,7 +32,7 @@ try {
         Write-Host '=== 4/4 Preview skipped (-SkipPreview) ===' -ForegroundColor Yellow
     }
 
-    Write-Host 'All verification steps passed. Stable comparison baseline is ready.' -ForegroundColor Green
+    Write-Host 'All verification steps passed. v0.4.0 verification complete.' -ForegroundColor Green
 } finally {
     Pop-Location
 }

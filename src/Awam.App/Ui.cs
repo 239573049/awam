@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Awam.Core;
+using AwAUI.Svg;
 using AwAUI.UI;
 using ButtonNode = AwAUI.UI.Button;
 
@@ -19,6 +20,52 @@ public static class Ui
             Children = [new Text(label)],
         };
         if (tooltip is not null) button.Attributes["title"] = tooltip;
+        return button;
+    }
+
+    public static ButtonNode IconButton(
+        string id,
+        SvgDocument icon,
+        string tooltip,
+        Action<PointerEvent> onClick,
+        string cls = "btn icon-btn",
+        bool disabled = false,
+        string size = "15px")
+    {
+        var button = new ButtonNode
+        {
+            Id = id,
+            Class = (AwAUI.UI.ClassValue)(disabled ? cls + " disabled" : cls),
+            OnClick = disabled ? null : onClick,
+            Children = [new Icon(icon) { Size = size }],
+        };
+        button.Attributes["title"] = tooltip;
+        button.Attributes["aria-label"] = tooltip;
+        return button;
+    }
+
+    public static ButtonNode IconTextButton(
+        string id,
+        SvgDocument icon,
+        string label,
+        Action<PointerEvent> onClick,
+        string cls = "btn",
+        bool disabled = false,
+        string? tooltip = null,
+        string iconSize = "14px")
+    {
+        var button = new ButtonNode
+        {
+            Id = id,
+            Class = (AwAUI.UI.ClassValue)(disabled ? cls + " disabled" : cls),
+            OnClick = disabled ? null : onClick,
+            Children =
+            [
+                new Icon(icon) { Size = iconSize },
+                new Text(label),
+            ],
+        };
+        button.Attributes["title"] = tooltip ?? label;
         return button;
     }
 
