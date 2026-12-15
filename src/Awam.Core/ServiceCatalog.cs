@@ -29,7 +29,7 @@ public sealed record ServiceInfo(
     public bool CanStop => State == ServiceState.Running;
     public bool IsRunning => State == ServiceState.Running;
 
-    public string StartTypeLabel => StartType switch
+    public string StartTypeLabel => Localizer.T(StartType switch
     {
         0 => "引导",
         1 => "系统",
@@ -37,9 +37,9 @@ public sealed record ServiceInfo(
         3 => "手动",
         4 => "已禁用",
         _ => "未知",
-    };
+    });
 
-    public string StateLabel => State switch
+    public string StateLabel => Localizer.T(State switch
     {
         ServiceState.Running => "正在运行",
         ServiceState.Stopped => "已停止",
@@ -49,7 +49,7 @@ public sealed record ServiceInfo(
         ServiceState.PausePending => "正在暂停",
         ServiceState.ContinuePending => "正在继续",
         _ => "未知",
-    };
+    });
 }
 
 /// <summary>Reads and controls Win32 services through the Service Control Manager (no sc.exe process spawning).</summary>
@@ -195,7 +195,7 @@ public static unsafe class ServiceCatalog
             {
                 if (Native.StartServiceW(service, 0, 0)) return null;
                 int err = Marshal.GetLastWin32Error();
-                return err == 1056 ? "服务已在运行。" : new Win32Exception(err).Message;
+                return err == 1056 ? Localizer.T("服务已在运行。") : new Win32Exception(err).Message;
             }
             finally { Native.CloseServiceHandle(service); }
         }
@@ -215,7 +215,7 @@ public static unsafe class ServiceCatalog
             {
                 if (Native.ControlService(service, ServiceControlStop, out _)) return null;
                 int err = Marshal.GetLastWin32Error();
-                return err == 1062 ? "服务未启动。" : new Win32Exception(err).Message;
+                return err == 1062 ? Localizer.T("服务未启动。") : new Win32Exception(err).Message;
             }
             finally { Native.CloseServiceHandle(service); }
         }

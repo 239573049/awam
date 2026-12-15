@@ -111,8 +111,8 @@ public static unsafe class ConnectionCatalog
     static (int Pid, string Friendly, string Name) Resolve(Dictionary<int, (string Friendly, string Name)> map, int pid)
     {
         if (map.TryGetValue(pid, out var value)) return (pid, value.Friendly, value.Name);
-        if (pid == 0) return (pid, "系统空闲进程", "Idle");
-        if (pid == 4) return (pid, "系统", "System");
+        if (pid == 0) return (pid, Localizer.T("系统空闲进程"), "Idle");
+        if (pid == 4) return (pid, Localizer.T("系统"), "System");
         try
         {
             using var process = System.Diagnostics.Process.GetProcessById(pid);
@@ -322,7 +322,7 @@ public static unsafe class ConnectionCatalog
 
     static int Port(uint raw) => (ushort)IPAddress.NetworkToHostOrder((short)(raw & 0xFFFF));
 
-    static string TcpStateName(int state) => state switch
+    static string TcpStateName(int state) => Localizer.T(state switch
     {
         1 => "已关闭",
         2 => "侦听",
@@ -337,14 +337,14 @@ public static unsafe class ConnectionCatalog
         11 => "时间等待",
         12 => "删除 TCB",
         _ => "未知",
-    };
+    });
 
-    static string Describe(uint status) => status == 5 ? "读取连接表需要相应权限。" : new Win32Exception((int)status).Message;
+    static string Describe(uint status) => status == 5 ? Localizer.T("读取连接表需要相应权限。") : new Win32Exception((int)status).Message;
 
     /// <summary>Disconnects an IPv4 TCP connection using SetTcpEntry with DELETE_TCB. Null = success.</summary>
     public static string? Disconnect(ConnectionInfo connection)
     {
-        if (!connection.CanDisconnect) return "仅支持断开 IPv4 TCP 连接。";
+        if (!connection.CanDisconnect) return Localizer.T("仅支持断开 IPv4 TCP 连接。");
         var row = new MibTcpRow
         {
             State = MibTcpStateDeleteTcb,
@@ -355,7 +355,7 @@ public static unsafe class ConnectionCatalog
         };
         uint status = Native.SetTcpEntry(&row);
         return status == 0 ? null
-            : status == 5 ? "断开连接需要管理员权限。"
+            : status == 5 ? Localizer.T("断开连接需要管理员权限。")
             : new Win32Exception((int)status).Message;
     }
 }

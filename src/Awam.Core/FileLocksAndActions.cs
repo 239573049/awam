@@ -16,17 +16,17 @@ public static unsafe class FileLockService
 {
     public static FileLockResult FindHolderProcesses(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return new FileLockResult(false, "请输入或选择一个文件。", []);
+        if (string.IsNullOrWhiteSpace(path)) return new FileLockResult(false, Localizer.T("请输入或选择一个文件。"), []);
         string fullPath;
         try { fullPath = Path.GetFullPath(path.Trim().Trim('"')); }
-        catch (Exception ex) { return new FileLockResult(false, "路径无效：" + ex.Message, []); }
-        if (Directory.Exists(fullPath)) return new FileLockResult(false, "Restart Manager 按文件登记占用；文件夹请展开后选择具体文件。", []);
-        if (!File.Exists(fullPath)) return new FileLockResult(false, "文件不存在：" + fullPath, []);
+        catch (Exception ex) { return new FileLockResult(false, Localizer.F("路径无效：{0}", ex.Message), []); }
+        if (Directory.Exists(fullPath)) return new FileLockResult(false, Localizer.T("Restart Manager 按文件登记占用；文件夹请展开后选择具体文件。"), []);
+        if (!File.Exists(fullPath)) return new FileLockResult(false, Localizer.F("文件不存在：{0}", fullPath), []);
 
         uint session = 0;
         char* key = stackalloc char[33];
         int status = Native.RmStartSession(out session, 0, key);
-        if (status != 0) return new FileLockResult(false, "无法启动 Restart Manager 会话：" + new Win32Exception(status).Message, []);
+        if (status != 0) return new FileLockResult(false, Localizer.F("无法启动 Restart Manager 会话：{0}", new Win32Exception(status).Message), []);
         try
         {
             fixed (char* pathPtr = fullPath)
@@ -34,7 +34,7 @@ public static unsafe class FileLockService
                 char** files = &pathPtr;
                 status = Native.RmRegisterResources(session, 1, files, 0, 0, 0, 0);
             }
-            if (status != 0) return new FileLockResult(false, "注册文件失败：" + new Win32Exception(status).Message, []);
+            if (status != 0) return new FileLockResult(false, Localizer.F("注册文件失败：{0}", new Win32Exception(status).Message), []);
 
             uint needed = 0, count = 0, reasons = 0;
             status = Native.RmGetList(session, out needed, ref count, null, out reasons);
@@ -46,7 +46,7 @@ public static unsafe class FileLockService
                 count = needed;
                 status = Native.RmGetList(session, out needed, ref count, entries, out reasons);
                 if (status != 0)
-                    return new FileLockResult(false, "枚举占用进程失败：" + new Win32Exception(status).Message, []);
+                    return new FileLockResult(false, Localizer.F("枚举占用进程失败：{0}", new Win32Exception(status).Message), []);
                 var holders = new List<FileHolder>((int)count);
                 var seen = new HashSet<int>();
                 for (int i = 0; i < count; i++)
@@ -106,23 +106,23 @@ public static unsafe class ProcessActions
     public static string? OpenFileLocation(int pid)
     {
         string? path = TryGetPath(pid);
-        if (string.IsNullOrEmpty(path)) return "无法读取进程的可执行文件路径（可能需要更高权限或进程已退出）。";
+        if (string.IsNullOrEmpty(path)) return Localizer.T("无法读取进程的可执行文件路径（可能需要更高权限或进程已退出）。");
         try
         {
-            if (!File.Exists(path)) return "可执行文件已不存在：" + path;
+            if (!File.Exists(path)) return Localizer.F("可执行文件已不存在：{0}", path);
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
             return null;
         }
         catch (Exception ex)
         {
-            return "打开文件位置失败：" + ex.Message;
+            return Localizer.F("打开文件位置失败：{0}", ex.Message);
         }
     }
 
     /// <summary>Terminates a process (optionally its entire tree). Returns null on success or a readable error.</summary>
     public static string? Kill(int pid, bool entireTree, long expectedCreateTime100ns = 0)
     {
-        if (IsProtected(pid)) return "该进程受保护，不能结束。";
+        if (IsProtected(pid)) return Localizer.T("该进程受保护，不能结束。");
         try
         {
             using var process = Process.GetProcessById(pid);
@@ -132,7 +132,7 @@ public static unsafe class ProcessActions
                 {
                     long actual = process.StartTime.ToUniversalTime().ToFileTime();
                     if (Math.Abs(actual - expectedCreateTime100ns) > TimeSpan.TicksPerSecond * 2)
-                        return "目标进程已退出或被另一个实例替换，请刷新后重试。";
+                        return Localizer.T("目标进程已退出或被另一个实例替换，请刷新后重试。");
                 }
                 catch
                 {
@@ -142,9 +142,9 @@ public static unsafe class ProcessActions
             process.Kill(entireProcessTree: entireTree);
             return null;
         }
-        catch (ArgumentException) { return "进程已经退出。"; }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 5) { return "拒绝访问：结束此进程可能需要管理员权限。"; }
-        catch (InvalidOperationException) { return "进程已经退出。"; }
+        catch (ArgumentException) { return Localizer.T("进程已经退出。"); }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 5) { return Localizer.T("拒绝访问：结束此进程可能需要管理员权限。"); }
+        catch (InvalidOperationException) { return Localizer.T("进程已经退出。"); }
         catch (Exception ex) { return ex.Message; }
     }
 
@@ -162,8 +162,8 @@ public static unsafe class ProcessActions
 
     static string EfficiencyError(int error) => error switch
     {
-        5 => "拒绝访问：调整该进程的效率模式可能需要管理员权限。",
-        87 or 50 => "当前 Windows 版本不支持效率模式（需要 Windows 11 22H2 或更新版本）。",
+        5 => Localizer.T("拒绝访问：调整该进程的效率模式可能需要管理员权限。"),
+        87 or 50 => Localizer.T("当前 Windows 版本不支持效率模式（需要 Windows 11 22H2 或更新版本）。"),
         _ => new Win32Exception(error).Message,
     };
 
@@ -171,12 +171,12 @@ public static unsafe class ProcessActions
     public static string? GetEfficiencyMode(int pid, out bool enabled)
     {
         enabled = false;
-        if (pid <= 0) return "无效的进程 ID。";
+        if (pid <= 0) return Localizer.T("无效的进程 ID。");
         nint handle = Native.OpenProcess(Native.ProcessQueryLimitedInformation, false, pid);
         if (handle == 0)
         {
             int err = Marshal.GetLastWin32Error();
-            return err == 5 ? "无法读取效率模式：拒绝访问。" : new Win32Exception(err).Message;
+            return err == 5 ? Localizer.T("无法读取效率模式：拒绝访问。") : new Win32Exception(err).Message;
         }
         try
         {
@@ -195,12 +195,12 @@ public static unsafe class ProcessActions
     /// <summary>Enables or disables EcoQoS efficiency mode. Null = success; protected processes are always rejected.</summary>
     public static string? SetEfficiencyMode(int pid, bool enabled)
     {
-        if (IsProtected(pid)) return "该进程受保护，不能调整效率模式。";
+        if (IsProtected(pid)) return Localizer.T("该进程受保护，不能调整效率模式。");
         nint handle = Native.OpenProcess(Native.ProcessSetInformation | Native.ProcessQueryLimitedInformation, false, pid);
         if (handle == 0)
         {
             int err = Marshal.GetLastWin32Error();
-            return err == 5 ? "拒绝访问：调整该进程的效率模式可能需要管理员权限。" : new Win32Exception(err).Message;
+            return err == 5 ? Localizer.T("拒绝访问：调整该进程的效率模式可能需要管理员权限。") : new Win32Exception(err).Message;
         }
         try
         {
@@ -222,20 +222,20 @@ public static unsafe class ProcessActions
     /// <summary>Sets a Win32 priority class (0x40 low, 0x20 normal, 0x80 high, ...). Null = success.</summary>
     public static string? SetPriority(int pid, uint priorityClass)
     {
-        if (IsProtected(pid)) return "该进程受保护，不能调整优先级。";
+        if (IsProtected(pid)) return Localizer.T("该进程受保护，不能调整优先级。");
         if (priorityClass is not (0x40 or 0x4000 or 0x20 or 0x8000 or 0x80))
-            return "不支持的优先级。";
+            return Localizer.T("不支持的优先级。");
         nint handle = Native.OpenProcess(Native.ProcessSetInformation | Native.ProcessQueryLimitedInformation, false, pid);
         if (handle == 0)
         {
             int err = Marshal.GetLastWin32Error();
-            return err == 5 ? "拒绝访问：调整该进程优先级可能需要管理员权限。" : new Win32Exception(err).Message;
+            return err == 5 ? Localizer.T("拒绝访问：调整该进程优先级可能需要管理员权限。") : new Win32Exception(err).Message;
         }
         try
         {
             if (Native.SetPriorityClass(handle, priorityClass)) return null;
             int err = Marshal.GetLastWin32Error();
-            return err == 5 ? "拒绝访问：调整该进程优先级可能需要管理员权限。" : new Win32Exception(err).Message;
+            return err == 5 ? Localizer.T("拒绝访问：调整该进程优先级可能需要管理员权限。") : new Win32Exception(err).Message;
         }
         finally
         {

@@ -7,7 +7,7 @@
 - 界面框架：AwAUI 0.2.16 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记
 - 运行环境：Windows 10 22H2+ / Windows 11 · .NET 10（`net10.0-windows`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.4.0** —— 内存口径修正（专用工作集 / 提交内存 / 完整工作集）、应用父行汇总并按真实应用大小排序、疑似内存/句柄泄漏提示、进程/应用/分组右键菜单、默认浅色主题、无系统边框自绘窗口与图标按钮
+- 当前版本：**v0.5.0** —— 国际化界面（简体中文 / English / 한국어，实时切换、可扩展语言包）、内存口径修正（专用工作集 / 提交内存 / 完整工作集）、应用父行汇总并按真实应用大小排序、疑似泄漏提示、进程/应用/分组右键菜单、默认浅色主题与无边框自绘窗口
 
 ![Awam 进程页（默认浅色主题 · 演示数据源）](artifacts/processes-light.png)
 
@@ -36,9 +36,13 @@
 | --- | --- |
 | ![泄漏提示](artifacts/processes-leak.png) | ![深色主题](artifacts/processes-dark.png) |
 
-| 进程页（选中应用显示汇总详情） | 性能总览 |
+| 进程页（English） | 进程页（한국어） |
 | --- | --- |
-| ![应用详情](artifacts/processes-selected.png) | ![性能总览](artifacts/performance-overview.png) |
+| ![进程页英文](artifacts/processes-en.png) | ![进程页韩文](artifacts/processes-ko.png) |
+
+| 设置页（한국어 · 语言切换） | 性能总览 |
+| --- | --- |
+| ![韩文设置](artifacts/settings-ko.png) | ![性能总览](artifacts/performance-overview.png) |
 
 | 性能 · CPU 与每逻辑处理器 | 历史回溯（单击曲线回看时刻） |
 | --- | --- |
@@ -56,7 +60,33 @@
 | --- | --- |
 | ![设置](artifacts/settings.png) | ![关于](artifacts/about.png) |
 
-其他截图：`artifacts/performance-memory.png`、`performance-disk.png`、`performance-network.png`、`performance-gpu.png`、`processes-1360.png`（1360×820 紧凑窗口）、`desktop-demo.png`（真实桌面窗口，AOT）。全部 19 张无头截图与 1 张真实桌面截图均由本项目代码生成。
+其他截图：`artifacts/performance-memory.png`、`performance-disk.png`、`performance-network.png`、`performance-gpu.png`、`processes-1360.png`（1360×820 紧凑窗口）、`desktop-demo.png`（真实桌面窗口，AOT）。全部 22 张无头截图（覆盖简体中文 / English / 한국어）与 1 张真实桌面截图均由本项目代码生成。
+
+---
+
+## v0.5.0 更新（国际化：简体中文 / English / 한국어）
+
+- **三语界面**：新增 `Localizer`（Awam.Core）与响应式 `Loc`（Awam.App），支持 **简体中文（默认）、English、한국어**，覆盖全部页面（进程、性能、服务、启动项、连接、历史、文件、设置、关于）、自绘标题栏、右键菜单、确认对话框、Toast 通知、工具提示、服务/连接状态、进程目录名称与描述、诊断/导出对话框等。
+- **即时切换**：设置 → **语言与区域 / Language & Region / 언어 및 지역** 提供 `简体中文 / English / 한국어` 三个按钮；点击后通过 AwAUI `State<T>` 立即重绘整个界面，无需重启，不改变采样与系统设置；`ResetUiDefaults` 会恢复到简体中文。
+- **CLI 参数**：`--lang zh|en|ko`（也接受 `zh-CN` / `en-US` / `ko-KR`）可在启动时指定界面语言；无头预览工具同样支持 `--lang`，用于生成三语截图。
+- **可扩展语言包**：采用“中文源文本作为 key + 单表多语言列”的轻量 AOT 友好方案，不依赖卫星资源程序集或运行时反射；后续增加语言只需：
+  1. 在 `AppLanguage` 枚举追加一种语言；
+  2. 在 `Localization.cs` 中为 `Add(zh, en, ko)` 增加一列；
+  3. 在 `Localization.Strings.cs` 按同样格式补齐该语言列。
+  缺少词条会自动回退到中文源文本，不会崩溃或显示 key。
+- **进程目录本地化**：`ProcessCatalog` 在语言切换时清理缓存并重新生成友好名称与描述（如 `Windows 资源管理器` → `Windows Explorer` → `Windows 파일 탐색기`、`记事本` → `Notepad` → `메모장`）；品牌名如 Chrome / Edge / VS Code 保持原样。
+- **核心格式本地化**：优先级名称、运行时长、启动时间未知占位、网络速率未知、服务状态/启动类型、连接 TCP 状态与各类错误提示均接入 `Localizer`。
+- **Pixel 宽度适配**：进程表固定列宽为英文/韩文表头加宽（PID / CPU / Memory / Disk read / Disk write / GPU / Threads / Priority），并保留 1600×1000、1360×820 截图验证。
+
+### v0.5.0 验证结果
+
+| 项目 | 结果 |
+| --- | --- |
+| 自动化测试 | **77 / 77 通过**（Release 与 Debug；新增 `LocalizationTests` 2 项 + 设置页语言切换真实指针测试 1 项） |
+| 多语言渲染 | 9 个页面在 English 与 Korean 下均经无头渲染，`Localizer.MissingKeys` 为空；真实右键菜单与泄漏详情亦无缺词条 |
+| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（PDH 3.11 ms / 0 B 每样本；原生 11.94 ms / 112.7 B 每进程，585 进程）；22 张无头截图全部 `warnings=0, errors=0` |
+| 截图 | 新增 `artifacts/processes-en.png`、`processes-ko.png`、`settings-ko.png`；原有中文截图重新生成 |
+| NativeAOT | 重新发布为 0.5.0.0（win-x64，`artifacts/publish-aot/Awam.exe`，13,602,304 字节 ≈ 13.0 MiB） |
 
 ---
 
@@ -261,7 +291,7 @@
 | 演示历史预载（24 小时 @5 秒 + 64 秒 @1 秒 = 17,331 点） | 约 130 ms，缓冲约 1.55 MiB |
 | 原生采样探针（真实 542 进程） | 约 9.4–15.1 ms/帧；PDH 约 3.0–3.7 ms |
 | 服务 / 启动项 / 连接枚举 | 321 个服务约 121 ms；13 个启动项约 1.2 ms；610 个连接约 11 ms |
-| 自动化测试 | **74 / 74 通过**（Debug 与 Release 均通过；含 21 个 AwAUI 无头测试：12 个页面/弹窗渲染 Smoke + 9 个真实指针/键盘/右键交互测试）；Release 构建 **0 警告 0 错误** |
+| 自动化测试 | **77 / 77 通过**（Debug 与 Release 均通过；含 22 个 AwAUI 无头测试：12 个页面/弹窗渲染 Smoke + 10 个真实指针/键盘/右键交互测试，以及 `LocalizationTests` 2 项）；Release 构建 **0 警告 0 错误** |
 
 ---
 
@@ -277,8 +307,8 @@
 | 启动 | HKCU / HKLM（含 32 位视图）Run 项；读取/写 `StartupApproved\Run`；启用/禁用/删除（确认 + 权限失败提示） | 未包含启动文件夹、计划任务 |
 | 连接 | TCP/UDP IPv4/IPv6 端点表；状态/进程/PID；每 2.2 秒刷新；搜索、过滤；IPv4 TCP 断开（确认 + 权限提示） | IPv6/UDP 不断开；无流量/延迟；无按应用分组 |
 | 文件 | Restart Manager 查询占用进程；`Root.StorageProvider` 原生文件选择器或手动输入；占用进程可确认后结束 | 仅文件不支持文件夹；不支持窗口拖放 |
-| 设置 / 关于 | **默认浅色主题**/深色切换；无系统边框自绘标题栏与窗口控制；Lucide 图标按钮；0.5/1/2/5 秒采样间隔；暂停/继续；立即采样；实时/演示数据源；诊断状态与**诊断信息文本导出**；历史日志状态/错误；恢复默认；窗口内快捷键；参考链接（`Root.Launcher`） | 无托盘图标、无系统级全局热键、无多语言、无自动更新、无 Mica/系统强调色、无安装器 |
-| 验证工具 | **74 个自动测试**（历史/日志/CSV/诊断/预算/视图逻辑/内存口径/泄漏检测/原生集成/Store/AwAUI 渲染 Smoke/真实指针键盘与右键交互）；基准探针（core/live/profile）；分配预算门禁脚本；一键验证脚本；GitHub Actions CI + NativeAOT 流水线；19 张确定性截图预览 | 尚无表头拖拽列宽/右键列菜单、窗口拖放文件、系统级热键等的自动化；无真实 D3D11 GPU 帧率 CI 门禁（GPU 路径靠本地桌面实测） |
+| 设置 / 关于 | **语言与区域（简体中文 / English / 한국어，即时切换）**；**默认浅色主题**/深色切换；无系统边框自绘标题栏与窗口控制；Lucide 图标按钮；0.5/1/2/5 秒采样间隔；暂停/继续；立即采样；实时/演示数据源；诊断状态与**诊断信息文本导出**；历史日志状态/错误；恢复默认；窗口内快捷键；参考链接（`Root.Launcher`） | 无托盘图标、无系统级全局热键、无自动更新、无 Mica/系统强调色、无安装器；界面语言暂不跨进程持久化（后续可接入偏好存储） |
+| 验证工具 | **77 个自动测试**（历史/日志/CSV/诊断/预算/视图逻辑/内存口径/泄漏检测/原生集成/Store/AwAUI 渲染 Smoke/真实指针键盘与右键交互/三语词条与切换）；基准探针（core/live/profile）；分配预算门禁脚本；一键验证脚本；GitHub Actions CI + NativeAOT 流水线；22 张确定性截图预览（含英文/韩文） | 尚无表头拖拽列宽/右键列菜单、窗口拖放文件、系统级热键等的自动化；无真实 D3D11 GPU 帧率 CI 门禁（GPU 路径靠本地桌面实测） |
 
 > **演示模式说明**：演示数据源仅替换**进程、性能与历史**为确定性合成遥测（预载 24 小时合成历史，含逐进程 GPU 合成值）；**服务、启动项、连接、文件占用**页面仍只读浏览本机实时系统。演示模式不会结束任何进程或修改系统设置。
 
@@ -331,7 +361,7 @@ dotnet run --project tools\Awam.Bench -c Release -- profile
 # NativeAOT 发布
 dotnet publish src\Awam.App -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true -o artifacts\publish-aot
 
-# 一键验证：Release 构建 → 74 测试 → 分配预算门禁 → 19 张无头截图
+# 一键验证：Release 构建 → 77 测试 → 分配预算门禁 → 22 张无头截图（含三语）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify.ps1
 
 # 单独运行分配预算门禁（PDH ≤ 512 B/样本，原生 ≤ 200 B/进程；耗时为宽松上限）
@@ -351,9 +381,9 @@ dotnet run --project tools\Awam.Preview -c Release -- --page history --out artif
 dotnet run --project tools\Awam.Preview -c Release -- --page services --frames 10 --out artifacts\services.png
 ```
 
-参数：`--page processes|performance|services|startup|connections|history|files|settings|about`、`--perf 0..5`、`--select <pid>`、`--menu <pid>`（打开真实右键菜单做预览）、`--light`（默认）/ `--dark` / `--theme light|dark`、`--width`、`--height`、`--frames`、`--out`。
+参数：`--page processes|performance|services|startup|connections|history|files|settings|about`、`--perf 0..5`、`--select <pid>`、`--menu <pid>`（打开真实右键菜单做预览）、`--lang zh|en|ko`（界面语言）、`--light`（默认）/ `--dark` / `--theme light|dark`、`--width`、`--height`、`--frames`、`--out`。
 
-批量重渲染全部 19 张无头截图：
+批量重渲染全部 22 张无头截图（含英文与韩文示例）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\render-screenshots.ps1 -Configuration Release
@@ -376,13 +406,16 @@ Awam.slnx
 │  │  ├─ HistoryJournal.cs              # 真实历史按 UTC 日分片追加日志（AWAMH1，36 B/记录，30 天清理，容忍截断尾部）
 │  │  ├─ HistoryCsv.cs                  # 当前窗口 320 桶降采样结果 → CSV 文本
 │  │  ├─ LeakTracker.cs                 # 提交内存/句柄每 30s 采样、60min 保留、10min 五段低值 + 线性趋势泄漏判定
+│  │  ├─ Localization.cs                # AppLanguage 枚举 + 轻量 AOT 友好 Localizer、回退与缺词条记录
+│  │  ├─ Localization.Strings.cs        # 中文源文本 → English / 한국어 词条表（新增语言加一列）
 │  │  ├─ ViewLogic.cs                   # 应用聚合/树/列表、过滤、排序、应用子树汇总、专用工作集口径（纯函数）
 │  │  ├─ DemoSnapshotFactory.cs         # 确定性合成遥测（含逐进程 GPU 与专用工作集/提交/完整工作集）
 │  │  ├─ Monitoring.cs                  # IMonitorSampler、DemoSystemSampler、CoreUsageHistory、MonitorEngine
 │  │  └─ Models.cs / ProcessCatalog.cs / Formatting.cs / AssemblyInfo.cs
 │  └─ Awam.App/                         # WinExe，纯 C# code-first AwAUI 应用
-│     ├─ Program.cs                     # AwAppBuilder + 自绘无边框主窗口与窗口状态同步（--demo/--software/--no-history）
-│     ├─ AwamStore.cs                   # UI State<T>、确认/通知、数据源切换、历史日志、泄漏状态、右键菜单、操作编排、快捷键
+│     ├─ Program.cs                     # AwAppBuilder + 自绘无边框主窗口与窗口状态同步（--demo/--software/--no-history/--lang）
+│     ├─ AwamStore.cs                   # UI State<T>、语言切换、确认/通知、数据源切换、历史日志、泄漏状态、右键菜单、操作编排、快捷键
+│     ├─ Loc.cs                         # 响应式本地化包装（读取 State<AppLanguage> 自动触发重绘）
 │     ├─ Shell.cs                       # 根组件、自绘 TitleBar、Header、Nav、OverviewStrip、Footer、Modal、Toast
 │     ├─ ContextMenus.cs                # 进程/应用/分组 Portal 右键菜单（优先级子菜单、复制、效率模式、结束）
 │     ├─ ProcessPage.cs                 # 9 列进程表 + 应用父行汇总/折叠 + 详情（三项内存/应用整体/泄漏）+ 本机配置
@@ -395,13 +428,13 @@ Awam.slnx
 │     ├─ UiIcons.cs                     # Lucide 图标子集 + 自绘图标（暂停/播放/叶子/最大化/网络等）
 │     ├─ AppStyles.cs                   # 全局 CSS（变量、深/浅主题、标题栏、右键菜单、动画-safe 图标按钮）
 │     └─ Ui.cs
-├─ tests/Awam.Tests/                    # 74 个测试：历史/视图逻辑/内存口径/泄漏/日志/CSV/预算/原生集成/Store/无头渲染/真实事件交互
+├─ tests/Awam.Tests/                    # 77 个测试：历史/视图逻辑/内存口径/泄漏/日志/CSV/预算/原生集成/Store/无头渲染/真实事件交互/本地化
 ├─ tools/Awam.Bench/                    # bench / live / profile 基准与探针
-├─ tools/Awam.Preview/                  # 无头确定性截图工具（默认浅色，支持 --dark/--menu）
+├─ tools/Awam.Preview/                  # 无头确定性截图工具（默认浅色，支持 --dark/--menu/--lang）
 ├─ scripts/
 │  ├─ verify.ps1                        # 一键验证（构建→测试→性能门禁→截图）
 │  ├─ perf-gate.ps1                     # 分配预算门禁（写 artifacts/bench-profile-gate.txt）
-│  └─ render-screenshots.ps1            # 批量渲染 19 张确定性截图
+│  └─ render-screenshots.ps1            # 批量渲染 22 张确定性截图（含 zh/en/ko）
 ├─ .github/workflows/ci.yml             # GitHub Actions：构建/测试/门禁/截图 + NativeAOT artifact
 ├─ artifacts/                           # 最终截图、前后对比与基准文本、验证日志、NativeAOT 发布输出
 ├─ LICENSE                              # MIT
@@ -445,7 +478,7 @@ AwamApp 根组件（只订阅 页面/主题/弹窗/通知 等结构状态；根�
 - CSS Flex/Grid、变量、`:hover`、`:focus-within`、圆角、阴影足以复刻 Argus 风格；浅色主题仅切换 CSS 变量与图表调色板。
 - `DrawingSurface` + `DrawingContext` 的 `FillRect` / 渐变 `FillPath` / `StrokePath` / `FillRoundRect` 自绘折线、面积、网格与十字线很自然；`DrawingSurfaceElement.InvalidatePaint()` 的零重建悬停路径工作正常。
 - `Input` 受控输入、内建 `Button`、`Portal` 覆盖层、`State<T>` 后台写入调度、`GlobalStyleSheet`、根元素 `TabIndex + OnKeyDown` 键盘事件冒泡、`Ref<Element>.Focus()` 都按预期工作。
-- `AwAUI.Headless` + `SoftwareRenderBackend` + `ManualUIClock` 的确定性渲染非常适合 CI 截图回归；本次 19 张页面截图、12 个渲染 Smoke 用例与 9 个真实指针/键盘/右键交互用例均基于它。
+- `AwAUI.Headless` + `SoftwareRenderBackend` + `ManualUIClock` 的确定性渲染非常适合 CI 截图回归；本次 22 张页面截图（含 zh/en/ko）、12 个渲染 Smoke 用例与 10 个真实指针/键盘/右键交互用例均基于它。
 - `WindowDecorations.None` + `IWindowChrome`（`BeginDragMove` / `Minimize` / `ToggleMaximize`）与 `BeginDragResize` 可实现可用的无边框自绘窗口；`AwAUI.Icons.Lucide` 0.2.16 的 `Icon` / `Svg` 渲染路径正常，`Portal` 弹出层需自行复制 CSS 变量作用域（本项目用 `.app-scope`）。
 - NativeAOT 发布链路可用：`Awam.exe` 约 12.8 MiB，窗口句柄出现中位数约 0.45 s，稳态 CPU 明显低于 JIT/Debug 版本。
 
@@ -460,7 +493,11 @@ AwamApp 根组件（只订阅 页面/主题/弹窗/通知 等结构状态；根�
 
 ---
 
-## 后续改进方向（v0.4.0 之后）
+## 后续改进方向（v0.5.0 之后）
+
+### 已在 v0.5.0 完成
+
+- 国际化：简体中文 / English / 한국어 三语界面、全部页面与弹层/通知/状态/目录本地化、设置页语言切换真实指针测试、`--lang` 启动参数、三语无头截图；新增语言只需追加枚举值与词条列。
 
 ### 已在 v0.4.0 完成
 
@@ -482,7 +519,7 @@ AwamApp 根组件（只订阅 页面/主题/弹窗/通知 等结构状态；根�
 4. **右键菜单增强**：表头/列右键菜单、应用/进程多选、移动端/触屏长按、子菜单浮层（当前优先级子菜单为内联展开）；以及右键菜单的方向键/焦点可访问性完整化。
 5. **文件占用增强**：文件夹递归占用（Restart Manager 多文件登记）、窗口拖放（`IWindowDragDropEvents`）、NTFS USN/MFT 全盘反查（管理员权限 + 索引）。
 6. **服务 / 启动项 / 连接**：修改服务启动类型与恢复策略、驱动服务；启动文件夹与计划任务（读取 `%SystemRoot%\System32\Tasks` XML 或 Task Scheduler）；UDP/IPv6 断开、按应用分组、逐进程网络（ETW，成本较高）。
-7. **系统集成**：托盘图标 + CPU 悬浮读数、系统级全局热键（`RegisterHotKey` / AwAUI 平台服务）、Mica 材质与系统强调色跟随、多语言资源、自动更新/安装器；均需 NativeAOT 验证。
+7. **系统集成**：托盘图标 + CPU 悬浮读数、系统级全局热键（`RegisterHotKey` / AwAUI 平台服务）、Mica 材质与系统强调色跟随、语言偏好持久化与其他语言包（日/繁中等）、自动更新/安装器；均需 NativeAOT 验证。
 8. **性能深化**：GPU 重查询移出进程采样关键路径并做前台/最小化自适应采样；进程快照双缓冲/池化减少剩余约 57 KB/帧；静态进程字段按帧分层刷新；评估更低成本磁盘计数器；泄漏跟踪器在大量长时间进程下的内存上限优化。
 9. **工程深化**：为自绘画布补充可访问性摘要；GitHub Actions 增加 win-arm64 构建、真实 D3D11 截图冒烟（如 runner 支持）与 Release 自动生成；按需接入签名；继续跟踪 AwAUI 的 Props 源生成器、`DrawingSurface` 尺寸解析、Portal CSS 变量继承与无头事件 API 更新。
 ### 持续跟踪 AwAUI 演进

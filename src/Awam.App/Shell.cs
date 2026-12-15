@@ -143,7 +143,7 @@ public sealed partial class TitleBarView : Component
                 new Div
                 {
                     Class = (AwAUI.UI.ClassValue)(demo ? "title-chip warn" : "title-chip"),
-                    Children = [new Text(demo ? "演示数据源" : "实时系统监视")],
+                    Children = [new Text(demo ? Loc.T("演示数据源") : Loc.T("实时系统监视"))],
                 },
             ],
         };
@@ -153,10 +153,10 @@ public sealed partial class TitleBarView : Component
             Class = (AwAUI.UI.ClassValue)"title-controls",
             Children =
             [
-                Ui.IconButton("title-minimize", UiIcons.Minus, "最小化", _ => window?.Minimize(), "title-btn", size: "14px"),
-                Ui.IconButton("title-maximize", maximized ? UiIcons.Restore : UiIcons.Maximize, maximized ? "还原" : "最大化",
+                Ui.IconButton("title-minimize", UiIcons.Minus, Loc.T("最小化"), _ => window?.Minimize(), "title-btn", size: "14px"),
+                Ui.IconButton("title-maximize", maximized ? UiIcons.Restore : UiIcons.Maximize, maximized ? Loc.T("还原") : Loc.T("最大化"),
                     _ => window?.ToggleMaximize(), "title-btn", size: "13px"),
-                Ui.IconButton("title-close", UiIcons.Close, "关闭", _ => window?.Close(), "title-btn close", size: "15px"),
+                Ui.IconButton("title-close", UiIcons.Close, Loc.T("关闭"), _ => window?.Close(), "title-btn close", size: "15px"),
             ],
         };
         return new Div { Id = "titlebar", Class = (AwAUI.UI.ClassValue)"titlebar", Children = [drag, controls] };
@@ -181,7 +181,7 @@ public sealed partial class HeaderView : Component
                 Ref = store.SearchInputRef,
                 Class = (AwAUI.UI.ClassValue)"search-input",
                 Value = query,
-                Placeholder = "搜索名称、PID 或路径…",
+                Placeholder = Loc.T("搜索名称、PID 或路径…"),
                 OnInput = e =>
                 {
                     store.SetQuery(e.Value);
@@ -190,7 +190,7 @@ public sealed partial class HeaderView : Component
             },
             string.IsNullOrEmpty(query)
                 ? new Div { Class = (AwAUI.UI.ClassValue)"search-kbd", Children = [new Text("Ctrl F")] }
-                : Ui.IconButton("clear-search", UiIcons.Close, "清除搜索", _ => store.SetQuery(string.Empty), "btn sm ghost icon-btn", size: "12px"),
+                : Ui.IconButton("clear-search", UiIcons.Close, Loc.T("清除搜索"), _ => store.SetQuery(string.Empty), "btn sm ghost icon-btn", size: "12px"),
         };
 
         return new Div
@@ -208,12 +208,12 @@ public sealed partial class HeaderView : Component
                     Class = (AwAUI.UI.ClassValue)"header-actions",
                     Children =
                     [
-                        Ui.IconButton("refresh-now", UiIcons.Refresh, "立即采样 (F5)", _ => store.RefreshNow(), "btn ghost icon-btn"),
-                        Ui.IconButton("toggle-pause", paused ? UiIcons.Play : UiIcons.Pause, paused ? "继续采样 (Ctrl+P)" : "暂停采样 (Ctrl+P)",
+                        Ui.IconButton("refresh-now", UiIcons.Refresh, Loc.T("立即采样 (F5)"), _ => store.RefreshNow(), "btn ghost icon-btn"),
+                        Ui.IconButton("toggle-pause", paused ? UiIcons.Play : UiIcons.Pause, paused ? Loc.T("继续采样 (Ctrl+P)") : Loc.T("暂停采样 (Ctrl+P)"),
                             _ => store.SetPaused(!store.Paused.Peek()), paused ? "btn active icon-btn" : "btn icon-btn", size: "13px"),
-                        Ui.IconButton("toggle-theme", light ? UiIcons.Moon : UiIcons.Sun, light ? "切换到深色主题 (Ctrl+L)" : "切换到浅色主题 (Ctrl+L)",
+                        Ui.IconButton("toggle-theme", light ? UiIcons.Moon : UiIcons.Sun, light ? Loc.T("切换到深色主题 (Ctrl+L)") : Loc.T("切换到浅色主题 (Ctrl+L)"),
                             _ => store.ToggleTheme(), "btn ghost icon-btn"),
-                        Ui.IconButton("open-settings", UiIcons.Settings, "设置", _ => store.Navigate(AwamPage.Settings), "btn icon-btn"),
+                        Ui.IconButton("open-settings", UiIcons.Settings, Loc.T("设置"), _ => store.Navigate(AwamPage.Settings), "btn icon-btn"),
                     ],
                 },
             ],
@@ -248,7 +248,7 @@ public sealed partial class NavView : Component
             new Div
             {
                 Class = (AwAUI.UI.ClassValue)"brand",
-                Children = [new Text("本机监视工作台") { Class = (AwAUI.UI.ClassValue)"card-sub" }],
+                Children = [new Text(Loc.T("本机监视工作台")) { Class = (AwAUI.UI.ClassValue)"card-sub" }],
             },
         };
         foreach (var tab in s_tabs)
@@ -257,7 +257,7 @@ public sealed partial class NavView : Component
             children.Add(Ui.IconTextButton(
                 "nav-" + page.ToString().ToLowerInvariant(),
                 tab.Icon,
-                tab.Label,
+                Loc.T(tab.Label),
                 _ => store.Navigate(page),
                 current == page ? "nav-item is-active" : "nav-item",
                 iconSize: "14px"));
@@ -268,11 +268,11 @@ public sealed partial class NavView : Component
             Class = (AwAUI.UI.ClassValue)"nav-meta",
             Children =
             [
-                new Text(paused ? "采样已暂停" : $"每 {AwamStore.FormatInterval(store.IntervalMs.Value)} 采样"),
+                new Text(paused ? Loc.T("采样已暂停") : Loc.F("每 {0} 采样", AwamStore.FormatInterval(store.IntervalMs.Value))),
                 new Div
                 {
                     Class = (AwAUI.UI.ClassValue)(demo ? "pill warn" : "pill success"),
-                    Children = [new Text(demo ? "演示数据" : "实时数据")],
+                    Children = [new Text(demo ? Loc.T("演示数据") : Loc.T("实时数据"))],
                 },
             ],
         });
@@ -298,27 +298,27 @@ public sealed partial class OverviewStrip : Component
 
         Node cpu = Card("cpu", "CPU", 1, store,
             empty ? "—" : Formatting.StatPercent(snap.CpuPercent), empty ? "" : "%",
-            empty ? "等待第一个采样…" : $"{snap.CpuPerCore.Length} 线程 · {snap.CpuFrequencyMHz / 1000.0:0.00} GHz 基准",
+            empty ? Loc.T("等待第一个采样…") : Loc.F("{0} 线程 · {1:0.00} GHz 基准", snap.CpuPerCore.Length, snap.CpuFrequencyMHz / 1000.0),
             frame.Cpu, 100f, "100%", palette.Cpu, palette, empty);
 
-        Node memory = Card("memory", "内存", 2, store,
+        Node memory = Card("memory", Loc.T("内存"), 2, store,
             empty ? "—" : Formatting.StatBytes(snap.MemoryUsedBytes).Value, empty ? "" : Formatting.StatBytes(snap.MemoryUsedBytes).Unit,
-            empty ? "—" : $"共 {Formatting.Bytes(snap.MemoryTotalBytes)} · 已用 {snap.MemoryPercent:0.0}%",
+            empty ? "—" : Loc.F("共 {0} · 已用 {1:0.0}%", Formatting.Bytes(snap.MemoryTotalBytes), snap.MemoryPercent),
             frame.Memory, 100f, "100%", palette.Memory, palette, empty);
 
-        Node disk = Card("disk", "磁盘", 3, store,
+        Node disk = Card("disk", Loc.T("磁盘"), 3, store,
             empty ? "—" : Formatting.StatRate(snap.DiskTotalBytesPerSec).Value, empty ? "" : Formatting.StatRate(snap.DiskTotalBytesPerSec).Unit,
-            empty ? "—" : Formatting.RatePair("读", snap.DiskReadBytesPerSec, "写", snap.DiskWriteBytesPerSec),
+            empty ? "—" : Formatting.RatePair(Loc.T("读"), snap.DiskReadBytesPerSec, Loc.T("写"), snap.DiskWriteBytesPerSec),
             frame.Disk, ChartRenderer.NiceMax(frame.Max(HistoryMetric.Disk), 1f), $"{ChartRenderer.NiceMax(frame.Max(HistoryMetric.Disk), 1f):0.#} MB/s", palette.Disk, palette, empty);
 
-        Node network = Card("net", "网络", 4, store,
+        Node network = Card("net", Loc.T("网络"), 4, store,
             empty ? "—" : Formatting.StatRate(snap.NetTotalBytesPerSec).Value, empty ? "" : Formatting.StatRate(snap.NetTotalBytesPerSec).Unit,
-            empty ? "—" : Formatting.RatePair("收", snap.NetRecvBytesPerSec, "发", snap.NetSendBytesPerSec),
+            empty ? "—" : Formatting.RatePair(Loc.T("收"), snap.NetRecvBytesPerSec, Loc.T("发"), snap.NetSendBytesPerSec),
             frame.Net, ChartRenderer.NiceMax(frame.Max(HistoryMetric.Net), 1f), $"{ChartRenderer.NiceMax(frame.Max(HistoryMetric.Net), 1f):0.#} MB/s", palette.Net, palette, empty);
 
         Node gpu = Card("gpu", "GPU", 5, store,
             empty || !snap.GpuAvailable ? "—" : Formatting.StatPercent(snap.GpuPercent), empty || !snap.GpuAvailable ? "" : "%",
-            empty ? "—" : !snap.GpuAvailable ? "未检测到 GPU 性能计数器" : $"专用显存 {Formatting.Bytes(snap.GpuDedicatedBytes)}",
+            empty ? "—" : !snap.GpuAvailable ? Loc.T("未检测到 GPU 性能计数器") : Loc.F("专用显存 {0}", Formatting.Bytes(snap.GpuDedicatedBytes)),
             snap.GpuAvailable ? frame.Gpu : [], 100f, "100%", palette.Gpu, palette, empty || !snap.GpuAvailable);
 
         _ = hardware;
@@ -400,26 +400,26 @@ public sealed partial class FooterView : Component
         string duration = snap.IsEmpty ? "—" : $"{snap.SampleDurationMs:0.0} ms";
         var children = new NodeList
         {
-            new Text("Awam v0.4.0 · MIT · AwAUI 0.2.16") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
-            new Text($"·  {snap.TotalProcesses} 个进程"),
-            new Text($"·  {Formatting.Count(snap.TotalThreads)} 线程"),
-            new Text($"·  {Formatting.Count(snap.TotalHandles)} 句柄"),
-            new Text($"·  采样 {duration}"),
-            new Text($"·  历史 {Formatting.Count(store.History.Count)} 点"),
+            new Text("Awam v0.5.0 · MIT · AwAUI 0.2.16") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
+            new Text(Loc.F("·  {0} 个进程", snap.TotalProcesses)),
+            new Text(Loc.F("·  {0} 线程", Formatting.Count(snap.TotalThreads))),
+            new Text(Loc.F("·  {0} 句柄", Formatting.Count(snap.TotalHandles))),
+            new Text(Loc.F("·  采样 {0}", duration)),
+            new Text(Loc.F("·  历史 {0} 点", Formatting.Count(store.History.Count))),
             new Div { Class = (AwAUI.UI.ClassValue)"spacer" },
             new Div { Class = (AwAUI.UI.ClassValue)(paused ? "footer-dot paused" : "footer-dot") },
-            new Text(paused ? "已暂停" : demo ? "演示采样中" : "实时采样中"),
+            new Text(paused ? Loc.T("已暂停") : demo ? Loc.T("演示采样中") : Loc.T("实时采样中")),
             new ButtonNode
             {
                 Class = (AwAUI.UI.ClassValue)"pill",
                 OnClick = _ => store.Navigate(AwamPage.Settings),
-                Children = [new Text($"每 {AwamStore.FormatInterval(store.IntervalMs.Value)} 刷新")],
+                Children = [new Text(Loc.F("每 {0} 刷新", AwamStore.FormatInterval(store.IntervalMs.Value)))],
             },
             new ButtonNode
             {
                 Class = (AwAUI.UI.ClassValue)"pill",
                 OnClick = _ => store.SetPaused(!store.Paused.Peek()),
-                Children = [new Text(paused ? "恢复采样" : "暂停采样")],
+                Children = [new Text(paused ? Loc.T("恢复采样") : Loc.T("暂停采样"))],
             },
         };
         return new Div { Class = (AwAUI.UI.ClassValue)"footer", Children = children };
@@ -452,7 +452,7 @@ public sealed partial class ModalView : Component
                             Class = (AwAUI.UI.ClassValue)"modal-actions",
                             Children =
                             [
-                                Ui.Button("modal-cancel", "取消", _ => store.DismissPending(), "btn"),
+                                Ui.Button("modal-cancel", Loc.T("取消"), _ => store.DismissPending(), "btn"),
                                 Ui.Button("modal-confirm", pending.ConfirmLabel, _ => store.ConfirmPending(), pending.Destructive ? "btn danger-solid" : "btn primary"),
                             ],
                         },

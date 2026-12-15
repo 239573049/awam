@@ -93,15 +93,15 @@ public sealed partial class ConnectionsPage : Component
             Class = (ClassValue)"toolbar-row",
             Children =
             [
-                new Text("连接与端口") { Class = (ClassValue)"card-title" },
-                new Text($"{filtered.Count} / {items.Length} 个端点 · TCP {tcp} · UDP {udp}") { Class = (ClassValue)"card-sub" },
+                new Text(Loc.T("连接与端口")) { Class = (ClassValue)"card-title" },
+                new Text(Loc.F("{0} / {1} 个端点 · TCP {2} · UDP {3}", filtered.Count, items.Length, tcp, udp)) { Class = (ClassValue)"card-sub" },
                 new Div { Class = (ClassValue)"spacer" },
                 new Input
                 {
                     Id = "connections-search",
                     Class = (ClassValue)"input-box",
                     Value = query,
-                    Placeholder = "搜索端口、地址、进程或 PID…",
+                    Placeholder = Loc.T("搜索端口、地址、进程或 PID…"),
                     OnInput = e => _query.Value = e.Value,
                 },
                 new Div
@@ -109,28 +109,28 @@ public sealed partial class ConnectionsPage : Component
                     Class = (ClassValue)"seg",
                     Children =
                     [
-                        FilterButton(0, "全部", filter),
-                        FilterButton(1, "侦听", filter),
-                        FilterButton(2, "已建立", filter),
+                        FilterButton(0, Loc.T("全部"), filter),
+                        FilterButton(1, Loc.T("侦听"), filter),
+                        FilterButton(2, Loc.T("已建立"), filter),
                         FilterButton(3, "UDP", filter),
                     ],
                 },
-                Ui.Button("connections-refresh", "刷新", _ => Refresh(), "btn sm"),
+                Ui.Button("connections-refresh", Loc.T("刷新"), _ => Refresh(), "btn sm"),
             ],
         };
 
         Node body;
         if (loading && items.Length == 0)
         {
-            body = Empty("正在读取 TCP / UDP 端点表…", "通过 GetExtendedTcpTable 与 GetExtendedUdpTable 枚举 IPv4 与 IPv6 端点及所属进程。");
+            body = Empty(Loc.T("正在读取 TCP / UDP 端点表…"), Loc.T("通过 GetExtendedTcpTable 与 GetExtendedUdpTable 枚举 IPv4 与 IPv6 端点及所属进程。"));
         }
         else if (!string.IsNullOrEmpty(error) && items.Length == 0)
         {
-            body = Empty("无法读取连接表", error!);
+            body = Empty(Loc.T("无法读取连接表"), error!);
         }
         else if (filtered.Count == 0)
         {
-            body = Empty("没有匹配的连接", "尝试切换筛选条件或清空搜索关键字。");
+            body = Empty(Loc.T("没有匹配的连接"), Loc.T("尝试切换筛选条件或清空搜索关键字。"));
         }
         else
         {
@@ -141,7 +141,7 @@ public sealed partial class ConnectionsPage : Component
                 var conn = c;
                 int rowIndex = index++;
                 Node? action = conn.CanDisconnect
-                    ? Ui.Button("conn-disconnect-" + rowIndex, "断开", _ => store.RequestDisconnect(conn), "btn sm danger")
+                    ? Ui.Button("conn-disconnect-" + rowIndex, Loc.T("断开"), _ => store.RequestDisconnect(conn), "btn sm danger")
                     : null;
                 scroll.Children.Add(new Div
                 {
@@ -189,13 +189,13 @@ public sealed partial class ConnectionsPage : Component
                     Class = (ClassValue)"list-head",
                     Children =
                     [
-                        new Text("协议") { Class = (ClassValue)"col-narrow", Style = "width: 54px;" },
-                        new Text("本地地址") { Class = (ClassValue)"col-wide" },
-                        new Text("远程地址") { Class = (ClassValue)"col-wide" },
-                        new Text("状态") { Class = (ClassValue)"col-narrow", Style = "width: 86px;" },
-                        new Text("进程") { Class = (ClassValue)"col-name" },
+                        new Text(Loc.T("协议")) { Class = (ClassValue)"col-narrow", Style = "width: 54px;" },
+                        new Text(Loc.T("本地地址")) { Class = (ClassValue)"col-wide" },
+                        new Text(Loc.T("远程地址")) { Class = (ClassValue)"col-wide" },
+                        new Text(Loc.T("状态")) { Class = (ClassValue)"col-narrow", Style = "width: 86px;" },
+                        new Text(Loc.T("进程")) { Class = (ClassValue)"col-name" },
                         new Text("PID") { Class = (ClassValue)"col-narrow" },
-                        new Text("操作") { Class = (ClassValue)"col-actions", Style = "width: 92px;" },
+                        new Text(Loc.T("操作")) { Class = (ClassValue)"col-actions", Style = "width: 92px;" },
                     ],
                 },
                 scroll,
@@ -215,7 +215,7 @@ public sealed partial class ConnectionsPage : Component
                     [
                         toolbar,
                         body,
-                        new Text("每 3 秒刷新一次。断开连接调用 SetTcpEntry(DELETE_TCB)，仅支持 IPv4 TCP 且通常需要管理员权限；UDP、IPv6 与系统服务侦听端点不提供断开操作。") { Class = (ClassValue)"history-hint" },
+                        new Text(Loc.T("每 3 秒刷新一次。断开连接调用 SetTcpEntry(DELETE_TCB)，仅支持 IPv4 TCP 且通常需要管理员权限；UDP、IPv6 与系统服务侦听端点不提供断开操作。")) { Class = (ClassValue)"history-hint" },
                     ],
                 },
             ],

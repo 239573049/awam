@@ -77,15 +77,15 @@ public sealed partial class ServicesPage : Component
             Class = (ClassValue)"toolbar-row",
             Children =
             [
-                new Text("服务") { Class = (ClassValue)"card-title" },
-                new Text($"{filtered.Count} / {services.Length} 个服务 · {running} 个正在运行") { Class = (ClassValue)"card-sub" },
+                new Text(Loc.T("服务")) { Class = (ClassValue)"card-title" },
+                new Text(Loc.F("{0} / {1} 个服务 · {2} 个正在运行", filtered.Count, services.Length, running)) { Class = (ClassValue)"card-sub" },
                 new Div { Class = (ClassValue)"spacer" },
                 new Input
                 {
                     Id = "services-search",
                     Class = (ClassValue)"input-box",
                     Value = query,
-                    Placeholder = "搜索服务名或显示名称…",
+                    Placeholder = Loc.T("搜索服务名或显示名称…"),
                     OnInput = e => _query.Value = e.Value,
                 },
                 new Div
@@ -93,27 +93,27 @@ public sealed partial class ServicesPage : Component
                     Class = (ClassValue)"seg",
                     Children =
                     [
-                        FilterButton(0, "全部", filter),
-                        FilterButton(1, "运行中", filter),
-                        FilterButton(2, "已停止", filter),
+                        FilterButton(0, Loc.T("全部"), filter),
+                        FilterButton(1, Loc.T("运行中"), filter),
+                        FilterButton(2, Loc.T("已停止"), filter),
                     ],
                 },
-                Ui.Button("services-refresh", "刷新", _ => Refresh(), "btn sm"),
+                Ui.Button("services-refresh", Loc.T("刷新"), _ => Refresh(), "btn sm"),
             ],
         };
 
         Node body;
         if (loading && services.Length == 0)
         {
-            body = Empty("正在读取 Windows 服务…", "通过 Service Control Manager 枚举 Win32 服务、当前状态与启动类型。");
+            body = Empty(Loc.T("正在读取 Windows 服务…"), Loc.T("通过 Service Control Manager 枚举 Win32 服务、当前状态与启动类型。"));
         }
         else if (!string.IsNullOrEmpty(error) && services.Length == 0)
         {
-            body = Empty("无法读取服务列表", error!);
+            body = Empty(Loc.T("无法读取服务列表"), error!);
         }
         else if (filtered.Count == 0)
         {
-            body = Empty("没有匹配的服务", "调整搜索关键字或筛选条件后再试。");
+            body = Empty(Loc.T("没有匹配的服务"), Loc.T("调整搜索关键字或筛选条件后再试。"));
         }
         else
         {
@@ -147,8 +147,8 @@ public sealed partial class ServicesPage : Component
                             Class = (ClassValue)"col-actions",
                             Children =
                             [
-                                Ui.Button("svc-start-" + svc.Name, "启动", _ => RequestAction(svc, true), "btn sm", disabled: !svc.CanStart),
-                                Ui.Button("svc-stop-" + svc.Name, "停止", _ => RequestAction(svc, false), "btn sm danger", disabled: !svc.CanStop),
+                                Ui.Button("svc-start-" + svc.Name, Loc.T("启动"), _ => RequestAction(svc, true), "btn sm", disabled: !svc.CanStart),
+                                Ui.Button("svc-stop-" + svc.Name, Loc.T("停止"), _ => RequestAction(svc, false), "btn sm danger", disabled: !svc.CanStop),
                             ],
                         },
                     ],
@@ -161,12 +161,12 @@ public sealed partial class ServicesPage : Component
                     Class = (ClassValue)"list-head",
                     Children =
                     [
-                        new Text("服务名称") { Class = (ClassValue)"col-name" },
-                        new Text("显示名称") { Class = (ClassValue)"col-wide" },
-                        new Text("状态") { Class = (ClassValue)"col-narrow" },
-                        new Text("启动类型") { Class = (ClassValue)"col-narrow" },
+                        new Text(Loc.T("服务名称")) { Class = (ClassValue)"col-name" },
+                        new Text(Loc.T("显示名称")) { Class = (ClassValue)"col-wide" },
+                        new Text(Loc.T("状态")) { Class = (ClassValue)"col-narrow" },
+                        new Text(Loc.T("启动类型")) { Class = (ClassValue)"col-narrow" },
                         new Text("PID") { Class = (ClassValue)"col-narrow" },
-                        new Text("操作") { Class = (ClassValue)"col-actions" },
+                        new Text(Loc.T("操作")) { Class = (ClassValue)"col-actions" },
                     ],
                 },
                 scroll,
@@ -186,7 +186,7 @@ public sealed partial class ServicesPage : Component
                     [
                         toolbar,
                         body,
-                        new Text("启动或停止服务会立即请求服务控制管理器执行，可能需要管理员权限；系统关键服务的操作请谨慎确认。") { Class = (ClassValue)"history-hint" },
+                        new Text(Loc.T("启动或停止服务会立即请求服务控制管理器执行，可能需要管理员权限；系统关键服务的操作请谨慎确认。")) { Class = (ClassValue)"history-hint" },
                     ],
                 },
             ],
@@ -215,18 +215,18 @@ public sealed partial class ServicesPage : Component
     {
         if (_store is not { } store) return;
         store.RequestConfirm(
-            start ? "启动服务" : "停止服务",
+            start ? Loc.T("启动服务") : Loc.T("停止服务"),
             start
-                ? $"将请求启动服务「{svc.DisplayName}」({svc.Name})。启动其依赖链可能影响系统行为。"
-                : $"将请求停止服务「{svc.DisplayName}」({svc.Name})。依赖此服务的功能可能会暂时不可用。",
-            start ? "启动" : "停止",
+                ? Loc.F("将请求启动服务「{0}」({1})。启动其依赖链可能影响系统行为。", svc.DisplayName, svc.Name)
+                : Loc.F("将请求停止服务「{0}」({1})。依赖此服务的功能可能会暂时不可用。", svc.DisplayName, svc.Name),
+            start ? Loc.T("启动") : Loc.T("停止"),
             destructive: !start,
             async () =>
             {
                 string? error = await Task.Run(() => start ? ServiceCatalog.Start(svc.Name) : ServiceCatalog.Stop(svc.Name)).ConfigureAwait(false);
                 if (error is null)
                 {
-                    store.Notify($"已向服务 {svc.DisplayName} 发送{(start ? "启动" : "停止")}请求。", NoticeKind.Success);
+                    store.Notify(Loc.F("已向服务 {0} 发送{1}请求。", svc.DisplayName, start ? Loc.T("启动") : Loc.T("停止")), NoticeKind.Success);
                     await Task.Delay(800).ConfigureAwait(false);
                     await LoadAsync().ConfigureAwait(false);
                 }

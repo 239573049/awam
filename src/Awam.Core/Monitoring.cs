@@ -25,7 +25,7 @@ public sealed class DemoSystemSampler : IMonitorSampler
     }
 
     public DateTimeOffset Start { get; }
-    public string Name => "演示采样器";
+    public string Name => Localizer.T("演示采样器");
     public bool IsDemo => true;
     public long Tick => _tick;
 
@@ -187,7 +187,7 @@ public sealed class MonitorEngine : IDisposable
                     Sequence = _sequence + 1,
                     IsDemo = Sampler.IsDemo,
                     IsEmpty = true,
-                    Warning = "采样失败：" + ex.Message,
+                    Warning = Localizer.F("采样失败：{0}", ex.Message),
                 };
             }
             snapshot = snapshot with { Sequence = ++_sequence };

@@ -35,6 +35,8 @@ public static class Program
         int frames = Dimension("--frames", 6);
 
         var page = Enum.TryParse<AwamPage>(pageText, ignoreCase: true, out var parsed) ? parsed : AwamPage.Processes;
+        if (Option("--lang") is { } langText && Localizer.TryParseLanguage(langText, out var language))
+            Loc.Set(language);
         var store = AwamStore.CreateDefault(demo: !live, primeDemoSnapshot: !live);
         store.Page.Value = page;
         store.IsLight.Value = light;
@@ -91,9 +93,11 @@ public static class Program
 
         var framebuffer = window.Framebuffer ?? throw new InvalidOperationException("No frame was rendered.");
         string fullOutput = Path.GetFullPath(output);
+        if (Localizer.MissingKeys.Count > 0)
+            File.WriteAllText(Path.ChangeExtension(fullOutput, ".missing.txt"), string.Join("\n", Localizer.MissingKeys.OrderBy(k => k)));
         Directory.CreateDirectory(Path.GetDirectoryName(fullOutput)!);
         PngCodec.Save(framebuffer, fullOutput);
-        Console.WriteLine($"Wrote {fullOutput} ({framebuffer.Width}x{framebuffer.Height}, page={page}, live={live}, light={light}, warnings={warningCount}, errors={errorCount})");
+        Console.WriteLine($"Wrote {fullOutput} ({framebuffer.Width}x{framebuffer.Height}, page={page}, live={live}, light={light}, lang={Loc.Current}, warnings={warningCount}, errors={errorCount})");
         return errorCount == 0 ? 0 : 1;
 
         bool Has(string flag) => Array.IndexOf(args, flag) >= 0;

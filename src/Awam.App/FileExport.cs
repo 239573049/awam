@@ -20,7 +20,7 @@ public static class FileExport
         string pattern,
         string content)
     {
-        if (provider is null) return new TextExportResult(false, false, "当前平台没有提供原生文件选择器。");
+        if (provider is null) return new TextExportResult(false, false, Loc.T("当前平台没有提供原生文件选择器。"));
         try
         {
             var type = new FilePickerFileType(fileTypeName);

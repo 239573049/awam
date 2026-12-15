@@ -50,9 +50,9 @@ public sealed partial class ContextMenuOverlay : Component
 
         var items = new NodeList();
         string subtitle = isGroup
-            ? $"{row.Count} 个进程 · 资源合计"
+            ? Loc.F("{0} 个进程 · 资源合计", row.Count)
             : multi
-                ? $"{row.MemberCount} 个进程 · 应用合计"
+                ? Loc.F("{0} 个进程 · 应用合计", row.MemberCount)
                 : $"{Formatting.ExeLabel(row.Process.Name)} · PID {row.Process.Pid}";
         items.Add(new Div
         {
@@ -61,13 +61,13 @@ public sealed partial class ContextMenuOverlay : Component
             [
                 new Text(row.Title) { Class = (ClassValue)"ctx-title" },
                 new Text(subtitle) { Class = (ClassValue)"ctx-sub" },
-                isGroup ? null : new Text($"内存 {Formatting.Bytes(row.MemoryBytes)} · 提交 {Formatting.Bytes(row.CommitBytes)}") { Class = (ClassValue)"ctx-meta" },
+                isGroup ? null : new Text(Loc.F("内存 {0} · 提交 {1}", Formatting.Bytes(row.MemoryBytes), Formatting.Bytes(row.CommitBytes))) { Class = (ClassValue)"ctx-meta" },
             ],
         });
 
         if (hasChildren)
         {
-            string collapseLabel = row.Collapsed ? (row.IsGroup ? "展开分组" : "展开子进程") : (row.IsGroup ? "折叠分组" : "折叠子进程");
+            string collapseLabel = row.Collapsed ? (row.IsGroup ? Loc.T("展开分组") : Loc.T("展开子进程")) : (row.IsGroup ? Loc.T("折叠分组") : Loc.T("折叠子进程"));
             string collapseId = row.Collapsed ? "ctx-expand" : "ctx-collapse";
             items.Add(Item(collapseId, collapseLabel, row.Collapsed ? UiIcons.ChevronRight : UiIcons.ChevronDown,
                 () => { store.ToggleGroup(row.Key); store.CloseRowContextMenu(); }));
@@ -76,31 +76,31 @@ public sealed partial class ContextMenuOverlay : Component
         if (!isGroup)
         {
             if (hasChildren)
-                items.Add(Item("ctx-kill-all", $"结束全部 {row.MemberCount} 个进程", UiIcons.Close,
+                items.Add(Item("ctx-kill-all", Loc.F("结束全部 {0} 个进程", row.MemberCount), UiIcons.Close,
                     () => { store.RequestKillRow(row); store.CloseRowContextMenu(); }, danger: true, disabled: !anyUnprotected));
 
             if (!row.IsApplicationRoot || row.MemberCount <= 1)
             {
-                items.Add(Item("ctx-kill", "结束任务", UiIcons.Close,
+                items.Add(Item("ctx-kill", Loc.T("结束任务"), UiIcons.Close,
                     () => { store.RequestKill(row.Process, false); store.CloseRowContextMenu(); },
                     danger: true, disabled: ProcessActions.IsProtected(row.Process.Pid), hint: "Del"));
-                items.Add(Item("ctx-kill-tree", "结束进程树", UiIcons.Tree,
+                items.Add(Item("ctx-kill-tree", Loc.T("结束进程树"), UiIcons.Tree,
                     () => { store.RequestKill(row.Process, true); store.CloseRowContextMenu(); },
                     danger: true, disabled: ProcessActions.IsProtected(row.Process.Pid)));
             }
 
             items.Add(Separator());
-            items.Add(SectionLabel("优先级"));
-            items.Add(Item("ctx-priority", "设置优先级", UiIcons.ChevronRight,
+            items.Add(SectionLabel(Loc.T("优先级")));
+            items.Add(Item("ctx-priority", Loc.T("设置优先级"), UiIcons.ChevronRight,
                 () => store.ContextPriorityOpen.Value = !store.ContextPriorityOpen.Peek(),
                 disabled: !anyUnprotected));
             if (priorityOpen)
             {
-                items.Add(PriorityItem(store, row, "ctx-priority-high", "高", 0x80));
-                items.Add(PriorityItem(store, row, "ctx-priority-above", "高于正常", 0x8000));
-                items.Add(PriorityItem(store, row, "ctx-priority-normal", "正常", 0x20));
-                items.Add(PriorityItem(store, row, "ctx-priority-below", "低于正常", 0x4000));
-                items.Add(PriorityItem(store, row, "ctx-priority-low", "低", 0x40));
+                items.Add(PriorityItem(store, row, "ctx-priority-high", Loc.T("高"), 0x80));
+                items.Add(PriorityItem(store, row, "ctx-priority-above", Loc.T("高于正常"), 0x8000));
+                items.Add(PriorityItem(store, row, "ctx-priority-normal", Loc.T("普通"), 0x20));
+                items.Add(PriorityItem(store, row, "ctx-priority-below", Loc.T("低于正常"), 0x4000));
+                items.Add(PriorityItem(store, row, "ctx-priority-low", Loc.T("低"), 0x40));
             }
 
             bool ecoSupported = !ProcessActions.IsProtected(row.Process.Pid);
@@ -111,21 +111,21 @@ public sealed partial class ContextMenuOverlay : Component
                 if (ecoError is not null) ecoSupported = false;
             }
             items.Add(Item("ctx-eco",
-                !ecoSupported ? "效率模式（当前系统不支持）" : ecoEnabled ? "关闭效率模式" : "开启效率模式",
+                !ecoSupported ? Loc.T("效率模式（当前系统不支持）") : ecoEnabled ? Loc.T("关闭效率模式") : Loc.T("开启效率模式"),
                 UiIcons.Leaf,
                 () => { store.RequestEfficiencyRow(row, !ecoEnabled); store.CloseRowContextMenu(); },
                 disabled: !ecoSupported || !anyUnprotected));
 
             items.Add(Separator());
-            items.Add(SectionLabel("复制"));
-            items.Add(Item("ctx-copy-name", "复制名称", UiIcons.Copy, () => Copy(store, row, "name", "名称")));
-            items.Add(Item("ctx-copy-pid", "复制 PID", UiIcons.Copy, () => Copy(store, row, "pid", "PID")));
+            items.Add(SectionLabel(Loc.T("复制")));
+            items.Add(Item("ctx-copy-name", Loc.T("复制名称"), UiIcons.Copy, () => Copy(store, row, "name", Loc.T("名称"))));
+            items.Add(Item("ctx-copy-pid", Loc.T("复制 PID"), UiIcons.Copy, () => Copy(store, row, "pid", "PID")));
             string? path = ProcessActions.TryGetPath(row.Process.Pid);
-            items.Add(Item("ctx-copy-path", "复制进程路径", UiIcons.Copy, () => Copy(store, row, "path", "进程路径"), disabled: string.IsNullOrEmpty(path)));
-            items.Add(Item("ctx-copy-details", "复制详细信息", UiIcons.Copy, () => Copy(store, row, "details", "详细信息")));
+            items.Add(Item("ctx-copy-path", Loc.T("复制进程路径"), UiIcons.Copy, () => Copy(store, row, "path", Loc.T("进程路径")), disabled: string.IsNullOrEmpty(path)));
+            items.Add(Item("ctx-copy-details", Loc.T("复制详细信息"), UiIcons.Copy, () => Copy(store, row, "details", Loc.T("详细信息"))));
 
             items.Add(Separator());
-            items.Add(Item("ctx-open-location", "打开文件位置", UiIcons.Folder,
+            items.Add(Item("ctx-open-location", Loc.T("打开文件位置"), UiIcons.Folder,
                 () => { store.RequestOpenFileLocation(row); store.CloseRowContextMenu(); },
                 disabled: string.IsNullOrEmpty(path)));
         }
@@ -169,7 +169,7 @@ public sealed partial class ContextMenuOverlay : Component
         string text = AwamStore.BuildRowClipboardText(row, mode);
         if (string.IsNullOrEmpty(text))
         {
-            store.Notify($"没有可复制的{label}（进程可能已退出或权限不足）。", NoticeKind.Error);
+            store.Notify(Loc.F("没有可复制的{0}（进程可能已退出或权限不足）。", label), NoticeKind.Error);
             return;
         }
         bool ok = false;
@@ -181,7 +181,7 @@ public sealed partial class ContextMenuOverlay : Component
         {
             ok = false;
         }
-        store.Notify(ok ? $"已复制{label}。" : "复制失败：当前平台不支持剪贴板。", ok ? NoticeKind.Success : NoticeKind.Error);
+        store.Notify(ok ? Loc.F("已复制{0}。", label) : Loc.T("复制失败：当前平台不支持剪贴板。"), ok ? NoticeKind.Success : NoticeKind.Error);
     }
 
     static Node PriorityItem(AwamStore store, ProcessRow row, string id, string label, uint priorityClass) =>

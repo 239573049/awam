@@ -85,7 +85,7 @@ public static class Formatting
 
     public static string BitRate(long bitsPerSecond)
     {
-        if (bitsPerSecond <= 0) return "速率未知";
+        if (bitsPerSecond <= 0) return Localizer.T("速率未知");
         if (bitsPerSecond >= 1_000_000_000) return string.Create(Inv, $"{bitsPerSecond / 1_000_000_000.0:0.0} Gbps");
         if (bitsPerSecond >= 1_000_000) return string.Create(Inv, $"{bitsPerSecond / 1_000_000.0:0} Mbps");
         if (bitsPerSecond >= 1_000) return string.Create(Inv, $"{bitsPerSecond / 1_000.0:0} Kbps");
@@ -94,13 +94,13 @@ public static class Formatting
 
     public static string Priority(int priorityClass) => priorityClass switch
     {
-        0x40 => "低",
-        0x4000 => "低于正常",
-        0x20 => "普通",
-        0x8000 => "高于正常",
-        0x80 => "高",
-        0x100 => "实时",
-        _ => "普通",
+        0x40 => Localizer.T("低"),
+        0x4000 => Localizer.T("低于正常"),
+        0x20 => Localizer.T("普通"),
+        0x8000 => Localizer.T("高于正常"),
+        0x80 => Localizer.T("高"),
+        0x100 => Localizer.T("实时"),
+        _ => Localizer.T("普通"),
     };
 
     public static int PriorityRank(int priorityClass) => priorityClass switch
@@ -116,17 +116,17 @@ public static class Formatting
 
     public static string Uptime(TimeSpan span)
     {
-        if (span.TotalDays >= 1) return $"{(int)span.TotalDays} 天 {span.Hours} 小时 {span.Minutes} 分";
-        if (span.TotalHours >= 1) return $"{span.Hours} 小时 {span.Minutes} 分";
-        return $"{span.Minutes} 分 {span.Seconds} 秒";
+        if (span.TotalDays >= 1) return Localizer.F("{0} 天 {1} 小时 {2} 分", (int)span.TotalDays, span.Hours, span.Minutes);
+        if (span.TotalHours >= 1) return Localizer.F("{0} 小时 {1} 分", span.Hours, span.Minutes);
+        return Localizer.F("{0} 分 {1} 秒", span.Minutes, span.Seconds);
     }
 
     public static string DurationShort(TimeSpan span)
     {
-        if (span.TotalDays >= 1) return $"{(int)span.TotalDays} 天 {span.Hours} 小时";
-        if (span.TotalHours >= 1) return $"{span.Hours} 小时 {span.Minutes} 分";
-        if (span.TotalMinutes >= 1) return $"{span.Minutes} 分钟";
-        return $"{span.Seconds} 秒";
+        if (span.TotalDays >= 1) return Localizer.F("{0} 天 {1} 小时", (int)span.TotalDays, span.Hours);
+        if (span.TotalHours >= 1) return Localizer.F("{0} 小时 {1} 分", span.Hours, span.Minutes);
+        if (span.TotalMinutes >= 1) return Localizer.F("{0} 分钟", span.Minutes);
+        return Localizer.F("{0} 秒", span.Seconds);
     }
 
     public static string Clock(long unixMs)
@@ -149,7 +149,7 @@ public static class Formatting
 
     public static string StartedAt(long createTime100ns)
     {
-        if (createTime100ns <= 0) return "未知";
+        if (createTime100ns <= 0) return Localizer.T("未知");
         try
         {
             var time = DateTimeOffset.FromFileTime(createTime100ns).ToLocalTime();
@@ -157,7 +157,7 @@ public static class Formatting
         }
         catch
         {
-            return "未知";
+            return Localizer.T("未知");
         }
     }
 

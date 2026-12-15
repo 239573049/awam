@@ -47,14 +47,14 @@ internal static class HardwareInfoCollector
 {
     public static HardwareInfo Collect()
     {
-        string cpuName = "未知处理器";
+        string cpuName = Localizer.T("未知处理器");
         double baseMHz = 0;
         int logical = Environment.ProcessorCount;
         int physical = logical;
         long memoryTotal = 0;
         string osName = "Windows";
         string osVersion = "";
-        string gpuName = "未检测到 GPU";
+        string gpuName = Localizer.T("未检测到 GPU");
         long gpuMemory = 0;
 
         try
@@ -102,12 +102,12 @@ internal static class HardwareInfoCollector
             {
                 if (!d.IsReady || d.DriveType != DriveType.Fixed) continue;
                 string label;
-                try { label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "本地磁盘" : d.VolumeLabel; } catch { label = "本地磁盘"; }
+                try { label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? Localizer.T("本地磁盘") : d.VolumeLabel; } catch { label = Localizer.T("本地磁盘"); }
                 string fs;
-                try { fs = d.DriveFormat; } catch { fs = "未知"; }
+                try { fs = d.DriveFormat; } catch { fs = Localizer.T("未知"); }
                 long size;
                 try { size = d.TotalSize; } catch { size = 0; }
-                disks.Add(new DiskHardwareInfo("固定磁盘", label, fs, size, d.Name.TrimEnd('\\')));
+                disks.Add(new DiskHardwareInfo(Localizer.T("固定磁盘"), label, fs, size, d.Name.TrimEnd('\\')));
             }
         }
         catch { }
@@ -119,7 +119,7 @@ internal static class HardwareInfoCollector
             {
                 if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
                 if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                string addressText = "已连接";
+                string addressText = Localizer.T("已连接");
                 try
                 {
                     var props = ni.GetIPProperties();

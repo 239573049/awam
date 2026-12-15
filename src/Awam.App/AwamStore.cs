@@ -105,6 +105,16 @@ public sealed class AwamStore : IDisposable
     public State<bool> IsMaximized { get; } = new(false);
 
     public ChartPalette Palette => IsLight.Value ? ChartPalette.Light : ChartPalette.Dark;
+    public AppLanguage Language => Loc.Current;
+
+    public void SetLanguage(AppLanguage language)
+    {
+        if (Loc.Current == language) return;
+        Loc.Set(language);
+        ContextMenu.Value = null;
+        LayoutVersion.Value = LayoutVersion.Peek() + 1;
+        Notify(Loc.F("界面语言已切换为 {0}。", Localizer.LanguageName(language)), NoticeKind.Success);
+    }
 
     public static AwamStore CreateDefault(bool demo, bool primeDemoSnapshot = false, bool enablePersistence = false, HistoryJournal? journal = null)
     {
@@ -199,7 +209,7 @@ public sealed class AwamStore : IDisposable
             }
             catch (Exception ex)
             {
-                Notify("刷新失败：" + ex.Message, NoticeKind.Error);
+                Notify(Loc.F("刷新失败：{0}", ex.Message), NoticeKind.Error);
             }
         });
     }
@@ -223,7 +233,7 @@ public sealed class AwamStore : IDisposable
     {
         Paused.Value = paused;
         Engine.IsPaused = paused;
-        Notify(paused ? "已暂停采样，界面保留最后一帧数据。" : "已恢复采样。", NoticeKind.Info);
+        Notify(paused ? Loc.T("已暂停采样，界面保留最后一帧数据。") : Loc.T("已恢复采样。"), NoticeKind.Info);
     }
 
     public void SetInterval(int intervalMs)
@@ -240,10 +250,10 @@ public sealed class AwamStore : IDisposable
                 Engine.Start();
             }
         }
-        Notify($"采样间隔已设为 {FormatInterval(intervalMs)}。", NoticeKind.Info);
+        Notify(Loc.F("采样间隔已设为 {0}。", FormatInterval(intervalMs)), NoticeKind.Info);
     }
 
-    public static string FormatInterval(int ms) => ms < 1000 ? $"{ms} 毫秒" : $"{ms / 1000} 秒";
+    public static string FormatInterval(int ms) => ms < 1000 ? Loc.F("{0} 毫秒", ms) : Loc.F("{0} 秒", ms / 1000);
 
     public void SwitchDemo(bool demo)
     {
@@ -301,10 +311,10 @@ public sealed class AwamStore : IDisposable
             }
         }
         Notify(demo
-            ? "已切换到演示数据源，历史缓冲已载入 24 小时合成样本（演示历史不写入磁盘）。"
+            ? Loc.T("已切换到演示数据源，历史缓冲已载入 24 小时合成样本（演示历史不写入磁盘）。")
             : restoredSamples > 0
-                ? $"已切换到实时系统采样，已从本机历史日志恢复 {Formatting.Count(restoredSamples)} 个真实样本。"
-                : "已切换到实时系统采样，历史缓冲从当前时刻开始记录并将在后台分批写入本机日志。",
+                ? Loc.F("已切换到实时系统采样，已从本机历史日志恢复 {0} 个真实样本。", Formatting.Count(restoredSamples))
+                : Loc.T("已切换到实时系统采样，历史缓冲从当前时刻开始记录并将在后台分批写入本机日志。"),
             NoticeKind.Info);
     }
 
@@ -441,19 +451,19 @@ public sealed class AwamStore : IDisposable
         string label = displayName ?? process.FriendlyName;
         if (ProcessActions.IsProtected(process.Pid))
         {
-            Notify($"{label} (PID {process.Pid}) 是受保护的系统或当前进程，不能结束。", NoticeKind.Error);
+            Notify(Loc.F("{0} (PID {1}) 是受保护的系统或当前进程，不能结束。", label, process.Pid), NoticeKind.Error);
             return;
         }
-        string title = entireTree ? "结束进程树" : "结束任务";
+        string title = entireTree ? Loc.T("结束进程树") : Loc.T("结束任务");
         string message = entireTree
-            ? $"将结束「{label}」(PID {process.Pid}) 及其全部子进程。未保存的数据可能会丢失。"
-            : $"将结束「{label}」(PID {process.Pid})。未保存的数据可能会丢失。";
-        RequestConfirm(title, message, entireTree ? "结束进程树" : "结束任务", true, async () =>
+            ? Loc.F("将结束「{0}」(PID {1}) 及其全部子进程。未保存的数据可能会丢失。", label, process.Pid)
+            : Loc.F("将结束「{0}」(PID {1})。未保存的数据可能会丢失。", label, process.Pid);
+        RequestConfirm(title, message, entireTree ? Loc.T("结束进程树") : Loc.T("结束任务"), true, async () =>
         {
             string? error = await Task.Run(() => ProcessActions.Kill(process.Pid, entireTree, process.CreateTime100ns)).ConfigureAwait(false);
             if (error is null)
             {
-                Notify($"已结束 {label} (PID {process.Pid})。", NoticeKind.Success);
+                Notify(Loc.F("已结束 {0} (PID {1})。", label, process.Pid), NoticeKind.Success);
                 RefreshAfterAction();
             }
             else
@@ -467,15 +477,15 @@ public sealed class AwamStore : IDisposable
     {
         if (ProcessActions.IsProtected(pid))
         {
-            Notify($"{displayName} (PID {pid}) 是受保护的系统或当前进程，不能结束。", NoticeKind.Error);
+            Notify(Loc.F("{0} (PID {1}) 是受保护的系统或当前进程，不能结束。", displayName, pid), NoticeKind.Error);
             return;
         }
-        RequestConfirm("结束任务", $"将结束「{displayName}」(PID {pid})。未保存的数据可能会丢失。", "结束任务", true, async () =>
+        RequestConfirm(Loc.T("结束任务"), Loc.F("将结束「{0}」(PID {1})。未保存的数据可能会丢失。", displayName, pid), Loc.T("结束任务"), true, async () =>
         {
             string? error = await Task.Run(() => ProcessActions.Kill(pid, false)).ConfigureAwait(false);
             if (error is null)
             {
-                Notify($"已结束 {displayName} (PID {pid})。", NoticeKind.Success);
+                Notify(Loc.F("已结束 {0} (PID {1})。", displayName, pid), NoticeKind.Success);
                 onCompleted?.Invoke();
             }
             else
@@ -487,6 +497,7 @@ public sealed class AwamStore : IDisposable
 
     public void ResetUiDefaults()
     {
+        if (Loc.Current != AppLanguage.ZhHans) Loc.Set(AppLanguage.ZhHans);
         if (!IsLight.Peek()) IsLight.Value = true;
         if (Paused.Peek()) SetPaused(false);
         if (IntervalMs.Peek() != 1000) SetInterval(1000);
@@ -497,7 +508,7 @@ public sealed class AwamStore : IDisposable
         SelectedPid.Value = 0;
         ContextMenu.Value = null;
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
-        Notify("已恢复默认界面偏好：浅色主题、1 秒采样、按应用分组、名称升序。", NoticeKind.Success);
+        Notify(Loc.T("已恢复默认界面偏好：简体中文、浅色主题、1 秒采样、按应用分组、名称升序。"), NoticeKind.Success);
     }
 
     public void OpenRowContextMenu(ProcessRow row, double x, double y)
@@ -527,13 +538,13 @@ public sealed class AwamStore : IDisposable
         var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
         if (allowed.Length == 0)
         {
-            Notify($"「{row.Title}」中没有可结束的进程（受保护或属于当前 Awam）。", NoticeKind.Error);
+            Notify(Loc.F("「{0}」中没有可结束的进程（受保护或属于当前 Awam）。", row.Title), NoticeKind.Error);
             return;
         }
-        string title = allowed.Length > 1 ? "结束全部进程" : "结束任务";
+        string title = allowed.Length > 1 ? Loc.T("结束全部进程") : Loc.T("结束任务");
         string message = allowed.Length > 1
-            ? $"将结束「{row.Title}」的全部 {allowed.Length} 个进程（共 {targets.Length} 个，受保护进程会跳过）。未保存的数据可能会丢失。"
-            : $"将结束「{row.Title}」(PID {allowed[0].Pid})。未保存的数据可能会丢失。";
+            ? Loc.F("将结束「{0}」的全部 {1} 个进程（共 {2} 个，受保护进程会跳过）。未保存的数据可能会丢失。", row.Title, allowed.Length, targets.Length)
+            : Loc.F("将结束「{0}」(PID {1})。未保存的数据可能会丢失。", row.Title, allowed[0].Pid);
         RequestConfirm(title, message, title, true, async () =>
         {
             var errors = await Task.Run(() =>
@@ -548,12 +559,12 @@ public sealed class AwamStore : IDisposable
             }).ConfigureAwait(true);
             if (errors.Count == 0)
             {
-                Notify(allowed.Length > 1 ? $"已结束「{row.Title}」的 {allowed.Length} 个进程。" : $"已结束 {row.Title} (PID {allowed[0].Pid})。", NoticeKind.Success);
+                Notify(allowed.Length > 1 ? Loc.F("已结束「{0}」的 {1} 个进程。", row.Title, allowed.Length) : Loc.F("已结束 {0} (PID {1})。", row.Title, allowed[0].Pid), NoticeKind.Success);
                 RefreshAfterAction();
             }
             else
             {
-                Notify($"已结束 {allowed.Length - errors.Count} 个进程，{errors.Count} 个失败：{errors[0]}", NoticeKind.Error);
+                Notify(Loc.F("已结束 {0} 个进程，{1} 个失败：{2}", allowed.Length - errors.Count, errors.Count, errors[0]), NoticeKind.Error);
             }
         });
     }
@@ -564,13 +575,13 @@ public sealed class AwamStore : IDisposable
         var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
         if (allowed.Length == 0)
         {
-            Notify($"「{row.Title}」中的进程受保护，不能调整优先级。", NoticeKind.Error);
+            Notify(Loc.F("「{0}」中的进程受保护，不能调整优先级。", row.Title), NoticeKind.Error);
             return;
         }
         string message = targets.Length > 1
-            ? $"将「{row.Title}」的 {allowed.Length} 个进程优先级设为「{label}」？"
-            : $"将「{row.Title}」(PID {allowed[0].Pid}) 的优先级设为「{label}」？";
-        RequestConfirm("调整优先级", message, "应用", false, async () =>
+            ? Loc.F("将「{0}」的 {1} 个进程优先级设为「{2}」？", row.Title, allowed.Length, label)
+            : Loc.F("将「{0}」(PID {1}) 的优先级设为「{2}」？", row.Title, allowed[0].Pid, label);
+        RequestConfirm(Loc.T("调整优先级"), message, Loc.T("应用"), false, async () =>
         {
             var errors = await Task.Run(() =>
             {
@@ -584,12 +595,12 @@ public sealed class AwamStore : IDisposable
             }).ConfigureAwait(true);
             if (errors.Count == 0)
             {
-                Notify(targets.Length > 1 ? $"「{row.Title}」的 {allowed.Length} 个进程优先级已设为「{label}」。" : $"{row.Title} 的优先级已设为「{label}」。", NoticeKind.Success);
+                Notify(targets.Length > 1 ? Loc.F("「{0}」的 {1} 个进程优先级已设为「{2}」。", row.Title, allowed.Length, label) : Loc.F("{0} 的优先级已设为「{1}」。", row.Title, label), NoticeKind.Success);
                 RefreshAfterAction();
             }
             else
             {
-                Notify($"部分进程优先级设置失败：{errors[0]}", NoticeKind.Error);
+                Notify(Loc.F("部分进程优先级设置失败：{0}", errors[0]), NoticeKind.Error);
             }
         });
     }
@@ -601,7 +612,7 @@ public sealed class AwamStore : IDisposable
         var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
         if (allowed.Length == 0)
         {
-            Notify($"「{row.Title}」中的进程受保护，不能调整效率模式。", NoticeKind.Error);
+            Notify(Loc.F("「{0}」中的进程受保护，不能调整效率模式。", row.Title), NoticeKind.Error);
             return;
         }
         _ = ApplyEfficiencyRowAsync(row.Title, allowed, enable);
@@ -621,12 +632,12 @@ public sealed class AwamStore : IDisposable
         }).ConfigureAwait(true);
         if (errors.Count == 0)
         {
-            Notify($"已为「{title}」的 {targets.Length} 个进程{(enable ? "开启" : "关闭")}效率模式。", NoticeKind.Success);
+            Notify(Loc.F("已为「{0}」的 {1} 个进程{2}效率模式。", title, targets.Length, enable ? Loc.T("开启") : Loc.T("关闭")), NoticeKind.Success);
             RefreshAfterAction();
         }
         else
         {
-            Notify($"部分进程效率模式调整失败：{errors[0]}", NoticeKind.Error);
+            Notify(Loc.F("部分进程效率模式调整失败：{0}", errors[0]), NoticeKind.Error);
         }
     }
 
@@ -638,7 +649,7 @@ public sealed class AwamStore : IDisposable
     async Task OpenRowLocationAsync(ProcessRow row)
     {
         string? error = await Task.Run(() => ProcessActions.OpenFileLocation(row.Process.Pid)).ConfigureAwait(true);
-        if (error is null) Notify($"已打开 {row.Title} 的文件位置。", NoticeKind.Success);
+        if (error is null) Notify(Loc.F("已打开 {0} 的文件位置。", row.Title), NoticeKind.Success);
         else Notify(error, NoticeKind.Error);
     }
 
@@ -660,34 +671,34 @@ public sealed class AwamStore : IDisposable
                 if (members.Length > 1)
                 {
                     var agg = ProcessViewLogic.Aggregate(members);
-                    sb.Append("应用: ").Append(row.Title).Append('（').Append(members.Length).AppendLine(" 个进程）");
-                    sb.Append("内存（专用工作集合计）: ").AppendLine(Formatting.Bytes(agg.PrivateWorkingSetBytes));
-                    sb.Append("提交内存合计: ").AppendLine(Formatting.Bytes(agg.CommitBytes));
-                    sb.Append("完整工作集合计: ").AppendLine(Formatting.Bytes(agg.WorkingSetBytes));
-                    sb.Append("CPU 合计: ").AppendLine(Formatting.Percent(agg.CpuPercent));
-                    sb.Append("GPU 合计: ").AppendLine(Formatting.Percent(agg.GpuPercent));
-                    sb.Append("线程 / 句柄: ").Append(agg.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" / ").AppendLine(agg.Handles.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    sb.AppendLine(Loc.F("应用: {0}（{1} 个进程）", row.Title, members.Length));
+                    sb.Append(Loc.T("内存（专用工作集合计）: ")).AppendLine(Formatting.Bytes(agg.PrivateWorkingSetBytes));
+                    sb.Append(Loc.T("提交内存合计: ")).AppendLine(Formatting.Bytes(agg.CommitBytes));
+                    sb.Append(Loc.T("完整工作集合计: ")).AppendLine(Formatting.Bytes(agg.WorkingSetBytes));
+                    sb.Append(Loc.T("CPU 合计: ")).AppendLine(Formatting.Percent(agg.CpuPercent));
+                    sb.Append(Loc.T("GPU 合计: ")).AppendLine(Formatting.Percent(agg.GpuPercent));
+                    sb.Append(Loc.T("线程 / 句柄: ")).Append(agg.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" / ").AppendLine(agg.Handles.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     sb.AppendLine();
                     foreach (var p in members)
                     {
                         sb.Append("PID ").Append(p.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture))
                             .Append(" · ").Append(p.FriendlyName)
-                            .Append(" · 内存 ").Append(Formatting.Bytes(p.EffectivePrivateWorkingSetBytes))
-                            .Append(" · 提交 ").AppendLine(Formatting.Bytes(p.CommitBytes));
+                            .Append(Loc.T(" · 内存 ")).Append(Formatting.Bytes(p.EffectivePrivateWorkingSetBytes))
+                            .Append(Loc.T(" · 提交 ")).AppendLine(Formatting.Bytes(p.CommitBytes));
                     }
                     return sb.ToString().TrimEnd();
                 }
                 var proc = members[0];
-                sb.Append("名称: ").AppendLine(proc.FriendlyName);
-                sb.Append("映像: ").AppendLine(proc.Name);
+                sb.Append(Loc.T("名称: ")).AppendLine(proc.FriendlyName);
+                sb.Append(Loc.T("映像: ")).AppendLine(proc.Name);
                 sb.Append("PID: ").AppendLine(proc.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                sb.Append("内存（专用工作集）: ").AppendLine(Formatting.Bytes(proc.EffectivePrivateWorkingSetBytes));
-                sb.Append("提交内存: ").AppendLine(Formatting.Bytes(proc.CommitBytes));
-                sb.Append("完整工作集: ").AppendLine(Formatting.Bytes(proc.WorkingSetBytes));
+                sb.Append(Loc.T("内存（专用工作集）: ")).AppendLine(Formatting.Bytes(proc.EffectivePrivateWorkingSetBytes));
+                sb.Append(Loc.T("提交内存: ")).AppendLine(Formatting.Bytes(proc.CommitBytes));
+                sb.Append(Loc.T("完整工作集: ")).AppendLine(Formatting.Bytes(proc.WorkingSetBytes));
                 sb.Append("CPU: ").AppendLine(Formatting.Percent(proc.CpuPercent));
                 sb.Append("GPU: ").AppendLine(Formatting.Percent(proc.GpuPercent));
-                sb.Append("线程: ").AppendLine(proc.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                sb.Append("句柄: ").AppendLine(proc.Handles.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(Loc.T("线程: ")).AppendLine(proc.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(Loc.T("句柄: ")).AppendLine(proc.Handles.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 return sb.ToString().TrimEnd();
             }
             default:
@@ -699,15 +710,15 @@ public sealed class AwamStore : IDisposable
     {
         if (ProcessActions.IsProtected(process.Pid))
         {
-            Notify("该进程受保护，不能调整优先级。", NoticeKind.Error);
+            Notify(Loc.T("该进程受保护，不能调整优先级。"), NoticeKind.Error);
             return;
         }
-        RequestConfirm("调整优先级", $"将「{process.FriendlyName}」(PID {process.Pid}) 的优先级设为「{label}」？", "应用", false, async () =>
+        RequestConfirm(Loc.T("调整优先级"), Loc.F("将「{0}」(PID {1}) 的优先级设为「{2}」？", process.FriendlyName, process.Pid, label), Loc.T("应用"), false, async () =>
         {
             string? error = await Task.Run(() => ProcessActions.SetPriority(process.Pid, priorityClass)).ConfigureAwait(false);
             if (error is null)
             {
-                Notify($"{process.FriendlyName} 的优先级已设为「{label}」。", NoticeKind.Success);
+                Notify(Loc.F("{0} 的优先级已设为「{1}」。", process.FriendlyName, label), NoticeKind.Success);
                 RefreshAfterAction();
             }
             else
@@ -721,7 +732,7 @@ public sealed class AwamStore : IDisposable
     {
         if (ProcessActions.IsProtected(process.Pid))
         {
-            Notify("该进程受保护，不能调整效率模式。", NoticeKind.Error);
+            Notify(Loc.T("该进程受保护，不能调整效率模式。"), NoticeKind.Error);
             return;
         }
         _ = ApplyEfficiencyAsync(process, enable);
@@ -732,7 +743,7 @@ public sealed class AwamStore : IDisposable
         string? error = await Task.Run(() => ProcessActions.SetEfficiencyMode(process.Pid, enable)).ConfigureAwait(false);
         if (error is null)
         {
-            Notify($"{process.FriendlyName} 的效率模式已{(enable ? "开启" : "关闭")}。", NoticeKind.Success);
+            Notify(Loc.F("{0} 的效率模式已{1}。", process.FriendlyName, enable ? Loc.T("开启") : Loc.T("关闭")), NoticeKind.Success);
             RefreshAfterAction();
         }
         else
@@ -743,10 +754,10 @@ public sealed class AwamStore : IDisposable
 
     public void RequestDisconnect(ConnectionInfo connection)
     {
-        RequestConfirm("断开连接", $"将断开 {connection.LocalEndpoint} → {connection.RemoteEndpoint}（{connection.FriendlyName}，PID {connection.Pid}）？", "断开", true, async () =>
+        RequestConfirm(Loc.T("断开连接"), Loc.F("将断开 {0} → {1}（{2}，PID {3}）？", connection.LocalEndpoint, connection.RemoteEndpoint, connection.FriendlyName, connection.Pid), Loc.T("断开"), true, async () =>
         {
             string? error = await Task.Run(() => ConnectionCatalog.Disconnect(connection)).ConfigureAwait(false);
-            if (error is null) Notify("连接已断开。", NoticeKind.Success);
+            if (error is null) Notify(Loc.T("连接已断开。"), NoticeKind.Success);
             else Notify(error, NoticeKind.Error);
         });
     }

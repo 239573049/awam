@@ -238,7 +238,7 @@ public static class AppStyles
         .process-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .thead, .trow {
             display: grid;
-            grid-template-columns: 2.25fr 56px 70px 82px 88px 88px 60px 42px 52px;
+            grid-template-columns: 2.05fr 52px 64px 84px 82px 82px 56px 64px 66px;
             align-items: center; column-gap: 3px; padding: 0 10px 0 12px; flex-shrink: 0;
         }
         .thead { height: 34px; background-color: var(--card-2); border-bottom: 1px solid var(--border-soft); border-top-left-radius: 9px; border-top-right-radius: 9px; }

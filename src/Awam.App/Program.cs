@@ -1,4 +1,5 @@
 using System;
+using Awam.Core;
 using AwAUI;
 using AwAUI.Desktop;
 using AwAUI.Platform;
@@ -14,6 +15,8 @@ public static class Program
         bool preferGpu = Array.IndexOf(args, "--software") < 0;
         bool demo = Array.IndexOf(args, "--demo") >= 0;
         bool noHistory = Array.IndexOf(args, "--no-history") >= 0;
+        if (OptionValue(args, "--lang") is { } langText && Localizer.TryParseLanguage(langText, out var language))
+            Loc.Set(language);
         var store = AwamStore.CreateDefault(demo, primeDemoSnapshot: demo, enablePersistence: !noHistory);
 
         var builder = AwAppBuilder.Create()
@@ -23,6 +26,12 @@ public static class Program
             .ConfigureHost(host => host.UseFluentTheme());
 
         return builder.RunApplication(new AwamDesktopApplication(store), args);
+    }
+
+    static string? OptionValue(string[] args, string flag)
+    {
+        int index = Array.IndexOf(args, flag);
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
     }
 }
 
@@ -47,7 +56,7 @@ public sealed class AwamDesktopApplication : Application
                 // 1260x700 logical also fits a 1366x768 work area while remaining comfortable at 125%/150%.
                 var window = new Window(new WindowOptions
                 {
-                    Title = "Awam · Awa Task Manager — Argus 复刻验证（AwAUI）",
+                    Title = Loc.T("Awam · Awa Task Manager — Argus 复刻验证（AwAUI）"),
                     Size = new Size(1260, 700),
                     MinWidth = 920,
                     MinHeight = 600,

@@ -238,4 +238,40 @@ public class UiInteractionTests
         Assert.Null(session.FindById("ctx-kill"));
         Assert.Equal(0, session.ErrorCount);
     }
+
+    [Fact]
+    public void LanguageSwitch_FromSettings_UpdatesUiImmediately_AndPersistsUntilChanged()
+    {
+        try
+        {
+            Loc.Set(AppLanguage.ZhHans);
+            using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+            using var session = HeadlessSession.Start(store, AwamPage.Settings, light: true, frames: 6);
+            Assert.Equal(AppLanguage.ZhHans, store.Language);
+            Assert.Equal("设置", Loc.T("设置"));
+
+            session.Click(session.FindById("settings-language-en")!);
+            Assert.Equal(AppLanguage.English, store.Language);
+            Assert.Equal("Settings", Loc.T("设置"));
+            Assert.Equal("Language & Region", Loc.T("语言与区域"));
+            Assert.Equal("English", Localizer.LanguageName(AppLanguage.English));
+
+            session.Click(session.FindById("settings-language-ko")!);
+            Assert.Equal(AppLanguage.Korean, store.Language);
+            Assert.Equal("설정", Loc.T("设置"));
+            Assert.Equal("언어 및 지역", Loc.T("语言与区域"));
+            Assert.Equal("한국어", Localizer.LanguageName(AppLanguage.Korean));
+
+            // Reset UI defaults returns the UI language to Simplified Chinese.
+            store.ResetUiDefaults();
+            session.Settle(3);
+            Assert.Equal(AppLanguage.ZhHans, store.Language);
+            Assert.Equal("设置", Loc.T("设置"));
+            Assert.Equal(0, session.ErrorCount);
+        }
+        finally
+        {
+            Loc.Set(AppLanguage.ZhHans);
+        }
+    }
 }

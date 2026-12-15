@@ -59,25 +59,25 @@ public sealed partial class StartupPage : Component
             Class = (ClassValue)"toolbar-row",
             Children =
             [
-                new Text("启动项") { Class = (ClassValue)"card-title" },
-                new Text($"{items.Length} 个 Run 注册表启动项 · {enabledCount} 个已启用") { Class = (ClassValue)"card-sub" },
+                new Text(Loc.T("启动项")) { Class = (ClassValue)"card-title" },
+                new Text(Loc.F("{0} 个 Run 注册表启动项 · {1} 个已启用", items.Length, enabledCount)) { Class = (ClassValue)"card-sub" },
                 new Div { Class = (ClassValue)"spacer" },
-                Ui.Button("startup-refresh", "刷新", _ => Refresh(), "btn sm"),
+                Ui.Button("startup-refresh", Loc.T("刷新"), _ => Refresh(), "btn sm"),
             ],
         };
 
         Node body;
         if (loading && items.Length == 0)
         {
-            body = Empty("正在读取启动项…", "从当前用户与所有用户的 Run 注册表键读取登录启动项。");
+            body = Empty(Loc.T("正在读取启动项…"), Loc.T("从当前用户与所有用户的 Run 注册表键读取登录启动项。"));
         }
         else if (!string.IsNullOrEmpty(error) && items.Length == 0)
         {
-            body = Empty("无法读取启动项", error!);
+            body = Empty(Loc.T("无法读取启动项"), error!);
         }
         else if (items.Length == 0)
         {
-            body = Empty("没有发现 Run 启动项", "当前用户和所有用户的 Run 注册表键中都没有登录启动项。");
+            body = Empty(Loc.T("没有发现 Run 启动项"), Loc.T("当前用户和所有用户的 Run 注册表键中都没有登录启动项。"));
         }
         else
         {
@@ -106,7 +106,7 @@ public sealed partial class StartupPage : Component
                             Class = (ClassValue)"col-narrow",
                             Children =
                             [
-                                new Text(entry.Enabled ? "已启用" : "已禁用") { Class = (ClassValue)("state-pill " + (entry.Enabled ? "ok" : "off")) },
+                                new Text(entry.Enabled ? Loc.T("已启用") : Loc.T("已禁用")) { Class = (ClassValue)("state-pill " + (entry.Enabled ? "ok" : "off")) },
                             ],
                         },
                         new Div
@@ -115,8 +115,8 @@ public sealed partial class StartupPage : Component
                             Style = "width: 170px;",
                             Children =
                             [
-                                Ui.Button("startup-toggle-" + entry.Name, entry.Enabled ? "禁用" : "启用", _ => Toggle(entry, !entry.Enabled), "btn sm"),
-                                Ui.Button("startup-delete-" + entry.Name, "删除", _ => RequestDelete(entry), "btn sm danger"),
+                                Ui.Button("startup-toggle-" + entry.Name, entry.Enabled ? Loc.T("禁用") : Loc.T("启用"), _ => Toggle(entry, !entry.Enabled), "btn sm"),
+                                Ui.Button("startup-delete-" + entry.Name, Loc.T("删除"), _ => RequestDelete(entry), "btn sm danger"),
                             ],
                         },
                     ],
@@ -129,11 +129,11 @@ public sealed partial class StartupPage : Component
                     Class = (ClassValue)"list-head",
                     Children =
                     [
-                        new Text("名称") { Class = (ClassValue)"col-name" },
-                        new Text("命令") { Class = (ClassValue)"col-wide" },
-                        new Text("位置") { Class = (ClassValue)"col-mid" },
-                        new Text("状态") { Class = (ClassValue)"col-narrow" },
-                        new Text("操作") { Class = (ClassValue)"col-actions", Style = "width: 170px;" },
+                        new Text(Loc.T("名称")) { Class = (ClassValue)"col-name" },
+                        new Text(Loc.T("命令")) { Class = (ClassValue)"col-wide" },
+                        new Text(Loc.T("位置")) { Class = (ClassValue)"col-mid" },
+                        new Text(Loc.T("状态")) { Class = (ClassValue)"col-narrow" },
+                        new Text(Loc.T("操作")) { Class = (ClassValue)"col-actions", Style = "width: 170px;" },
                     ],
                 },
                 scroll,
@@ -153,7 +153,7 @@ public sealed partial class StartupPage : Component
                     [
                         toolbar,
                         body,
-                        new Text("启用/禁用通过写入 Explorer 的 StartupApproved\\Run 二进制状态完成；删除会移除 Run 条目。修改所有用户的启动项需要管理员权限。Windows 启动文件夹与计划任务不在本页范围内。") { Class = (ClassValue)"history-hint" },
+                        new Text(Loc.T("启用/禁用通过写入 Explorer 的 StartupApproved\\Run 二进制状态完成；删除会移除 Run 条目。修改所有用户的启动项需要管理员权限。Windows 启动文件夹与计划任务不在本页范围内。")) { Class = (ClassValue)"history-hint" },
                     ],
                 },
             ],
@@ -174,14 +174,14 @@ public sealed partial class StartupPage : Component
     {
         if (_store is not { } store) return;
         store.RequestConfirm(
-            enable ? "启用启动项" : "禁用启动项",
-            enable ? $"将在下次登录时启用「{item.Name}」。\n\n命令：{item.Command}" : $"将在下次登录时禁用「{item.Name}」。\n\n命令：{item.Command}",
-            enable ? "启用" : "禁用",
+            enable ? Loc.T("启用启动项") : Loc.T("禁用启动项"),
+            enable ? Loc.F("将在下次登录时启用「{0}」。\n\n命令：{1}", item.Name, item.Command) : Loc.F("将在下次登录时禁用「{0}」。\n\n命令：{1}", item.Name, item.Command),
+            enable ? Loc.T("启用") : Loc.T("禁用"),
             destructive: false,
             async () =>
             {
                 string? error = await Task.Run(() => StartupCatalog.SetEnabled(item, enable)).ConfigureAwait(false);
-                if (error is null) store.Notify($"启动项「{item.Name}」已{(enable ? "启用" : "禁用")}。", NoticeKind.Success);
+                if (error is null) store.Notify(Loc.F("启动项「{0}」已{1}。", item.Name, enable ? Loc.T("启用") : Loc.T("禁用")), NoticeKind.Success);
                 else store.Notify(error, NoticeKind.Error);
                 await LoadAsync().ConfigureAwait(false);
             });
@@ -191,14 +191,14 @@ public sealed partial class StartupPage : Component
     {
         if (_store is not { } store) return;
         store.RequestConfirm(
-            "删除启动项",
-            $"将删除启动项「{item.Name}」的 Run 注册表值及其审批状态。此操作不会删除程序本体，但程序将不再随登录自动启动。",
-            "删除",
+            Loc.T("删除启动项"),
+            Loc.F("将删除启动项「{0}」的 Run 注册表值及其审批状态。此操作不会删除程序本体，但程序将不再随登录自动启动。", item.Name),
+            Loc.T("删除"),
             destructive: true,
             async () =>
             {
                 string? error = await Task.Run(() => StartupCatalog.Delete(item)).ConfigureAwait(false);
-                if (error is null) store.Notify($"已删除启动项「{item.Name}」。", NoticeKind.Success);
+                if (error is null) store.Notify(Loc.F("已删除启动项「{0}」。", item.Name), NoticeKind.Success);
                 else store.Notify(error, NoticeKind.Error);
                 await LoadAsync().ConfigureAwait(false);
             });

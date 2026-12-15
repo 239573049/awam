@@ -91,13 +91,18 @@ public static class ProcessCatalog
             {
                 info = (display, isExe ? "后台进程" : "系统进程");
             }
+            string friendly = Localizer.T(info.Item1);
+            string description = Localizer.T(info.Item2);
             int hash = 0;
             for (int i = 0; i < display.Length; i++)
                 hash = unchecked(hash * 31 + char.ToUpperInvariant(display[i]));
             int badge = (hash & 0x7fffffff) % 8;
-            return new ProcessMetadata(key, info.Item1, info.Item2, badge);
+            return new ProcessMetadata(key, friendly, description, badge);
         });
     }
+
+    /// <summary>Clears cached metadata after a UI language change so the next snapshot uses the new language.</summary>
+    public static void ResetCache() => s_cache.Clear();
 
     /// <summary>Warm the cache with known names to avoid first-sample allocations inside the hot parse loop.</summary>
     public static void Warm()

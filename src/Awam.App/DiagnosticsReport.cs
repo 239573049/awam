@@ -16,7 +16,8 @@ public static class DiagnosticsReport
         var sb = new StringBuilder(2048);
         sb.AppendLine("Awam (Awa Task Manager) diagnostics");
         sb.Append("generated_utc=").AppendLine(DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", inv));
-        sb.Append("version=").AppendLine("0.4.0");
+        sb.Append("version=").AppendLine("0.5.0");
+        sb.Append("ui_language=").AppendLine(store.Language.ToString());
         sb.Append("data_source=").AppendLine(store.IsDemo.Peek() ? "demo (synthetic snapshots, never persisted)" : "live (Windows native sampler)");
         sb.Append("theme=").AppendLine(store.IsLight.Peek() ? "light" : "dark");
         sb.Append("sampling_interval_ms=").AppendLine(store.IntervalMs.Peek().ToString(inv));

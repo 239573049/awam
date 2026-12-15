@@ -26,15 +26,15 @@ public sealed partial class ProcessPage : Component
 
         string modeHint = mode switch
         {
-            ProcessViewMode.Applications => "按应用聚合 · 父行显示应用合计，可展开子进程",
-            ProcessViewMode.Tree => "进程树 · 缩进表示父子关系",
-            _ => "列表视图 · 全部进程平铺",
+            ProcessViewMode.Applications => Loc.T("按应用聚合 · 父行显示应用合计，可展开子进程"),
+            ProcessViewMode.Tree => Loc.T("进程树 · 缩进表示父子关系"),
+            _ => Loc.T("列表视图 · 全部进程平铺"),
         };
-        if (!string.IsNullOrWhiteSpace(query)) modeHint += $" · 筛选「{query.Trim()}」";
+        if (!string.IsNullOrWhiteSpace(query)) modeHint += Loc.F(" · 筛选「{0}」", query.Trim());
 
         var toolbarChildren = new NodeList
         {
-            new Text($"{snap.TotalProcesses} 个进程") { Class = (AwAUI.UI.ClassValue)"card-title" },
+            new Text(Loc.F("{0} 个进程", snap.TotalProcesses)) { Class = (AwAUI.UI.ClassValue)"card-title" },
             new Text(modeHint) { Class = (AwAUI.UI.ClassValue)"card-sub" },
             new Div { Class = (AwAUI.UI.ClassValue)"spacer" },
         };
@@ -44,17 +44,17 @@ public sealed partial class ProcessPage : Component
         {
             var names = new List<string>();
             for (int i = 0; i < leaks.Length && i < 4; i++)
-                names.Add($"{leaks[i].Name}（{(leaks[i].Kind == LeakKind.Memory ? "提交内存" : "句柄")}）");
+                names.Add(Loc.F("{0}（{1}）", leaks[i].Name, leaks[i].Kind == LeakKind.Memory ? Loc.T("提交内存") : Loc.T("句柄")));
             var leakPill = new Div
             {
                 Class = (AwAUI.UI.ClassValue)"pill warn leak-header-pill",
                 Children =
                 [
                     new Icon(UiIcons.Alert) { Size = "12px" },
-                    new Text($"疑似泄漏 {leaks.Length}"),
+                    new Text(Loc.F("疑似泄漏 {0}", leaks.Length)),
                 ],
             };
-            leakPill.Attributes["title"] = "已发现疑似资源泄漏：" + string.Join("、", names) + (leaks.Length > 4 ? " 等" : "");
+            leakPill.Attributes["title"] = Loc.F("已发现疑似资源泄漏：{0}{1}", string.Join(Loc.T("、"), names), leaks.Length > 4 ? Loc.T(" 等") : "");
             toolbarChildren.Add(leakPill);
         }
 
@@ -63,19 +63,19 @@ public sealed partial class ProcessPage : Component
             Class = (AwAUI.UI.ClassValue)"seg",
             Children =
             [
-                ViewModeButton(store, ProcessViewMode.Applications, "应用", UiIcons.Layout, mode),
-                ViewModeButton(store, ProcessViewMode.Tree, "树", UiIcons.Tree, mode),
-                ViewModeButton(store, ProcessViewMode.List, "列表", UiIcons.List, mode),
+                ViewModeButton(store, ProcessViewMode.Applications, Loc.T("应用"), UiIcons.Layout, mode),
+                ViewModeButton(store, ProcessViewMode.Tree, Loc.T("树"), UiIcons.Tree, mode),
+                ViewModeButton(store, ProcessViewMode.List, Loc.T("列表"), UiIcons.List, mode),
             ],
         });
         toolbarChildren.Add(Ui.IconTextButton(
             "kill-selected",
             UiIcons.Close,
-            "结束任务",
+            Loc.T("结束任务"),
             _ => { if (selected is { } p) store.RequestKill(p, false); },
             "btn danger",
             disabled: selected is null,
-            tooltip: selected is null ? "先选择进程或应用" : "结束当前选中的进程或应用（右键可结束全部子进程）"));
+            tooltip: selected is null ? Loc.T("先选择进程或应用") : Loc.T("结束当前选中的进程或应用（右键可结束全部子进程）")));
 
         Node tableBody;
         if (snap.IsEmpty)
@@ -85,8 +85,8 @@ public sealed partial class ProcessPage : Component
                 Class = (AwAUI.UI.ClassValue)"empty-inline",
                 Children =
                 [
-                    new Text("正在采集系统数据…") { Class = (AwAUI.UI.ClassValue)"empty-title" },
-                    new Text("原生 Windows 采样器正在读取进程、CPU、内存、磁盘、网络与 GPU 计数器。") { Class = (AwAUI.UI.ClassValue)"empty-text" },
+                    new Text(Loc.T("正在采集系统数据…")) { Class = (AwAUI.UI.ClassValue)"empty-title" },
+                    new Text(Loc.T("原生 Windows 采样器正在读取进程、CPU、内存、磁盘、网络与 GPU 计数器。")) { Class = (AwAUI.UI.ClassValue)"empty-text" },
                 ],
             };
         }
@@ -97,9 +97,9 @@ public sealed partial class ProcessPage : Component
                 Class = (AwAUI.UI.ClassValue)"empty-inline",
                 Children =
                 [
-                    new Text("没有匹配的进程") { Class = (AwAUI.UI.ClassValue)"empty-title" },
-                    new Text($"没有名称或 PID 包含「{query.Trim()}」的进程。清除搜索条件即可查看全部进程。") { Class = (AwAUI.UI.ClassValue)"empty-text" },
-                    Ui.IconTextButton("clear-search-empty", UiIcons.Close, "清除筛选", _ => store.SetQuery(string.Empty), "btn"),
+                    new Text(Loc.T("没有匹配的进程")) { Class = (AwAUI.UI.ClassValue)"empty-title" },
+                    new Text(Loc.F("没有名称或 PID 包含「{0}」的进程。清除搜索条件即可查看全部进程。", query.Trim())) { Class = (AwAUI.UI.ClassValue)"empty-text" },
+                    Ui.IconTextButton("clear-search-empty", UiIcons.Close, Loc.T("清除筛选"), _ => store.SetQuery(string.Empty), "btn"),
                 ],
             };
         }
@@ -167,15 +167,15 @@ public sealed partial class ProcessPage : Component
             Class = (AwAUI.UI.ClassValue)"thead",
             Children =
             [
-                Head("名称", ProcessSortColumn.Name, "sort-name", "按应用/进程名称排序", isName: true),
-                Head("PID", ProcessSortColumn.Pid, "sort-pid", "按进程 ID 排序"),
-                Head("CPU", ProcessSortColumn.Cpu, "sort-cpu", "按 CPU 使用率排序；应用父行显示所有子进程合计"),
-                Head("内存", ProcessSortColumn.Memory, "sort-memory", "按专用工作集（进程独占且驻留物理内存的部分）排序；应用父行按子进程合计，共享页不重复计算。悬停内存单元格可查看提交内存与完整工作集。"),
-                Head("磁盘读取", ProcessSortColumn.DiskRead, "sort-read", "按磁盘读取速率排序"),
-                Head("磁盘写入", ProcessSortColumn.DiskWrite, "sort-write", "按磁盘写入速率排序"),
-                Head("GPU", ProcessSortColumn.Gpu, "sort-gpu", "按 GPU 使用率排序"),
-                Head("线程", ProcessSortColumn.Threads, "sort-threads", "按线程数排序"),
-                Head("优先级", ProcessSortColumn.Priority, "sort-priority", "按优先级排序"),
+                Head(Loc.T("名称"), ProcessSortColumn.Name, "sort-name", Loc.T("按应用/进程名称排序"), isName: true),
+                Head("PID", ProcessSortColumn.Pid, "sort-pid", Loc.T("按进程 ID 排序")),
+                Head("CPU", ProcessSortColumn.Cpu, "sort-cpu", Loc.T("按 CPU 使用率排序；应用父行显示所有子进程合计")),
+                Head(Loc.T("内存"), ProcessSortColumn.Memory, "sort-memory", Loc.T("按专用工作集（进程独占且驻留物理内存的部分）排序；应用父行按子进程合计，共享页不重复计算。悬停内存单元格可查看提交内存与完整工作集。")),
+                Head(Loc.T("磁盘读取"), ProcessSortColumn.DiskRead, "sort-read", Loc.T("按磁盘读取速率排序")),
+                Head(Loc.T("磁盘写入"), ProcessSortColumn.DiskWrite, "sort-write", Loc.T("按磁盘写入速率排序")),
+                Head("GPU", ProcessSortColumn.Gpu, "sort-gpu", Loc.T("按 GPU 使用率排序")),
+                Head(Loc.T("线程"), ProcessSortColumn.Threads, "sort-threads", Loc.T("按线程数排序")),
+                Head(Loc.T("优先级"), ProcessSortColumn.Priority, "sort-priority", Loc.T("按优先级排序")),
             ],
         };
     }
@@ -241,7 +241,7 @@ public sealed partial class ProcessPage : Component
                 },
                 Children = [new Icon(row.Collapsed ? UiIcons.ChevronRight : UiIcons.ChevronDown) { Size = "12px" }],
             };
-            toggle.Attributes["title"] = row.Collapsed ? "展开子进程" : "折叠子进程";
+            toggle.Attributes["title"] = row.Collapsed ? Loc.T("展开子进程") : Loc.T("折叠子进程");
             toggle.Attributes["data-app-toggle"] = p.Pid.ToString(CultureInfo.InvariantCulture);
             chevron = toggle;
         }
@@ -268,7 +268,7 @@ public sealed partial class ProcessPage : Component
                         Children =
                         [
                             new Text(p.FriendlyName) { Class = (AwAUI.UI.ClassValue)"pfriendly" },
-                            new Text(Formatting.ExeLabel(p.Meta.ExeName) + (row.IsApplicationRoot && row.MemberCount > 1 ? $" · {row.MemberCount} 个进程" : "")) { Class = (AwAUI.UI.ClassValue)"pexename" },
+                            new Text(Formatting.ExeLabel(p.Meta.ExeName) + (row.IsApplicationRoot && row.MemberCount > 1 ? Loc.F(" · {0} 个进程", row.MemberCount) : "")) { Class = (AwAUI.UI.ClassValue)"pexename" },
                         ],
                     },
                 ],
@@ -341,7 +341,7 @@ public sealed partial class ProcessPage : Component
                 Children =
                 [
                     new Icon(row.Collapsed ? UiIcons.ChevronRight : UiIcons.ChevronDown) { Size = "12px", Class = (AwAUI.UI.ClassValue)"chev" },
-                    new Text(row.Title),
+                    new Text(Loc.T(row.Title)),
                     new Div { Class = (AwAUI.UI.ClassValue)"group-count", Children = [new Text(row.Count.ToString(CultureInfo.InvariantCulture))] },
                 ],
             },
@@ -354,10 +354,10 @@ public sealed partial class ProcessPage : Component
     static Div MemoryCell(ProcessRow row, string cls, bool aggregateOnly)
     {
         string tip = aggregateOnly
-            ? $"{row.Title}合计（{row.Count} 个进程）\n专用工作集：{Formatting.Bytes(row.MemoryBytes)}（占物理内存 {row.MemoryPercent:0.0}%）\n提交内存：{Formatting.Bytes(row.CommitBytes)}\n完整工作集（含共享页）：{Formatting.Bytes(row.WorkingSetBytes)}"
+            ? Loc.F("{0}合计（{1} 个进程）\n专用工作集：{2}（占物理内存 {3:0.0}%）\n提交内存：{4}\n完整工作集（含共享页）：{5}", Loc.T(row.Title), row.Count, Formatting.Bytes(row.MemoryBytes), row.MemoryPercent, Formatting.Bytes(row.CommitBytes), Formatting.Bytes(row.WorkingSetBytes))
             : (row.IsApplicationRoot && row.MemberCount > 1)
-                ? $"应用合计（{row.MemberCount} 个进程）\n专用工作集：{Formatting.Bytes(row.MemoryBytes)}（占物理内存 {row.MemoryPercent:0.0}%）\n提交内存：{Formatting.Bytes(row.CommitBytes)}\n完整工作集（含共享页）：{Formatting.Bytes(row.WorkingSetBytes)}"
-                : $"专用工作集（内存列）：{Formatting.Bytes(row.MemoryBytes)}（占物理内存 {row.MemoryPercent:0.0}%）\n提交内存：{Formatting.Bytes(row.CommitBytes)}\n完整工作集（含共享页）：{Formatting.Bytes(row.WorkingSetBytes)}";
+                ? Loc.F("应用合计（{0} 个进程）\n专用工作集：{1}（占物理内存 {2:0.0}%）\n提交内存：{3}\n完整工作集（含共享页）：{4}", row.MemberCount, Formatting.Bytes(row.MemoryBytes), row.MemoryPercent, Formatting.Bytes(row.CommitBytes), Formatting.Bytes(row.WorkingSetBytes))
+                : Loc.F("专用工作集（内存列）：{0}（占物理内存 {1:0.0}%）\n提交内存：{2}\n完整工作集（含共享页）：{3}", Formatting.Bytes(row.MemoryBytes), row.MemoryPercent, Formatting.Bytes(row.CommitBytes), Formatting.Bytes(row.WorkingSetBytes));
         var cell = new Div
         {
             Class = (AwAUI.UI.ClassValue)cls,
@@ -377,7 +377,7 @@ public sealed partial class ProcessPage : Component
             Children =
             [
                 new Icon(UiIcons.Alert) { Size = "10px" },
-                new Text(leak.Kind == LeakKind.Memory ? "疑似内存泄漏" : "句柄泄漏"),
+                new Text(leak.Kind == LeakKind.Memory ? Loc.T("疑似内存泄漏") : Loc.T("句柄泄漏")),
             ],
         };
         tag.Attributes["title"] = LeakTooltip(leak);
@@ -386,11 +386,11 @@ public sealed partial class ProcessPage : Component
 
     internal static string LeakTooltip(LeakFinding leak)
     {
-        string prefix = leak.Simulated ? "演示数据模拟：" : "";
-        string span = $"{leak.ObservedMinutes:0} 分钟";
+        string prefix = leak.Simulated ? Loc.T("演示数据模拟：") : "";
+        string span = Loc.F("{0} 分钟", leak.ObservedMinutes.ToString("0", CultureInfo.InvariantCulture));
         return leak.Kind == LeakKind.Memory
-            ? $"{prefix}提交内存从 {Formatting.Bytes(leak.Baseline)} 持续上升到 {Formatting.Bytes(leak.Current)}（+{Formatting.Bytes(leak.Growth)} / 观察 {span}）"
-            : $"{prefix}句柄数从 {leak.Baseline} 持续上升到 {leak.Current}（+{leak.Growth} / 观察 {span}）";
+            ? Loc.F("{0}提交内存从 {1} 持续上升到 {2}（+{3} / 观察 {4}）", prefix, Formatting.Bytes(leak.Baseline), Formatting.Bytes(leak.Current), Formatting.Bytes(leak.Growth), span)
+            : Loc.F("{0}句柄数从 {1} 持续上升到 {2}（+{3} / 观察 {4}）", prefix, leak.Baseline, leak.Current, leak.Growth, span);
     }
 }
 
@@ -405,16 +405,16 @@ public sealed partial class ProcessDetailPanel : Component
         if (found is not { } p) return new HardwarePanel();
 
         string? path = ProcessActions.TryGetPath(p.Pid);
-        string parentName = p.ParentPid == 0 ? "系统根" : snap.FindProcess(p.ParentPid)?.FriendlyName ?? $"PID {p.ParentPid}";
+        string parentName = p.ParentPid == 0 ? Loc.T("系统根") : snap.FindProcess(p.ParentPid)?.FriendlyName ?? $"PID {p.ParentPid}";
         string category = p.Category switch
         {
-            ProcessCategory.Application => "应用",
-            ProcessCategory.Background => "后台进程",
-            _ => "Windows 系统进程",
+            ProcessCategory.Application => Loc.T("应用"),
+            ProcessCategory.Background => Loc.T("后台进程"),
+            _ => Loc.T("Windows 系统进程"),
         };
         bool isProtected = ProcessActions.IsProtected(p.Pid);
         bool ecoEnabled = false;
-        string? ecoError = isProtected ? "受保护的进程不支持效率模式。" : ProcessActions.GetEfficiencyMode(p.Pid, out ecoEnabled);
+        string? ecoError = isProtected ? Loc.T("受保护的进程不支持效率模式。") : ProcessActions.GetEfficiencyMode(p.Pid, out ecoEnabled);
         ProcessInfo[] members = [];
         ProcessAggregate aggregate = default;
         bool hasCluster = p.Category == ProcessCategory.Application
@@ -427,8 +427,8 @@ public sealed partial class ProcessDetailPanel : Component
                 if (store.GetLeak(members[i]) is { } memberLeak) { leak = memberLeak; break; }
         }
         string subtitle = hasCluster
-            ? $"{Formatting.ExeLabel(p.Name)} · PID {p.Pid} · {members.Length} 个进程"
-            : $"{Formatting.ExeLabel(p.Name)} · PID {p.Pid} · {category}";
+            ? Loc.F("{0} · PID {1} · {2} 个进程", Formatting.ExeLabel(p.Name), p.Pid, members.Length)
+            : Loc.F("{0} · PID {1} · {2}", Formatting.ExeLabel(p.Name), p.Pid, category);
 
         var children = new NodeList
         {
@@ -448,7 +448,7 @@ public sealed partial class ProcessDetailPanel : Component
                             new Text(subtitle) { Class = (AwAUI.UI.ClassValue)"side-sub" },
                         ],
                     },
-                    new Div { Class = (AwAUI.UI.ClassValue)(leak is null ? "pill success" : "pill warn"), Children = [new Text(leak is null ? "运行中" : "疑似泄漏")] },
+                    new Div { Class = (AwAUI.UI.ClassValue)(leak is null ? "pill success" : "pill warn"), Children = [new Text(leak is null ? Loc.T("运行中") : Loc.T("疑似泄漏"))] },
                 ],
             },
             new Div
@@ -461,8 +461,8 @@ public sealed partial class ProcessDetailPanel : Component
                 Class = (AwAUI.UI.ClassValue)"side-actions",
                 Children =
                 [
-                    Ui.IconTextButton("detail-kill", UiIcons.Close, "结束任务", _ => store.RequestKill(p, false), "btn danger", disabled: isProtected),
-                    Ui.IconTextButton("detail-kill-tree", UiIcons.Tree, "结束进程树", _ => store.RequestKill(p, true), "btn danger", disabled: isProtected),
+                    Ui.IconTextButton("detail-kill", UiIcons.Close, Loc.T("结束任务"), _ => store.RequestKill(p, false), "btn danger", disabled: isProtected),
+                    Ui.IconTextButton("detail-kill-tree", UiIcons.Tree, Loc.T("结束进程树"), _ => store.RequestKill(p, true), "btn danger", disabled: isProtected),
                 ],
             },
             new Div
@@ -470,10 +470,10 @@ public sealed partial class ProcessDetailPanel : Component
                 Class = (AwAUI.UI.ClassValue)"side-actions",
                 Children =
                 [
-                    new Text("优先级") { Class = (AwAUI.UI.ClassValue)"card-sub" },
-                    Ui.Button("prio-low", "低", _ => store.ChangePriority(p, 0x40, "低"), "btn sm", disabled: isProtected),
-                    Ui.Button("prio-normal", "普通", _ => store.ChangePriority(p, 0x20, "普通"), "btn sm", disabled: isProtected),
-                    Ui.Button("prio-high", "高", _ => store.ChangePriority(p, 0x80, "高"), "btn sm", disabled: isProtected),
+                    new Text(Loc.T("优先级")) { Class = (AwAUI.UI.ClassValue)"card-sub" },
+                    Ui.Button("prio-low", Loc.T("低"), _ => store.ChangePriority(p, 0x40, Loc.T("低")), "btn sm", disabled: isProtected),
+                    Ui.Button("prio-normal", Loc.T("普通"), _ => store.ChangePriority(p, 0x20, Loc.T("普通")), "btn sm", disabled: isProtected),
+                    Ui.Button("prio-high", Loc.T("高"), _ => store.ChangePriority(p, 0x80, Loc.T("高")), "btn sm", disabled: isProtected),
                 ],
             },
             new Div
@@ -481,15 +481,15 @@ public sealed partial class ProcessDetailPanel : Component
                 Class = (AwAUI.UI.ClassValue)"side-actions",
                 Children =
                 [
-                    new Text("效率模式") { Class = (AwAUI.UI.ClassValue)"card-sub" },
+                    new Text(Loc.T("效率模式")) { Class = (AwAUI.UI.ClassValue)"card-sub" },
                     Ui.IconTextButton(
                         "detail-eco",
                         UiIcons.Leaf,
-                        isProtected || ecoError is not null ? "系统不支持" : ecoEnabled ? "关闭效率模式" : "开启效率模式",
+                        isProtected || ecoError is not null ? Loc.T("系统不支持") : ecoEnabled ? Loc.T("关闭效率模式") : Loc.T("开启效率模式"),
                         _ => store.SetEfficiencyMode(p, !ecoEnabled),
                         "btn sm",
                         disabled: isProtected || ecoError is not null,
-                        tooltip: ecoError ?? "EcoQoS：降低该进程的调度优先级，以减少耗电与发热（Windows 11 22H2+）",
+                        tooltip: ecoError ?? Loc.T("EcoQoS：降低该进程的调度优先级，以减少耗电与发热（Windows 11 22H2+）"),
                         iconSize: "13px"),
                 ],
             },
@@ -523,7 +523,7 @@ public sealed partial class ProcessDetailPanel : Component
                 Class = (AwAUI.UI.ClassValue)"side-section leak-section",
                 Children =
                 [
-                    new Text("资源泄漏提示") { Class = (AwAUI.UI.ClassValue)"section-label" },
+                    new Text(Loc.T("资源泄漏提示")) { Class = (AwAUI.UI.ClassValue)"section-label" },
                     new Div
                     {
                         Class = (AwAUI.UI.ClassValue)"leak-reason",
@@ -534,49 +534,49 @@ public sealed partial class ProcessDetailPanel : Component
                         ],
                     },
                     new Text(leak.Simulated
-                        ? "演示数据源为展示泄漏标记而模拟了持续上升；切换实时数据后，仅当提交内存或句柄连续观察至少 10 分钟仍持续增长才会标记。"
-                        : "判定依据：至少观察 10 分钟，按时间五等分后每段最低值持续抬高，且线性趋势解释度 ≥ 80%。建议检查缓存/集合是否只增不减，或句柄是否未释放。") { Class = (AwAUI.UI.ClassValue)"tip-line" },
+                        ? Loc.T("演示数据源为展示泄漏标记而模拟了持续上升；切换实时数据后，仅当提交内存或句柄连续观察至少 10 分钟仍持续增长才会标记。")
+                        : Loc.T("判定依据：至少观察 10 分钟，按时间五等分后每段最低值持续抬高，且线性趋势解释度 ≥ 80%。建议检查缓存/集合是否只增不减，或句柄是否未释放。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
                 ],
             };
             sections.Add(leakBox);
         }
 
-        sections.Add(Section("资源使用", [
+        sections.Add(Section(Loc.T("资源使用"), [
             Ui.KV("CPU", Formatting.Percent(p.CpuPercent), true),
             Ui.KV("GPU", Formatting.Percent(p.GpuPercent), true),
-            Ui.KV("效率模式（EcoQoS）", isProtected ? "受保护" : ecoError is null ? (ecoEnabled ? "已开启" : "未开启") : "不可用"),
-            Ui.KV("内存（专用工作集）", $"{Formatting.Bytes(p.EffectivePrivateWorkingSetBytes)} · {p.EffectivePrivateWorkingSetBytes * 100.0 / Math.Max(1, snap.MemoryTotalBytes):0.0}%"),
-            Ui.KV("提交内存（Private Commit）", Formatting.Bytes(p.CommitBytes)),
-            Ui.KV("完整工作集（含共享页）", Formatting.Bytes(p.WorkingSetBytes)),
-            Ui.KV("磁盘读取", Formatting.Rate(p.DiskReadBytesPerSec)),
-            Ui.KV("磁盘写入", Formatting.Rate(p.DiskWriteBytesPerSec)),
-            Ui.KV("线程 / 句柄", $"{p.Threads.ToString(CultureInfo.InvariantCulture)} / {p.Handles.ToString(CultureInfo.InvariantCulture)}"),
-            Ui.KV("基础优先级", $"{Formatting.Priority(p.PriorityClass)} ({Formatting.PriorityRank(p.PriorityClass) switch { 0 => "Idle", 1 => "Below Normal", 2 => "Normal", 3 => "Above Normal", 4 => "High", _ => "Realtime" }})"),
+            Ui.KV(Loc.T("效率模式（EcoQoS）"), isProtected ? Loc.T("受保护") : ecoError is null ? (ecoEnabled ? Loc.T("已开启") : Loc.T("未开启")) : Loc.T("不可用")),
+            Ui.KV(Loc.T("内存（专用工作集）"), Loc.F("{0} · {1:0.0}%", Formatting.Bytes(p.EffectivePrivateWorkingSetBytes), p.EffectivePrivateWorkingSetBytes * 100.0 / Math.Max(1, snap.MemoryTotalBytes))),
+            Ui.KV(Loc.T("提交内存（Private Commit）"), Formatting.Bytes(p.CommitBytes)),
+            Ui.KV(Loc.T("完整工作集（含共享页）"), Formatting.Bytes(p.WorkingSetBytes)),
+            Ui.KV(Loc.T("磁盘读取"), Formatting.Rate(p.DiskReadBytesPerSec)),
+            Ui.KV(Loc.T("磁盘写入"), Formatting.Rate(p.DiskWriteBytesPerSec)),
+            Ui.KV(Loc.T("线程 / 句柄"), $"{p.Threads.ToString(CultureInfo.InvariantCulture)} / {p.Handles.ToString(CultureInfo.InvariantCulture)}"),
+            Ui.KV(Loc.T("基础优先级"), $"{Formatting.Priority(p.PriorityClass)} ({Formatting.PriorityRank(p.PriorityClass) switch { 0 => "Idle", 1 => "Below Normal", 2 => "Normal", 3 => "Above Normal", 4 => "High", _ => "Realtime" }})"),
         ]));
 
         if (hasCluster)
         {
-            sections.Add(Section($"应用整体（{members.Length} 个进程）", [
-                Ui.KV("内存（专用工作集合计）", $"{Formatting.Bytes(aggregate.PrivateWorkingSetBytes)} · {aggregate.PrivateWorkingSetBytes * 100.0 / Math.Max(1, snap.MemoryTotalBytes):0.0}%", true),
-                Ui.KV("提交内存合计", Formatting.Bytes(aggregate.CommitBytes), true),
-                Ui.KV("完整工作集合计（含共享）", Formatting.Bytes(aggregate.WorkingSetBytes)),
-                Ui.KV("CPU / GPU 合计", $"{Formatting.Percent(aggregate.CpuPercent)} / {Formatting.Percent(aggregate.GpuPercent)}"),
-                Ui.KV("磁盘读 / 写合计", $"{Formatting.Rate(aggregate.DiskRead)} / {Formatting.Rate(aggregate.DiskWrite)}"),
-                Ui.KV("线程 / 句柄合计", $"{aggregate.Threads.ToString(CultureInfo.InvariantCulture)} / {aggregate.Handles.ToString(CultureInfo.InvariantCulture)}"),
-                new Text("应用内存按各子进程专用工作集合计，不重复计入进程间共享页。") { Class = (AwAUI.UI.ClassValue)"tip-line" },
+            sections.Add(Section(Loc.F("应用整体（{0} 个进程）", members.Length), [
+                Ui.KV(Loc.T("内存（专用工作集合计）"), Loc.F("{0} · {1:0.0}%", Formatting.Bytes(aggregate.PrivateWorkingSetBytes), aggregate.PrivateWorkingSetBytes * 100.0 / Math.Max(1, snap.MemoryTotalBytes)), true),
+                Ui.KV(Loc.T("提交内存合计"), Formatting.Bytes(aggregate.CommitBytes), true),
+                Ui.KV(Loc.T("完整工作集合计（含共享）"), Formatting.Bytes(aggregate.WorkingSetBytes)),
+                Ui.KV(Loc.T("CPU / GPU 合计"), $"{Formatting.Percent(aggregate.CpuPercent)} / {Formatting.Percent(aggregate.GpuPercent)}"),
+                Ui.KV(Loc.T("磁盘读 / 写合计"), $"{Formatting.Rate(aggregate.DiskRead)} / {Formatting.Rate(aggregate.DiskWrite)}"),
+                Ui.KV(Loc.T("线程 / 句柄合计"), $"{aggregate.Threads.ToString(CultureInfo.InvariantCulture)} / {aggregate.Handles.ToString(CultureInfo.InvariantCulture)}"),
+                new Text(Loc.T("应用内存按各子进程专用工作集合计，不重复计入进程间共享页。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
             ]));
         }
 
-        sections.Add(Section("进程标识", [
+        sections.Add(Section(Loc.T("进程标识"), [
             Ui.KV("PID", p.Pid.ToString(CultureInfo.InvariantCulture), true),
-            Ui.KV("父进程", $"{parentName} ({p.ParentPid})"),
-            Ui.KV("会话 ID", p.SessionId.ToString(CultureInfo.InvariantCulture)),
-            Ui.KV("启动时间", Formatting.StartedAt(p.CreateTime100ns)),
-            Ui.KV("实例", Formatting.ExeLabel(p.Name)),
+            Ui.KV(Loc.T("父进程"), $"{parentName} ({p.ParentPid})"),
+            Ui.KV(Loc.T("会话 ID"), p.SessionId.ToString(CultureInfo.InvariantCulture)),
+            Ui.KV(Loc.T("启动时间"), Formatting.StartedAt(p.CreateTime100ns)),
+            Ui.KV(Loc.T("实例"), Formatting.ExeLabel(p.Name)),
         ]));
-        sections.Add(Section("可执行文件", [
-            Ui.KV("说明", p.Meta.Description),
-            new Text(path ?? "无法读取完整路径（可能需要更高权限或进程已退出）。") { Class = (AwAUI.UI.ClassValue)"detail-text" },
+        sections.Add(Section(Loc.T("可执行文件"), [
+            Ui.KV(Loc.T("说明"), p.Meta.Description),
+            new Text(path ?? Loc.T("无法读取完整路径（可能需要更高权限或进程已退出）。")) { Class = (AwAUI.UI.ClassValue)"detail-text" },
         ]));
         return sections;
     }
@@ -597,52 +597,53 @@ public sealed partial class HardwarePanel : Component
         var store = Use<AwamStore>();
         var hw = store.Hardware;
         var snap = store.Snapshot.Value;
+        string Hw(string value) => Loc.T(value);
         var scroll = new Div { Class = (AwAUI.UI.ClassValue)"side-scroll" };
         scroll.Children.Add(new Div
         {
             Class = (AwAUI.UI.ClassValue)"side-section",
             Children =
             [
-                new Text("操作提示") { Class = (AwAUI.UI.ClassValue)"section-label" },
-                new Text("单击应用或进程行查看详细信息；右键单击行可打开操作菜单（结束、优先级、效率模式、复制、打开文件位置等）。") { Class = (AwAUI.UI.ClassValue)"tip-line" },
-                new Text("内存列显示专用工作集（可跨进程合计）；悬停单元格或打开详情可对照提交内存与完整工作集。") { Class = (AwAUI.UI.ClassValue)"tip-line" },
-                new Text("结束进程、结束进程树与调整优先级前都会请求确认。") { Class = (AwAUI.UI.ClassValue)"tip-line" },
+                new Text(Loc.T("操作提示")) { Class = (AwAUI.UI.ClassValue)"section-label" },
+                new Text(Loc.T("单击应用或进程行查看详细信息；右键单击行可打开操作菜单（结束、优先级、效率模式、复制、打开文件位置等）。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
+                new Text(Loc.T("内存列显示专用工作集（可跨进程合计）；悬停单元格或打开详情可对照提交内存与完整工作集。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
+                new Text(Loc.T("结束进程、结束进程树与调整优先级前都会请求确认。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
             ],
         });
 
         string coreText = hw.PhysicalCores > 0 && hw.PhysicalCores != hw.LogicalCores
-            ? $"{hw.PhysicalCores} 个物理核心 · {hw.LogicalCores} 个逻辑处理器"
-            : $"{hw.LogicalCores} 个逻辑处理器";
-        scroll.Children.Add(Ui.HwRow("cpu", "CPU", "处理器", hw.CpuName, $"{coreText} · 基准 {hw.CpuBaseMHz / 1000.0:0.00} GHz"));
+            ? Loc.F("{0} 个物理核心 · {1} 个逻辑处理器", hw.PhysicalCores, hw.LogicalCores)
+            : Loc.F("{0} 个逻辑处理器", hw.LogicalCores);
+        scroll.Children.Add(Ui.HwRow("cpu", "CPU", Loc.T("处理器"), Loc.T(hw.CpuName), $"{coreText} · {Loc.F("基准 {0:0.00} GHz", hw.CpuBaseMHz / 1000.0)}"));
 
         double memPercent = snap.MemoryTotalBytes > 0 ? snap.MemoryUsedBytes * 100.0 / snap.MemoryTotalBytes : 0;
-        scroll.Children.Add(Ui.HwRow("mem", "RAM", "内存", Formatting.Bytes(hw.MemoryTotalBytes), $"当前已用 {memPercent:0.0}% · {hw.MemoryType}"));
+        scroll.Children.Add(Ui.HwRow("mem", "RAM", Loc.T("内存"), Formatting.Bytes(hw.MemoryTotalBytes), Loc.F("当前已用 {0:0.0}% · {1}", memPercent, Hw(hw.MemoryType))));
 
         if (hw.GpuName != "未检测到 GPU")
         {
-            string vram = hw.GpuMemoryBytes > 0 ? $"{Formatting.Bytes(hw.GpuMemoryBytes)} 显存" : "已启用硬件计数器采样";
-            scroll.Children.Add(Ui.HwRow("gpu", "GPU", "显卡", hw.GpuName, vram));
+            string vram = hw.GpuMemoryBytes > 0 ? Loc.F("{0} 显存", Formatting.Bytes(hw.GpuMemoryBytes)) : Loc.T("已启用硬件计数器采样");
+            scroll.Children.Add(Ui.HwRow("gpu", "GPU", Loc.T("显卡"), Loc.T(hw.GpuName), vram));
         }
 
         for (int i = 0; i < Math.Min(hw.Disks.Length, 3); i++)
         {
             var disk = hw.Disks[i];
-            string title = string.IsNullOrWhiteSpace(disk.Name) ? "固定磁盘" : disk.Name;
-            string detail = string.IsNullOrWhiteSpace(disk.Label) ? disk.FileSystem : $"{disk.Label} · {disk.FileSystem}";
+            string title = string.IsNullOrWhiteSpace(disk.Name) ? Loc.T("固定磁盘") : Hw(disk.Name);
+            string detail = string.IsNullOrWhiteSpace(disk.Label) ? Hw(disk.FileSystem) : $"{Hw(disk.Label)} · {Hw(disk.FileSystem)}";
             scroll.Children.Add(Ui.HwRow("disk", "SSD", title, detail, $"{Formatting.Bytes(disk.TotalBytes)} · {disk.DriveLetter}"));
         }
 
         for (int i = 0; i < Math.Min(hw.Adapters.Length, 2); i++)
         {
             var net = hw.Adapters[i];
-            scroll.Children.Add(Ui.HwRow("net", "NET", net.Name, net.Description, $"{Formatting.BitRate(net.LinkSpeedBps)} · {net.Addresses}"));
+            scroll.Children.Add(Ui.HwRow("net", "NET", Hw(net.Name), net.Description, $"{Formatting.BitRate(net.LinkSpeedBps)} · {Hw(net.Addresses)}"));
         }
 
         var osSection = new Div { Class = (AwAUI.UI.ClassValue)"side-section" };
-        osSection.Children.Add(new Text("操作系统") { Class = (AwAUI.UI.ClassValue)"section-label" });
-        osSection.Children.Add(Ui.KV("版本", $"{hw.OsName} {hw.OsVersion}".Trim()));
-        osSection.Children.Add(Ui.KV("架构", hw.Architecture));
-        osSection.Children.Add(Ui.KV("权限", hw.IsAdministrator ? "管理员" : "标准用户"));
+        osSection.Children.Add(new Text(Loc.T("操作系统")) { Class = (AwAUI.UI.ClassValue)"section-label" });
+        osSection.Children.Add(Ui.KV(Loc.T("版本"), $"{Hw(hw.OsName)} {Hw(hw.OsVersion)}".Trim()));
+        osSection.Children.Add(Ui.KV(Loc.T("架构"), hw.Architecture));
+        osSection.Children.Add(Ui.KV(Loc.T("权限"), hw.IsAdministrator ? Loc.T("管理员") : Loc.T("标准用户")));
         scroll.Children.Add(osSection);
 
         return new Div
@@ -655,8 +656,8 @@ public sealed partial class HardwarePanel : Component
                     Class = (AwAUI.UI.ClassValue)"side-head",
                     Children =
                     [
-                        new Text("本机配置") { Class = (AwAUI.UI.ClassValue)"side-title" },
-                        new Text($"{hw.MachineName} · {hw.UserName}") { Class = (AwAUI.UI.ClassValue)"side-sub" },
+                        new Text(Loc.T("本机配置")) { Class = (AwAUI.UI.ClassValue)"side-title" },
+                        new Text($"{hw.MachineName} · {Hw(hw.UserName)}") { Class = (AwAUI.UI.ClassValue)"side-sub" },
                     ],
                 },
                 scroll,

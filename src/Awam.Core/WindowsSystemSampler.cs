@@ -47,7 +47,7 @@ public sealed unsafe class WindowsSystemSampler : IMonitorSampler
         _ = Sample(DateTimeOffset.Now); // prime CPU/IO/network counters; first published frame is the second call
     }
 
-    public string Name => "Windows 原生采样器";
+    public string Name => Localizer.T("Windows 原生采样器");
     public bool IsDemo => false;
     public HardwareInfo Hardware => _hardware;
     public bool PdhAvailable => _pdh.IsAvailable;
