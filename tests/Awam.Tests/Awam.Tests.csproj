@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
+    <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

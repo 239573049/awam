@@ -34,21 +34,35 @@ public sealed class AwamStore : IDisposable
 
     readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal) { "group:sys" };
     readonly object _engineGate = new();
+    HistoryJournal? _journal;
     Timer? _noticeTimer;
     int _noticeVersion;
     bool _running;
     bool _disposed;
 
-    public AwamStore(MonitorEngine engine, HardwareInfo hardware, bool primeSnapshot = false)
+    public AwamStore(MonitorEngine engine, HardwareInfo hardware, bool primeSnapshot = false, HistoryJournal? journal = null)
     {
         Engine = engine;
         Hardware = hardware;
+        _journal = journal;
         IsDemo = new State<bool>(engine.Sampler.IsDemo);
+        // Real mode restores retained disk-backed history before the first snapshot is published, so sparklines,
+        // performance charts and the history page immediately continue from the previous session.
+        if (_journal is not null && !engine.Sampler.IsDemo && engine.History.Count == 0)
+            _journal.Load(engine.History, DateTimeOffset.Now);
         MonitorSnapshot initial = MonitorSnapshot.Empty;
         if (primeSnapshot) initial = engine.SampleOnce();
         Snapshot = new State<MonitorSnapshot>(initial);
         engine.SnapshotProduced += OnEngineSnapshot;
     }
+
+    public HistoryJournal? Journal => _journal;
+    public bool HistoryPersistenceEnabled => _journal is not null && !IsDemo.Peek();
+    public string? HistoryDirectory => _journal?.DirectoryPath;
+    public string? HistoryPersistenceError => _journal?.LastError;
+
+    /// <summary>Forces pending real samples to disk (used by diagnostics/tests and on shutdown).</summary>
+    public void FlushHistory() => _journal?.Flush();
 
     public MonitorEngine Engine { get; private set; }
     public HardwareInfo Hardware { get; private set; }
@@ -78,16 +92,19 @@ public sealed class AwamStore : IDisposable
 
     public ChartPalette Palette => IsLight.Value ? ChartPalette.Light : ChartPalette.Dark;
 
-    public static AwamStore CreateDefault(bool demo, bool primeDemoSnapshot = false)
+    public static AwamStore CreateDefault(bool demo, bool primeDemoSnapshot = false, bool enablePersistence = false, HistoryJournal? journal = null)
     {
+        journal ??= enablePersistence ? new HistoryJournal() : null;
         if (demo)
         {
             var engine = CreateDemoEngine();
-            return new AwamStore(engine, DemoSnapshotFactory.DemoHardware, primeSnapshot: primeDemoSnapshot);
+            // Demo snapshots are never enqueued to the journal; the journal instance (if any) is retained so switching
+            // to live monitoring later can restore disk-backed history.
+            return new AwamStore(engine, DemoSnapshotFactory.DemoHardware, primeSnapshot: primeDemoSnapshot, journal: journal);
         }
         var native = SystemSamplerFactory.Create(false);
         var nativeEngine = new MonitorEngine(native);
-        return new AwamStore(nativeEngine, SystemSamplerFactory.GetHardware(false, native), primeSnapshot: false);
+        return new AwamStore(nativeEngine, SystemSamplerFactory.GetHardware(false, native), primeSnapshot: false, journal: journal);
     }
 
     static MonitorEngine CreateDemoEngine()
@@ -110,6 +127,7 @@ public sealed class AwamStore : IDisposable
     {
         if (_disposed) return;
         Snapshot.Value = snapshot;
+        _journal?.Enqueue(snapshot);
     }
 
     /// <summary>Starts background sampling. Call from the root component's OnMount.</summary>
@@ -185,12 +203,14 @@ public sealed class AwamStore : IDisposable
     public void SwitchDemo(bool demo)
     {
         if (IsDemo.Value == demo || _disposed) return;
+        int restoredSamples = 0;
         lock (_engineGate)
         {
             bool wasRunning = _running;
             _running = false;
             Engine.Stop();
             Engine.SnapshotProduced -= OnEngineSnapshot;
+            _journal?.Flush(); // persist pending real samples before swapping the engine
             Engine.Dispose();
 
             if (demo)
@@ -201,7 +221,11 @@ public sealed class AwamStore : IDisposable
             else
             {
                 var native = SystemSamplerFactory.Create(false);
-                Engine = new MonitorEngine(native);
+                var liveEngine = new MonitorEngine(native);
+                if (_journal is not null && liveEngine.History.Count == 0)
+                    _journal.Load(liveEngine.History, DateTimeOffset.Now);
+                restoredSamples = liveEngine.History.Count;
+                Engine = liveEngine;
                 Hardware = SystemSamplerFactory.GetHardware(false, native);
             }
             Engine.Interval = TimeSpan.FromMilliseconds(IntervalMs.Peek());
@@ -226,7 +250,12 @@ public sealed class AwamStore : IDisposable
                 Engine.Start();
             }
         }
-        Notify(demo ? "已切换到演示数据源，历史缓冲已载入 24 小时合成样本。" : "已切换到实时系统采样，历史缓冲从当前时刻重新记录。", NoticeKind.Info);
+        Notify(demo
+            ? "已切换到演示数据源，历史缓冲已载入 24 小时合成样本（演示历史不写入磁盘）。"
+            : restoredSamples > 0
+                ? $"已切换到实时系统采样，已从本机历史日志恢复 {Formatting.Count(restoredSamples)} 个真实样本。"
+                : "已切换到实时系统采样，历史缓冲从当前时刻开始记录并将在后台分批写入本机日志。",
+            NoticeKind.Info);
     }
 
     public void ToggleTheme() => IsLight.Value = !IsLight.Value;
@@ -435,6 +464,30 @@ public sealed class AwamStore : IDisposable
         });
     }
 
+    public void SetEfficiencyMode(ProcessInfo process, bool enable)
+    {
+        if (ProcessActions.IsProtected(process.Pid))
+        {
+            Notify("该进程受保护，不能调整效率模式。", NoticeKind.Error);
+            return;
+        }
+        _ = ApplyEfficiencyAsync(process, enable);
+    }
+
+    async Task ApplyEfficiencyAsync(ProcessInfo process, bool enable)
+    {
+        string? error = await Task.Run(() => ProcessActions.SetEfficiencyMode(process.Pid, enable)).ConfigureAwait(false);
+        if (error is null)
+        {
+            Notify($"{process.FriendlyName} 的效率模式已{(enable ? "开启" : "关闭")}。", NoticeKind.Success);
+            RefreshAfterAction();
+        }
+        else
+        {
+            Notify(error, NoticeKind.Error);
+        }
+    }
+
     public void RequestDisconnect(ConnectionInfo connection)
     {
         RequestConfirm("断开连接", $"将断开 {connection.LocalEndpoint} → {connection.RemoteEndpoint}（{connection.FriendlyName}，PID {connection.Pid}）？", "断开", true, async () =>
@@ -453,8 +506,10 @@ public sealed class AwamStore : IDisposable
         {
             _running = false;
             Engine.SnapshotProduced -= OnEngineSnapshot;
+            _journal?.Flush();
             Engine.Dispose();
         }
+        _journal?.Dispose();
         _noticeTimer?.Dispose();
         _noticeTimer = null;
     }

@@ -131,6 +131,77 @@ public static unsafe class ProcessActions
         catch (Exception ex) { return ex.Message; }
     }
 
+    const int ProcessPowerThrottlingClass = 4; // PROCESS_INFORMATION_CLASS.ProcessPowerThrottling
+    const uint PowerThrottlingVersion = 1;
+    const uint ExecutionSpeedMask = 0x1; // PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ProcessPowerThrottlingState
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    static string EfficiencyError(int error) => error switch
+    {
+        5 => "拒绝访问：调整该进程的效率模式可能需要管理员权限。",
+        87 or 50 => "当前 Windows 版本不支持效率模式（需要 Windows 11 22H2 或更新版本）。",
+        _ => new Win32Exception(error).Message,
+    };
+
+    /// <summary>Reads whether EcoQoS efficiency mode (power throttling execution speed) is enabled for a process.</summary>
+    public static string? GetEfficiencyMode(int pid, out bool enabled)
+    {
+        enabled = false;
+        if (pid <= 0) return "无效的进程 ID。";
+        nint handle = Native.OpenProcess(Native.ProcessQueryLimitedInformation, false, pid);
+        if (handle == 0)
+        {
+            int err = Marshal.GetLastWin32Error();
+            return err == 5 ? "无法读取效率模式：拒绝访问。" : new Win32Exception(err).Message;
+        }
+        try
+        {
+            ProcessPowerThrottlingState state = default;
+            if (!Native.GetProcessInformation(handle, ProcessPowerThrottlingClass, &state, (uint)sizeof(ProcessPowerThrottlingState)))
+                return EfficiencyError(Marshal.GetLastWin32Error());
+            enabled = (state.StateMask & ExecutionSpeedMask) != 0;
+            return null;
+        }
+        finally
+        {
+            Native.CloseHandle(handle);
+        }
+    }
+
+    /// <summary>Enables or disables EcoQoS efficiency mode. Null = success; protected processes are always rejected.</summary>
+    public static string? SetEfficiencyMode(int pid, bool enabled)
+    {
+        if (IsProtected(pid)) return "该进程受保护，不能调整效率模式。";
+        nint handle = Native.OpenProcess(Native.ProcessSetInformation | Native.ProcessQueryLimitedInformation, false, pid);
+        if (handle == 0)
+        {
+            int err = Marshal.GetLastWin32Error();
+            return err == 5 ? "拒绝访问：调整该进程的效率模式可能需要管理员权限。" : new Win32Exception(err).Message;
+        }
+        try
+        {
+            var state = new ProcessPowerThrottlingState
+            {
+                Version = PowerThrottlingVersion,
+                ControlMask = ExecutionSpeedMask,
+                StateMask = enabled ? ExecutionSpeedMask : 0u,
+            };
+            if (Native.SetProcessInformation(handle, ProcessPowerThrottlingClass, &state, (uint)sizeof(ProcessPowerThrottlingState))) return null;
+            return EfficiencyError(Marshal.GetLastWin32Error());
+        }
+        finally
+        {
+            Native.CloseHandle(handle);
+        }
+    }
+
     /// <summary>Sets a Win32 priority class (0x40 low, 0x20 normal, 0x80 high, ...). Null = success.</summary>
     public static string? SetPriority(int pid, uint priorityClass)
     {

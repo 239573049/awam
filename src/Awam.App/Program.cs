@@ -13,7 +13,8 @@ public static class Program
     {
         bool preferGpu = Array.IndexOf(args, "--software") < 0;
         bool demo = Array.IndexOf(args, "--demo") >= 0;
-        var store = AwamStore.CreateDefault(demo, primeDemoSnapshot: demo);
+        bool noHistory = Array.IndexOf(args, "--no-history") >= 0;
+        var store = AwamStore.CreateDefault(demo, primeDemoSnapshot: demo, enablePersistence: !noHistory);
 
         var builder = AwAppBuilder.Create()
             .UsePlatformDetect()

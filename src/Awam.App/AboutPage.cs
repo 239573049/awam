@@ -28,7 +28,7 @@ public sealed partial class AboutPage : Component
                     [
                         new Text("Awam · Awa Task Manager") { Class = (ClassValue)"about-title" },
                         new Text("Awam（Awa Task Manager）是一个用 AwAUI 0.2.16 纯 C# code-first 构建的 Windows 任务管理器，也是 Argus（Rust + GPUI Kit）的独立 C# 复刻验证项目。目标是用纯 C# 组件树、标准 CSS 与原生自绘曲线验证 AwAUI 的界面表达力、运行性能与可维护性。") { Class = (ClassValue)"about-sub" },
-                        new Div { Class = (ClassValue)"pill success", Children = [new Text("v0.2.0 · MIT · 纯 C# code-first")] },
+                        new Div { Class = (ClassValue)"pill success", Children = [new Text("v0.3.0 稳定对照版 · MIT · 纯 C# code-first")] },
                     ],
                 },
             ],
@@ -40,11 +40,11 @@ public sealed partial class AboutPage : Component
             Children =
             [
                 InfoCard("已实现范围", [
-                    "• 进程：按应用聚合、进程树、平铺列表；搜索、列排序（含 GPU）；逐进程 GPU；结束任务与进程树；低/普通/高优先级调整。",
+                    "• 进程：按应用聚合、进程树、平铺列表；搜索、列排序（含 GPU）；逐进程 GPU；结束任务与进程树；低/普通/高优先级；EcoQoS 效率模式。",
                     "• 性能：CPU 总览与每逻辑处理器曲线、内存组成、磁盘、网络收发双曲线、GPU 利用率；概览卡与 6 个设备页。",
                     "• 系统：Windows 服务启停、Run 启动项启用/禁用/删除、TCP/UDP 连接与断开、Restart Manager 文件占用分析。",
-                    "• 历史：分块惰性环形缓冲、多时间范围查询与降采样、单击曲线回看时刻、最忙进程 Top 5 快照。",
-                    "• 体验与验证：深色/浅色主题、实时/演示数据源、窗口内快捷键、设置诊断、内置无头预览与基准工具。",
+                    "• 历史：分块惰性环形缓冲、多时间范围查询与降采样、单击曲线回看时刻、最忙进程 Top 5 快照；真实样本按天分片写入本机日志（30 天）并可导出 CSV。",
+                    "• 体验与验证：深色/浅色主题、实时/演示数据源、窗口内快捷键、诊断信息导出、内置无头预览、真实事件级 UI 测试与基准工具。",
                 ]),
                 InfoCard("性能设计", [
                     "• 原生优先：NtQuerySystemInformation 读取进程与每核 CPU；PDH 读取磁盘、网络与 GPU；GetExtendedTcpTable 读取连接；SCM 与 Restart Manager 直接调用系统 API。",
@@ -59,7 +59,7 @@ public sealed partial class AboutPage : Component
                     "• CSS Flex + Grid 足以复刻 Argus 风格的顶部概览卡、可排序表格、右侧详情栏与底部状态栏。",
                     "• DrawingSurface 原生自绘折线与渐变面积接入成本低，悬停十字线无需每帧 VDOM 重建。",
                     "• 需要留意的点：DrawingSurface 在弹性布局中应使用确定高度；无手写 Props 胶水时优先通过 Context + 纯投影方法拆分组件。",
-                    "• 当前未覆盖：内核温度/功耗传感器、MFT 全局文件枚举、30 天磁盘持久化与托盘/全局热键；这些是后续迭代项。",
+                    "• 当前未覆盖：内核温度/功耗传感器、MFT 全局文件枚举、启动文件夹/计划任务、托盘/系统级全局热键与多语言；这些是后续迭代项。",
                 ]),
                 InfoCard("Argus 复刻验证声明", [
                     "• Argus 是 Ray-lea 使用 Rust 与 GPUI Kit 开发的现代 Windows 任务管理器（AGPL-3.0-or-later）：https://github.com/Ray-lea/Argus",
@@ -71,6 +71,7 @@ public sealed partial class AboutPage : Component
                     "• 目标框架：.NET 10 · net10.0-windows · C# 最新语言版本",
                     "• 渲染：AwAUI Desktop GPU（Direct3D 11）优先，支持 --software 强制软件渲染",
                     "• 数据源：Windows 原生采样器 + 可切换的确定性演示采样器",
+                    "• 历史持久化：真实样本按 UTC 日写入 LocalAppData\\Awam\\history（AWAMH1 二进制格式，每样本 36 字节），保留 30 天；演示数据不落盘",
                     "• 发布：支持 NativeAOT / win-x64 单文件发布；详见仓库 README 中的发布命令",
                 ]),
             ],

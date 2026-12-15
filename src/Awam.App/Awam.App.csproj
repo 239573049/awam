@@ -4,6 +4,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Awam.App</RootNamespace>
     <AssemblyName>Awam</AssemblyName>
+    <Version>0.3.0</Version>
+    <InformationalVersion>0.3.0-stable-comparison</InformationalVersion>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
     <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
     <IsAotCompatible>true</IsAotCompatible>

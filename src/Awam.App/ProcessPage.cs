@@ -293,6 +293,8 @@ public sealed partial class ProcessDetailPanel : Component
             _ => "Windows 系统进程",
         };
         bool isProtected = ProcessActions.IsProtected(p.Pid);
+        bool ecoEnabled = false;
+        string? ecoError = isProtected ? "受保护的进程不支持效率模式。" : ProcessActions.GetEfficiencyMode(p.Pid, out ecoEnabled);
 
         return new Div
         {
@@ -326,6 +328,7 @@ public sealed partial class ProcessDetailPanel : Component
                         Section("资源使用", [
                             Ui.KV("CPU", Formatting.Percent(p.CpuPercent), true),
                             Ui.KV("GPU", Formatting.Percent(p.GpuPercent), true),
+                            Ui.KV("效率模式（EcoQoS）", isProtected ? "受保护" : ecoError is null ? (ecoEnabled ? "已开启" : "未开启") : "不可用"),
                             Ui.KV("内存（工作集）", $"{Formatting.Bytes(p.WorkingSetBytes)} · {p.WorkingSetBytes * 100.0 / Math.Max(1, snap.MemoryTotalBytes):0.0}%"),
                             Ui.KV("专用内存", Formatting.Bytes(p.PrivateBytes)),
                             Ui.KV("磁盘读取", Formatting.Rate(p.DiskReadBytesPerSec)),
@@ -365,6 +368,21 @@ public sealed partial class ProcessDetailPanel : Component
                         Ui.Button("prio-low", "低", _ => store.ChangePriority(p, 0x40, "低"), "btn sm", disabled: isProtected),
                         Ui.Button("prio-normal", "普通", _ => store.ChangePriority(p, 0x20, "普通"), "btn sm", disabled: isProtected),
                         Ui.Button("prio-high", "高", _ => store.ChangePriority(p, 0x80, "高"), "btn sm", disabled: isProtected),
+                    ],
+                },
+                new Div
+                {
+                    Class = (AwAUI.UI.ClassValue)"side-actions",
+                    Children =
+                    [
+                        new Text("效率模式") { Class = (AwAUI.UI.ClassValue)"card-sub" },
+                        Ui.Button(
+                            "detail-eco",
+                            isProtected || ecoError is not null ? "系统不支持" : ecoEnabled ? "关闭效率模式" : "开启效率模式",
+                            _ => store.SetEfficiencyMode(p, !ecoEnabled),
+                            "btn sm",
+                            disabled: isProtected || ecoError is not null,
+                            tooltip: ecoError ?? "EcoQoS：降低该进程的调度优先级，以减少耗电与发热（Windows 11 22H2+）"),
                     ],
                 },
             ],

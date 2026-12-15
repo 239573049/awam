@@ -44,6 +44,14 @@ internal static unsafe class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool SetPriorityClass(nint process, uint priorityClass);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetProcessInformation(nint process, int infoClass, void* info, uint size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetProcessInformation(nint process, int infoClass, void* info, uint size);
+
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool QueryFullProcessImageNameW(nint process, uint flags, char* buffer, ref uint size);

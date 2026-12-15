@@ -190,6 +190,11 @@ public class NativeIntegrationTests
         Assert.NotNull(ProcessActions.SetPriority(Environment.ProcessId, 0x20));
         Assert.NotNull(ProcessActions.Kill(4, false));
         Assert.Null(ProcessActions.TryGetPath(0));
+        // Efficiency mode: query is allowed to report "unsupported" on Windows 10, but must never throw; protected
+        // processes are always rejected by the setter.
+        _ = ProcessActions.GetEfficiencyMode(Environment.ProcessId, out bool _);
+        Assert.NotNull(ProcessActions.SetEfficiencyMode(Environment.ProcessId, true));
+        Assert.NotNull(ProcessActions.SetEfficiencyMode(4, false));
     }
 
     [Fact]

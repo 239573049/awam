@@ -258,7 +258,7 @@ public sealed class MonitorEngine : IDisposable
         if (top is not null) History.AppendTop(top);
     }
 
-    static HistorySample ToHistorySample(in MonitorSnapshot s) => new(
+    public static HistorySample ToHistorySample(in MonitorSnapshot s) => new(
         s.Timestamp.ToUnixTimeMilliseconds(),
         (float)s.CpuPercent,
         (float)s.MemoryPercent,

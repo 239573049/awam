@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Awam.Core;
 using AwAUI.UI;
 
@@ -42,6 +43,7 @@ public sealed partial class SettingsPage : Component
                 Row("采样控制", [
                     Ui.Button("settings-pause-toggle", paused ? "恢复采样" : "暂停采样", _ => store.SetPaused(!paused), paused ? "btn primary sm" : "btn sm"),
                     Ui.Button("settings-sample-now", "立即采样一次", _ => store.RefreshNow(), "btn sm"),
+                    Ui.Button("settings-export-diagnostics", "导出诊断信息", _ => BeginExportDiagnostics(store), "btn sm"),
                 ]),
                 new Div
                 {
@@ -53,6 +55,13 @@ public sealed partial class SettingsPage : Component
                         Ui.KV("历史采样点", Formatting.Count(store.History.Count)),
                         Ui.KV("历史缓冲估算内存", Formatting.Bytes(store.History.EstimatedBytes)),
                         Ui.KV("历史保留上限", $"{Formatting.Count(store.History.Capacity)} 个采样点（1 秒间隔时为 30 天）"),
+                        Ui.KV("历史磁盘日志", store.Journal is null
+                            ? "未启用（--no-history 或未配置日志）"
+                            : store.IsDemo.Value
+                                ? "演示数据不写入磁盘；切回实时数据源后恢复真实历史"
+                                : $"已启用 · {store.HistoryDirectory}"),
+                        Ui.KV("历史日志上次载入", store.Journal is null ? "—" : $"{Formatting.Count(store.Journal.LoadedCount)} 个样本 · 待写入 {store.Journal.PendingCount}"),
+                        Ui.KV("历史日志错误", string.IsNullOrEmpty(store.HistoryPersistenceError) ? "无" : store.HistoryPersistenceError!),
                     ],
                 },
             ]));
@@ -69,7 +78,7 @@ public sealed partial class SettingsPage : Component
 
         scroll.Children.Add(Card(
             "隐私与权限",
-            "进程、CPU、内存、磁盘、网络、GPU、服务、启动项、连接与文件占用数据全部在本机内存中处理；应用不包含遥测、账号、云同步或自动上传逻辑。历史缓冲区退出即清空，不写入磁盘。",
+            "进程、CPU、内存、磁盘、网络、GPU、服务、启动项、连接与文件占用数据全部在本机处理；应用不包含遥测、账号、云同步或自动上传逻辑。实时历史会按批写入本机 LocalAppData 下的日志目录（默认保留 30 天），纯手动写入，可用 --no-history 关闭；演示历史永不写入磁盘。导出的 CSV 与诊断文件只会写入你在系统保存对话框中选择的路径。",
             [
                 Row("当前权限", [
                     new Text(store.Hardware.IsAdministrator ? "管理员权限：可以读取完整系统计数并尝试结束更多进程。" : "标准权限：可以查看全部进程；结束系统进程、调整部分优先级或停止服务可能被 Windows 拒绝。") { Class = (ClassValue)"settings-desc" },
@@ -106,6 +115,24 @@ public sealed partial class SettingsPage : Component
                 },
             ],
         };
+    }
+
+    void BeginExportDiagnostics(AwamStore store) => _ = ExportDiagnosticsAsync(store);
+
+    async Task ExportDiagnosticsAsync(AwamStore store)
+    {
+        string report = DiagnosticsReport.Build(store);
+        string suggested = $"awam-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
+        var result = await FileExport.SaveTextAsync(
+            Root?.StorageProvider,
+            "导出 Awam 诊断信息",
+            suggested,
+            "txt",
+            "文本文件",
+            "*.txt",
+            report).ConfigureAwait(true);
+        if (result.Saved) store.Notify("诊断信息已导出为文本文件（硬件、采样分段、历史与日志状态）。", NoticeKind.Success);
+        else if (!result.Canceled) store.Notify("导出诊断信息失败：" + result.Error, NoticeKind.Error);
     }
 
     static string SampleSourceLabel(MonitorSnapshot snap)

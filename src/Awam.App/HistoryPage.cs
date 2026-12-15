@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Threading.Tasks;
 using Awam.Core;
 using AwAUI;
 using AwAUI.UI;
@@ -13,6 +14,7 @@ public sealed partial class HistoryPage : Component
     readonly State<int> _windowSeconds = new(3600);
     readonly State<HistoryMetric> _metric = new(HistoryMetric.Cpu);
     readonly State<long> _selectedMs = new(0);
+    AwamStore? _store;
 
     static readonly (int Seconds, string Label)[] s_windows =
     [
@@ -37,6 +39,7 @@ public sealed partial class HistoryPage : Component
     protected override Node Build()
     {
         var store = Use<AwamStore>();
+        _store = store;
         int windowSeconds = _windowSeconds.Value;
         var metric = _metric.Value;
         long requestedSelected = _selectedMs.Value;
@@ -103,6 +106,13 @@ public sealed partial class HistoryPage : Component
                 new Div { Class = (ClassValue)"seg", Children = windowChips },
                 new Div { Class = (ClassValue)"spacer" },
                 new Div { Class = (ClassValue)"seg", Children = metricChips },
+                Ui.Button(
+                    "history-export",
+                    "导出 CSV",
+                    _ => BeginExport(frame, windowSeconds, metric),
+                    "btn sm",
+                    disabled: !hasData,
+                    tooltip: "将当前时间范围与指标粒度的降采样历史导出为 CSV 文件"),
             ],
         };
 
@@ -174,9 +184,16 @@ public sealed partial class HistoryPage : Component
         long oldestMs = 0, newestMs = 0;
         store.History.TryGetTimeRange(out oldestMs, out newestMs);
         string coverage = oldestMs > 0 ? $"{Formatting.DateTimeShort(oldestMs)} 至 {Formatting.DateTimeShort(newestMs)}" : "尚无样本";
+        string storageHint = store.HistoryPersistenceEnabled
+            ? $"真实历史每 {AwamStore.FormatInterval(store.IntervalMs.Value)} 记录一次并分批写入本机日志（{store.HistoryDirectory}），保留最近 30 天，重新打开会从磁盘恢复；最忙进程快照仅保留最近约 4.8 小时。"
+            : store.Journal is not null
+                ? "当前为演示数据源：合成历史仅保存在内存，不写入磁盘；切换回实时数据源会从本机历史日志恢复真实历史。"
+                : "历史仅保存在本机内存，退出后清空（以 --no-history 启动或未启用持久化时）。";
         string hintText = store.History.IsEmpty
             ? "历史数据尚未产生。保持应用运行，或切换到“演示数据”立即载入 24 小时合成样本。"
-            : $"环形缓冲覆盖 {coverage}（{Formatting.DurationShort(TimeSpan.FromMilliseconds(Math.Max(0, newestMs - oldestMs)))}）· 每 {AwamStore.FormatInterval(store.IntervalMs.Value)} 记录一次 · 历史仅保存在本机内存，退出后清空。若查看时长超过已记录范围，左侧曲线只绘制已有部分。";
+            : $"环形缓冲覆盖 {coverage}（{Formatting.DurationShort(TimeSpan.FromMilliseconds(Math.Max(0, newestMs - oldestMs)))}）· {storageHint} 若查看时长超过已记录范围，左侧曲线只绘制已有部分。";
+        if (!string.IsNullOrEmpty(store.HistoryPersistenceError))
+            hintText += $" 上次历史日志写入失败：{store.HistoryPersistenceError}";
         var hint = new Text(hintText) { Class = (ClassValue)"history-hint" };
 
         var main = new Div
@@ -274,6 +291,24 @@ public sealed partial class HistoryPage : Component
                 },
             ],
         };
+    }
+
+    void BeginExport(HistoryFrame frame, int windowSeconds, HistoryMetric metric) => _ = ExportCsvAsync(frame, windowSeconds, metric);
+
+    async Task ExportCsvAsync(HistoryFrame frame, int windowSeconds, HistoryMetric metric)
+    {
+        if (_store is not { } store) return;
+        string suggested = $"awam-history-{windowSeconds}s-{metric.ToString().ToLowerInvariant()}-{DateTime.Now:yyyyMMdd-HHmmss}.csv";
+        var result = await FileExport.SaveTextAsync(
+            Root?.StorageProvider,
+            "导出历史 CSV",
+            suggested,
+            "csv",
+            "CSV 文件",
+            "*.csv",
+            HistoryCsv.Build(frame)).ConfigureAwait(true);
+        if (result.Saved) store.Notify($"已导出 {frame.BucketCount} 个时间桶的历史数据（UTC 时间戳 + 5 项指标）为 CSV。", NoticeKind.Success);
+        else if (!result.Canceled) store.Notify("导出 CSV 失败：" + result.Error, NoticeKind.Error);
     }
 
     static string MetricLabel(HistoryMetric metric) => metric switch

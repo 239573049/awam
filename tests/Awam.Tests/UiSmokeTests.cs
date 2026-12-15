@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Awam.App;
 using Awam.Core;
@@ -101,7 +102,51 @@ internal sealed class HeadlessSession : IDisposable
     }
 
     public HeadlessWindow Window { get; }
+    public UIHost Host => _lifetime.Host ?? throw new InvalidOperationException("Headless UI host is not attached.");
     public int ErrorCount => _errors.Value;
+
+    public IEnumerable<Element> Descendants()
+    {
+        var stack = new Stack<Element>();
+        stack.Push(Host.Root.RootElement);
+        while (stack.Count > 0)
+        {
+            var e = stack.Pop();
+            yield return e;
+            for (int i = e.Children.Count - 1; i >= 0; i--) stack.Push(e.Children[i]);
+        }
+    }
+
+    public Element? FindById(string id) => Descendants().FirstOrDefault(e => e.Id == id);
+
+    public Element? FindByAttribute(string name, string value) => Descendants().FirstOrDefault(e => e.GetAttribute(name) == value);
+
+    /// <summary>Dispatches a real mouse move/down/up sequence at an element's layout center, then advances deterministic frames.</summary>
+    public void Click(Element element)
+    {
+        var p = element.BoundingRect.Center;
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, p, PointerButtons.None, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Down, PointerType.Mouse, 1, p, PointerButtons.Left, PointerButtons.Left, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Up, PointerType.Mouse, 1, p, PointerButtons.Left, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Settle(3);
+    }
+
+    public void Settle(int frames = 3)
+    {
+        for (int i = 0; i < frames; i++) Tick();
+    }
+
+    public void SendText(string text)
+    {
+        Window.SendText(text);
+        Settle(2);
+    }
+
+    public void PressKey(PhysicalKey key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        Window.TypeKey(key, modifiers);
+        Settle(3);
+    }
 
     public static HeadlessSession Start(AwamStore store, AwamPage page, bool light, int frames)
     {

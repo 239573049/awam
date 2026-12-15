@@ -75,18 +75,21 @@ public static class Program
             long allocBefore = GC.GetAllocatedBytesForCurrentThread();
             long swTicks = 0;
             const int rounds = 5;
+            long processTotal = 0;
             SampleProfile last = default;
             for (int i = 0; i < rounds; i++)
             {
                 Thread.Sleep(250);
                 long t0 = Stopwatch.GetTimestamp();
-                _ = sampler.Sample(DateTimeOffset.Now);
+                var snap = sampler.Sample(DateTimeOffset.Now);
                 swTicks += Stopwatch.GetTimestamp() - t0;
+                processTotal += snap.Processes.Length;
                 last = sampler.LastProfile;
             }
             long alloc = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
             double ms = swTicks * 1000.0 / Stopwatch.Frequency / rounds;
-            Console.WriteLine($"WindowsSystemSampler.Sample x{rounds} (250 ms apart): {ms:0.00} ms/sample, {alloc / rounds:N0} B/sample allocated");
+            long avgProcesses = Math.Max(1, processTotal / rounds);
+            Console.WriteLine($"WindowsSystemSampler.Sample x{rounds} (250 ms apart): {ms:0.00} ms/sample, {alloc / rounds:N0} B/sample allocated, avg-processes={avgProcesses}");
             Console.WriteLine($"   last profile: total={last.TotalMs:0.00} mem={last.MemoryMs:0.00} cpu={last.CpuMs:0.00} pdh={last.PdhMs:0.00} procs={last.ProcessesMs:0.00} (ntquery={last.NtQueryMs:0.00} windows={last.WindowEnumMs:0.00} parseLoop={last.ParseLoopMs:0.00})");
         }
     }

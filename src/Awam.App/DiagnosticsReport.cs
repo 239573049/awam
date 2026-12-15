@@ -1,0 +1,106 @@
+using System;
+using System.Globalization;
+using System.Text;
+using Awam.Core;
+
+namespace Awam.App;
+
+/// <summary>Builds a plain-text diagnostic bundle for bug reports/performance comparisons. No system data leaves the machine unless the user saves it.</summary>
+public static class DiagnosticsReport
+{
+    public static string Build(AwamStore store)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var snap = store.Snapshot.Peek();
+        var hw = store.Hardware;
+        var sb = new StringBuilder(2048);
+        sb.AppendLine("Awam (Awa Task Manager) diagnostics");
+        sb.Append("generated_utc=").AppendLine(DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", inv));
+        sb.Append("version=").AppendLine("0.3.0");
+        sb.Append("data_source=").AppendLine(store.IsDemo.Peek() ? "demo (synthetic snapshots, never persisted)" : "live (Windows native sampler)");
+        sb.Append("theme=").AppendLine(store.IsLight.Peek() ? "light" : "dark");
+        sb.Append("sampling_interval_ms=").AppendLine(store.IntervalMs.Peek().ToString(inv));
+        sb.Append("paused=").AppendLine(store.Paused.Peek() ? "true" : "false");
+        sb.AppendLine();
+        sb.AppendLine("[hardware]");
+        sb.Append("cpu=").AppendLine(hw.CpuName);
+        sb.Append("cpu_cores_physical_logical=").Append(hw.PhysicalCores.ToString(inv)).Append('/').AppendLine(hw.LogicalCores.ToString(inv));
+        sb.Append("cpu_base_mhz=").AppendLine(hw.CpuBaseMHz.ToString("0", inv));
+        sb.Append("memory_total_bytes=").AppendLine(hw.MemoryTotalBytes.ToString(inv));
+        sb.Append("gpu=").AppendLine(hw.GpuName);
+        sb.Append("gpu_memory_bytes=").AppendLine(hw.GpuMemoryBytes.ToString(inv));
+        sb.Append("os=").Append(hw.OsName).Append(' ').AppendLine(hw.OsVersion);
+        sb.Append("architecture=").AppendLine(hw.Architecture);
+        sb.Append("administrator=").AppendLine(hw.IsAdministrator ? "true" : "false");
+        sb.Append("disks=").AppendLine(hw.Disks.Length.ToString(inv));
+        sb.Append("network_adapters=").AppendLine(hw.Adapters.Length.ToString(inv));
+        sb.AppendLine();
+        sb.AppendLine("[last_snapshot]");
+        if (snap.IsEmpty)
+        {
+            sb.AppendLine("empty=true");
+        }
+        else
+        {
+            sb.Append("timestamp=").AppendLine(snap.Timestamp.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", inv));
+            sb.Append("sequence=").AppendLine(snap.Sequence.ToString(inv));
+            sb.Append("processes=").AppendLine(snap.TotalProcesses.ToString(inv));
+            sb.Append("threads=").AppendLine(snap.TotalThreads.ToString(inv));
+            sb.Append("handles=").AppendLine(snap.TotalHandles.ToString(inv));
+            sb.Append("cpu_percent=").AppendLine(snap.CpuPercent.ToString("0.###", inv));
+            sb.Append("memory_percent=").AppendLine(snap.MemoryPercent.ToString("0.###", inv));
+            sb.Append("disk_read_bytes_per_sec=").AppendLine(snap.DiskReadBytesPerSec.ToString("0.#", inv));
+            sb.Append("disk_write_bytes_per_sec=").AppendLine(snap.DiskWriteBytesPerSec.ToString("0.#", inv));
+            sb.Append("disk_active_percent=").AppendLine(snap.DiskActivePercent.ToString("0.##", inv));
+            sb.Append("net_recv_bytes_per_sec=").AppendLine(snap.NetRecvBytesPerSec.ToString("0.#", inv));
+            sb.Append("net_send_bytes_per_sec=").AppendLine(snap.NetSendBytesPerSec.ToString("0.#", inv));
+            sb.Append("gpu_percent=").AppendLine(snap.GpuPercent.ToString("0.##", inv));
+            sb.Append("gpu_available=").AppendLine(snap.GpuAvailable ? "true" : "false");
+            sb.Append("gpu_dedicated_bytes=").AppendLine(snap.GpuDedicatedBytes.ToString(inv));
+            sb.Append("last_sample_ms=").AppendLine(snap.SampleDurationMs.ToString("0.###", inv));
+            int gpuProcesses = 0;
+            for (int i = 0; i < snap.Processes.Length; i++) if (snap.Processes[i].GpuPercent > 0) gpuProcesses++;
+            sb.Append("processes_with_gpu_activity=").AppendLine(gpuProcesses.ToString(inv));
+            if (!string.IsNullOrEmpty(snap.Warning)) sb.Append("warning=").AppendLine(snap.Warning);
+        }
+        sb.AppendLine();
+        sb.AppendLine("[sampler_profile_last_frame]");
+        if (store.Engine.Sampler is WindowsSystemSampler ws)
+        {
+            var p = ws.LastProfile;
+            sb.Append("total_ms=").AppendLine(p.TotalMs.ToString("0.###", inv));
+            sb.Append("memory_ms=").AppendLine(p.MemoryMs.ToString("0.###", inv));
+            sb.Append("cpu_ms=").AppendLine(p.CpuMs.ToString("0.###", inv));
+            sb.Append("pdh_ms=").AppendLine(p.PdhMs.ToString("0.###", inv));
+            sb.Append("processes_ms=").AppendLine(p.ProcessesMs.ToString("0.###", inv));
+            sb.Append("ntquery_ms=").AppendLine(p.NtQueryMs.ToString("0.###", inv));
+            sb.Append("window_enum_ms=").AppendLine(p.WindowEnumMs.ToString("0.###", inv));
+            sb.Append("parse_loop_ms=").AppendLine(p.ParseLoopMs.ToString("0.###", inv));
+            sb.Append("pdh_available=").AppendLine(ws.PdhAvailable ? "true" : "false");
+        }
+        else
+        {
+            sb.AppendLine("sampler=" + store.Engine.Sampler.Name + " (no native profile)");
+        }
+        sb.AppendLine();
+        sb.AppendLine("[history]");
+        sb.Append("points_in_memory=").AppendLine(store.History.Count.ToString(inv));
+        sb.Append("capacity=").AppendLine(store.History.Capacity.ToString(inv));
+        sb.Append("estimated_buffer_bytes=").AppendLine(store.History.EstimatedBytes.ToString(inv));
+        sb.Append("persistence_enabled=").AppendLine(store.HistoryPersistenceEnabled ? "true" : "false");
+        sb.Append("persistence_journal_configured=").AppendLine(store.Journal is not null ? "true" : "false");
+        if (store.Journal is { } journal)
+        {
+            sb.Append("journal_directory=").AppendLine(journal.DirectoryPath);
+            sb.Append("journal_retention_days=").AppendLine(journal.Retention.TotalDays.ToString("0.#", inv));
+            sb.Append("journal_flush_batch=").AppendLine(journal.FlushBatchSize.ToString(inv));
+            sb.Append("journal_loaded_count_last_start=").AppendLine(journal.LoadedCount.ToString(inv));
+            sb.Append("journal_pending=").AppendLine(journal.PendingCount.ToString(inv));
+            sb.Append("journal_last_error=").AppendLine(journal.LastError ?? string.Empty);
+        }
+        sb.AppendLine();
+        sb.AppendLine("[notes]");
+        sb.AppendLine("All counters are collected locally. Saving this file only writes the path you choose in the native save dialog.");
+        return sb.ToString();
+    }
+}
