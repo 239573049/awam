@@ -141,6 +141,41 @@ internal sealed class HeadlessSession : IDisposable
         Settle(3);
     }
 
+    /// <summary>Dispatches a real left-button drag from one element's center to another element's center.</summary>
+    public void Drag(Element from, Element to)
+    {
+        var start = from.BoundingRect.Center;
+        var end = to.BoundingRect.Center;
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, start, PointerButtons.None, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Down, PointerType.Mouse, 1, start, PointerButtons.Left, PointerButtons.Left, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        for (int i = 1; i <= 8; i++)
+        {
+            float t = i / 8f;
+            var p = new Point(start.X + (end.X - start.X) * t, start.Y + (end.Y - start.Y) * t);
+            Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, p, PointerButtons.None, PointerButtons.Left, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+            Tick();
+        }
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Up, PointerType.Mouse, 1, end, PointerButtons.Left, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Settle(3);
+    }
+
+    public void DragBy(Element element, float dx, float dy)
+    {
+        var start = element.BoundingRect.Center;
+        var end = new Point(start.X + dx, start.Y + dy);
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, start, PointerButtons.None, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Down, PointerType.Mouse, 1, start, PointerButtons.Left, PointerButtons.Left, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        for (int i = 1; i <= 6; i++)
+        {
+            float t = i / 6f;
+            var p = new Point(start.X + dx * t, start.Y + dy * t);
+            Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, p, PointerButtons.None, PointerButtons.Left, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+            Tick();
+        }
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Up, PointerType.Mouse, 1, end, PointerButtons.Left, PointerButtons.None, KeyModifiers.None, TimeSpan.Zero, 0.5f, 0, 0));
+        Settle(3);
+    }
+
     public void ClickAt(float x, float y)
     {
         var p = new Point(x, y);

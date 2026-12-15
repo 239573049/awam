@@ -46,6 +46,17 @@ public class LocalizationTests
                         Loc.Set(language); // keep the language (RightClick does not change it)
                     }
                 }
+                using (var updateStore = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true))
+                {
+                    updateStore.AvailableUpdate.Value = new UpdateRelease(
+                        "v9.9.9", "Awam v9.9.9", "Release notes", "https://example.test/releases/v9.9.9",
+                        "2026-12-16T00:00:00Z", null, null, 0);
+                    updateStore.OpenUpdateDialog();
+                    using var updateSession = HeadlessSession.Start(updateStore, AwamPage.Processes, light: true, frames: 5);
+                    Assert.NotNull(updateSession.FindById("update-check"));
+                    Assert.NotNull(updateSession.FindById("update-allow-toggle"));
+                    Assert.Equal(0, updateSession.ErrorCount);
+                }
                 Assert.Empty(Localizer.MissingKeys);
             }
         }

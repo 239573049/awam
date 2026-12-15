@@ -15,9 +15,18 @@ public static class Program
         bool preferGpu = Array.IndexOf(args, "--software") < 0;
         bool demo = Array.IndexOf(args, "--demo") >= 0;
         bool noHistory = Array.IndexOf(args, "--no-history") >= 0;
+        var preferences = UserPreferences.Load();
         if (OptionValue(args, "--lang") is { } langText && Localizer.TryParseLanguage(langText, out var language))
+        {
+            preferences.Language = language;
             Loc.Set(language);
+        }
+        else
+        {
+            Loc.Set(preferences.Language);
+        }
         var store = AwamStore.CreateDefault(demo, primeDemoSnapshot: demo, enablePersistence: !noHistory);
+        store.AttachPreferences(preferences);
 
         var builder = AwAppBuilder.Create()
             .UsePlatformDetect()
@@ -60,6 +69,7 @@ public sealed class AwamDesktopApplication : Application
                     Size = new Size(1260, 700),
                     MinWidth = 920,
                     MinHeight = 600,
+                    Icon = AppIcon.WindowBitmap,
                     Decorations = WindowDecorations.None,
                     StartupLocation = WindowStartupLocation.Manual,
                 });

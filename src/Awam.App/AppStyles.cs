@@ -75,9 +75,9 @@ public static class AppStyles
         }
         .title-drag { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; }
         .title-logo {
-            width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+            width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0; overflow: hidden;
             display: flex; align-items: center; justify-content: center;
-            background-color: var(--accent); color: var(--accent-ink);
+            background-color: transparent; color: var(--accent-ink);
         }
         .title-name { color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; }
         .title-tagline { color: var(--muted); font-size: 10px; white-space: nowrap; }
@@ -161,6 +161,8 @@ public static class AppStyles
         .btn.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.30); background-color: rgba(248, 113, 113, 0.08); }
         .btn.danger:hover { background-color: rgba(248, 113, 113, 0.17); border-color: rgba(248, 113, 113, 0.52); }
         .btn.icon-btn { width: 30px; padding: 0; flex-shrink: 0; }
+        .btn.ghost.icon-btn:hover { background-color: var(--card-2); }
+        .btn.icon-btn.update-available { color: var(--accent); border-color: var(--accent-border); background-color: var(--accent-soft); }
         .btn.icon-btn .aw-icon { flex-shrink: 0; }
         .btn.danger-solid { background-color: #d93838; border-color: #d93838; color: #ffffff; font-weight: 600; }
         .btn.danger-solid:hover { background-color: #e54848; border-color: #e54848; color: #ffffff; }
@@ -238,10 +240,19 @@ public static class AppStyles
         .process-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .thead, .trow {
             display: grid;
-            grid-template-columns: 2.05fr 52px 64px 84px 82px 82px 56px 64px 66px;
             align-items: center; column-gap: 3px; padding: 0 10px 0 12px; flex-shrink: 0;
         }
-        .thead { height: 34px; background-color: var(--card-2); border-bottom: 1px solid var(--border-soft); border-top-left-radius: 9px; border-top-right-radius: 9px; }
+        .thead {
+            height: 34px; background-color: var(--card-2); border-bottom: 1px solid var(--border-soft); border-top-left-radius: 9px; border-top-right-radius: 9px;
+            display: grid; align-items: center; column-gap: 3px; padding: 0 10px 0 12px; flex-shrink: 0;
+        }
+        .th-wrap { position: relative; display: flex; align-items: stretch; min-width: 0; height: 34px; }
+        .th-wrap .th { flex: 1; min-width: 0; height: 34px; }
+        .th-resizer {
+            position: absolute; right: -3px; top: 0; width: 6px; height: 34px;
+            cursor: col-resize; z-index: 6; border-radius: 3px;
+        }
+        .th-resizer:hover { background-color: var(--accent); opacity: 0.55; }
         .th {
             height: 34px; padding: 0 5px; display: flex; align-items: center; justify-content: flex-end;
             border: none; background-color: transparent; color: var(--muted); font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
@@ -286,6 +297,16 @@ public static class AppStyles
             width: 23px; height: 23px; border-radius: 6px; flex-shrink: 0;
             display: flex; align-items: center; justify-content: center; color: #ffffff; font-size: 10.5px; font-weight: 700;
         }
+        .app-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 6px; overflow: hidden; color: #ffffff; }
+        .app-icon.image { background-color: transparent; }
+        .app-icon.glyph.blue { background-color: #2563c9; }
+        .app-icon.glyph.purple { background-color: #6d4bd8; }
+        .app-icon.glyph.green { background-color: #0f8a6c; }
+        .app-icon.glyph.orange { background-color: #c06a12; }
+        .app-icon.glyph.pink { background-color: #c2417a; }
+        .app-icon.glyph.teal { background-color: #147d94; }
+        .app-icon.glyph.amber { background-color: #a86a18; }
+        .app-icon.glyph.slate { background-color: #51657b; }
         .pbadge.b0 { background-color: #2f76d2; }
         .pbadge.b1 { background-color: #7a56d6; }
         .pbadge.b2 { background-color: #0f9078; }
@@ -400,6 +421,31 @@ public static class AppStyles
             position: fixed; right: 16px; bottom: 44px; max-width: 440px; display: flex; align-items: center; gap: 8px;
             padding: 10px 13px; border: 1px solid var(--border-strong); border-radius: 9px; background-color: var(--card); box-shadow: var(--shadow);
         }
+
+        .update-modal {
+            width: 560px; max-width: 100%; max-height: 82vh; display: flex; flex-direction: column; gap: 9px; padding: 17px 18px;
+            border: 1px solid var(--border-strong); border-radius: 13px; background-color: var(--card); box-shadow: var(--shadow);
+        }
+        .update-head { display: flex; align-items: flex-start; gap: 10px; }
+        .update-title { color: var(--text); font-size: 16px; font-weight: 700; }
+        .update-sub { color: var(--muted); font-size: 10.5px; }
+        .update-status { color: var(--text-2); font-size: 12px; white-space: normal; line-height: 18px; }
+        .update-release-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+        .update-version { color: var(--accent); font-size: 12.5px; font-weight: 700; }
+        .update-warn { color: var(--warn); font-size: 10.5px; white-space: normal; }
+        .update-error { color: var(--danger); font-size: 11px; white-space: normal; line-height: 17px; }
+        .update-notes {
+            min-height: 150px; max-height: 220px; overflow-y: auto; padding: 10px 12px;
+            border: 1px solid var(--border-soft); border-radius: 8px; background-color: var(--card-2);
+        }
+        .update-notes-text { color: var(--text-2); font-size: 11.5px; line-height: 18px; white-space: pre-wrap; }
+        .update-option {
+            display: flex; align-items: center; gap: 12px; padding: 8px 10px;
+            border: 1px solid var(--border-soft); border-radius: 8px; background-color: var(--card-2);
+        }
+        .update-option-title { color: var(--text); font-size: 11.5px; font-weight: 600; }
+        .update-progress { color: var(--success); font-size: 10.5px; white-space: normal; line-height: 16px; word-break: break-all; }
+        .update-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; margin-top: 2px; }
         .toast-text { color: var(--text); font-size: 11.5px; line-height: 17px; white-space: normal; }
         .toast-mark { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; background-color: var(--accent); }
         .toast.success .toast-mark { background-color: var(--success); }
@@ -538,8 +584,8 @@ public static class AppStyles
         .about-hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
         .about-hero-text .pill { align-self: flex-start; }
         .about-logo {
-            width: 56px; height: 56px; border-radius: 15px; flex-shrink: 0;
-            display: flex; align-items: center; justify-content: center; background-color: var(--accent); color: var(--accent-ink); font-size: 29px; font-weight: 700;
+            width: 56px; height: 56px; border-radius: 15px; flex-shrink: 0; overflow: hidden;
+            display: flex; align-items: center; justify-content: center; background-color: transparent; color: var(--accent-ink); font-size: 29px; font-weight: 700;
         }
         .about-title { color: var(--text); font-size: 21px; font-weight: 700; }
         .about-sub { margin-top: 3px; color: var(--text-2); font-size: 11.5px; line-height: 18px; white-space: normal; }

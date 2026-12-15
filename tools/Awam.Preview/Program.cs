@@ -38,6 +38,15 @@ public static class Program
         if (Option("--lang") is { } langText && Localizer.TryParseLanguage(langText, out var language))
             Loc.Set(language);
         var store = AwamStore.CreateDefault(demo: !live, primeDemoSnapshot: !live);
+        if (Has("--update"))
+        {
+            store.AvailableUpdate.Value = new UpdateRelease(
+                "v0.6.0", "Awam v0.6.0",
+                "- App icon from the provided green pulse PNG\n- Real process icons and draggable/resizable table columns\n- Repository + update icon entries with changelog, auto-update and future-update settings\n- Optimized sampler and trimmed NativeAOT publish",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.6.0", "2026-12-16T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.6.0/Awam.exe", "Awam.exe", 13000000);
+            store.OpenUpdateDialog();
+        }
         store.Page.Value = page;
         store.IsLight.Value = light;
         if (Option("--select") is { } selectText && int.TryParse(selectText, out int pid)) store.SelectedPid.Value = pid;

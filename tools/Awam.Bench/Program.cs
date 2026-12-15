@@ -29,7 +29,7 @@ public static class Program
             Thread.Sleep(300);
             for (int i = 0; i < 20; i++) pdh.Sample(i % 2 == 0); // warm up counters + code paths
 
-            // Alternating cadence used by WindowsSystemSampler: heavy GPU tick, light core-only tick, ...
+            // Sampler cadence: the wildcard GPU query runs every 4th tick, core/disk/network every tick.
             // Timed back-to-back without sleeps to measure PDH/parse CPU cost rather than timer/scheduler noise.
             long allocBefore = GC.GetAllocatedBytesForCurrentThread();
             long swTicks = 0;
@@ -37,12 +37,12 @@ public static class Program
             for (int i = 0; i < rounds; i++)
             {
                 long t0 = Stopwatch.GetTimestamp();
-                pdh.Sample(i % 2 == 0);
+                pdh.Sample(i % 4 == 0);
                 swTicks += Stopwatch.GetTimestamp() - t0;
             }
             long alloc = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
             double ms = swTicks * 1000.0 / Stopwatch.Frequency / rounds;
-            Console.WriteLine($"PDH.Sample alternating GPU/core x{rounds}: {ms:0.00} ms/sample, {alloc / rounds:N0} B/sample allocated (gpu={pdh.HasGpu}, gpu%={pdh.GpuPercent:0.0}, gpu-procs={pdh.GpuProcessCount})");
+            Console.WriteLine($"PDH.Sample 1-in-4 GPU x{rounds}: {ms:0.00} ms/sample, {alloc / rounds:N0} B/sample allocated (gpu={pdh.HasGpu}, gpu%={pdh.GpuPercent:0.0}, gpu-procs={pdh.GpuProcessCount})");
 
             swTicks = 0;
             const int lightRounds = 40;

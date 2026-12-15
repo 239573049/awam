@@ -274,4 +274,93 @@ public class UiInteractionTests
             Loc.Set(AppLanguage.ZhHans);
         }
     }
+
+    [Fact]
+    public void PointerDrag_Header_ReordersColumns_AndResizeHandleChangesWidth()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        var layout0 = store.TableLayout.Peek();
+        Assert.Equal(ProcessSortColumn.Name, layout0.Order[0]);
+        Assert.True(layout0.Width(ProcessSortColumn.Memory) > 80);
+
+        var cpuHeader = session.FindById("sort-cpu")!;
+        var memoryHeader = session.FindById("sort-memory")!;
+        session.Drag(cpuHeader, memoryHeader);
+        var afterDrag = store.TableLayout.Peek();
+        int cpuIndex = afterDrag.Order.ToList().IndexOf(ProcessSortColumn.Cpu);
+        int memIndex = afterDrag.Order.ToList().IndexOf(ProcessSortColumn.Memory);
+        Assert.True(cpuIndex > memIndex, $"expected CPU after Memory, got cpu={cpuIndex} mem={memIndex} order={string.Join(',', afterDrag.Order)}");
+
+        // A normal header click still sorts after dragging/resizing (no stuck click suppression).
+        session.Click(session.FindById("sort-cpu")!);
+        Assert.Equal(ProcessSortColumn.Cpu, store.SortColumn.Peek());
+        Assert.True(store.SortDescending.Peek());
+
+        double before = store.TableLayout.Peek().Width(ProcessSortColumn.Memory);
+        var handle = session.FindById("th-resize-memory");
+        Assert.NotNull(handle);
+        session.DragBy(handle!, 48, 0);
+        double after = store.TableLayout.Peek().Width(ProcessSortColumn.Memory);
+        Assert.True(after >= before + 35, $"expected width {before} to grow by ~48, got {after}");
+
+        // The flexible name column also becomes explicitly resizable after its resize handle is dragged.
+        double nameBefore = store.TableLayout.Peek().Width(ProcessSortColumn.Name);
+        var nameHandle = session.FindById("th-resize-name");
+        Assert.NotNull(nameHandle);
+        session.DragBy(nameHandle!, -42, 0);
+        double nameAfter = store.TableLayout.Peek().Width(ProcessSortColumn.Name);
+        Assert.True(nameAfter <= nameBefore - 30, $"expected name width {nameBefore} to shrink by ~42, got {nameAfter}");
+        Assert.False(store.TableLayout.Peek().NameFlexible);
+        Assert.NotNull(session.FindById("sort-priority"));
+        // Every process row remains a 9-cell grid cell set after reorder/resize.
+        var row = session.Descendants().First(e => e.GetAttribute("data-process-id") is not null);
+        Assert.Equal(9, row.Children.Count);
+        Assert.Equal(0, session.ErrorCount);
+    }
+
+    [Fact]
+    public void ProcessRows_UseIconGlyphs_NotFilenameInitials_AndHeaderHasRepoAndUpdateEntries()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        Assert.NotNull(session.FindById("open-repo"));
+        Assert.NotNull(session.FindById("open-updates"));
+        var row = session.Descendants().First(e => e.GetAttribute("data-process-id") is not null);
+        Assert.Contains(session.Descendants(), e => (e.GetAttribute("class") ?? "").Contains("app-icon"));
+        Assert.DoesNotContain(session.Descendants(), e => (e.GetAttribute("class") ?? "").Contains("pbadge"));
+        Assert.NotNull(session.FindById("titlebar"));
+        Assert.NotNull(AppIcon.WindowBitmap);
+        Assert.Equal(128, AppIcon.WindowBitmap.Width);
+        Assert.Equal(0, session.ErrorCount);
+    }
+
+    [Fact]
+    public void UpdateDialog_ShowsChangelogAndToggles_AndCloses()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        store.AvailableUpdate.Value = new UpdateRelease(
+            "v9.9.9", "Awam v9.9.9", "- Added feature X\n- Fixed bug Y",
+            "https://example.test/releases/v9.9.9", "2026-12-16T00:00:00Z",
+            "https://example.test/Awam.exe", "Awam.exe", 123456);
+        store.OpenUpdateDialog();
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        Assert.True(store.UpdateDialogOpen.Peek());
+        Assert.NotNull(session.FindById("update-close"));
+        Assert.NotNull(session.FindById("update-check"));
+        Assert.NotNull(session.FindById("update-download"));
+        Assert.Equal("v9.9.9", session.FindByAttribute("data-release", "v9.9.9")?.GetAttribute("data-release"));
+        Assert.Contains("Added feature X", session.Descendants().First(e => e.GetAttribute("data-notes") is not null).GetAttribute("data-notes")!);
+        Assert.Contains(session.Descendants(), e => (e.GetAttribute("data-notes") ?? "").Contains("Added feature X"));
+
+        Assert.True(store.UpdateAutoUpdate.Peek());
+        session.Click(session.FindById("update-auto-toggle")!);
+        Assert.False(store.UpdateAutoUpdate.Peek());
+        Assert.True(store.UpdateAllowPrerelease.Peek());
+        session.Click(session.FindById("update-allow-toggle")!);
+        Assert.False(store.UpdateAllowPrerelease.Peek());
+        session.Click(session.FindById("update-close")!);
+        Assert.False(store.UpdateDialogOpen.Peek());
+        Assert.Equal(0, session.ErrorCount);
+    }
 }

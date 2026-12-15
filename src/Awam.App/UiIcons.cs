@@ -46,4 +46,11 @@ public static class UiIcons
     public static SvgDocument Tree { get; } = Stroke("<path d=\"M6 4v16M18 8v4c0 2-2 3-4 3H6M18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z\"/>");
     public static SvgDocument List { get; } = Stroke("<path d=\"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01\"/>");
     public static SvgDocument Terminal { get; } = Stroke("<path d=\"M4 6l5 6-5 6M12 18h8\"/>");
+    public static SvgDocument Globe { get; } = Stroke("<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18\"/>");
+    public static SvgDocument Chat { get; } = Stroke("<path d=\"M4 5h16v11H9l-5 4z\"/>");
+    public static SvgDocument Code { get; } = Stroke("<path d=\"M8 6l-5 6 5 6M16 6l5 6-5 6M14 4l-4 16\"/>");
+    public static SvgDocument Palette { get; } = Stroke("<path d=\"M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2 0-1.5 1-2 2.5-2H18a3 3 0 0 0 3-3c0-6-4-11-9-11z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10.5\" cy=\"7.5\" r=\"1\"/><circle cx=\"15\" cy=\"8.5\" r=\"1\"/>");
+    public static SvgDocument Note { get; } = Stroke("<path d=\"M5 4h14v16H5zM8 8h8M8 12h8M8 16h5\"/>");
+    public static SvgDocument Monitor { get; } = Stroke("<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/>");
+    public static SvgDocument Github { get; } = Stroke("<path d=\"M15 22v-4a4.8 4.8 0 0 0-1-3.5c3-.3 6-1.5 6-6.5a4.8 4.8 0 0 0-1.3-3.3 4.5 4.5 0 0 0-.1-3.3s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.4 2.7 5.3 3 5.3 3a4.5 4.5 0 0 0-.1 3.3A4.8 4.8 0 0 0 4 9.6c0 5 3 6.2 6 6.5a4.8 4.8 0 0 0-1 3.5V22\"/><path d=\"M9 21c-4.5 1.5-5-2-7-2\"/>");
 }

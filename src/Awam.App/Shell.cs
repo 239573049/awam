@@ -51,6 +51,7 @@ public sealed partial class AwamApp : Component
         bool hasModal = _store.Pending.Value is not null;
         bool hasNotice = _store.NoticeText.Value is not null;
         bool hasContextMenu = _store.ContextMenu.Value is not null;
+        bool hasUpdateDialog = _store.UpdateDialogOpen.Value;
 
         Node body = page switch
         {
@@ -87,6 +88,8 @@ public sealed partial class AwamApp : Component
         };
         if (hasContextMenu)
             rootChildren.Add(new Portal { Children = [new ContextMenuOverlay()] });
+        if (hasUpdateDialog)
+            rootChildren.Add(new Portal { Children = [new UpdateDialogView()] });
         if (hasModal)
             rootChildren.Add(new Portal { Children = [new ModalView()] });
         if (hasNotice)
@@ -97,6 +100,16 @@ public sealed partial class AwamApp : Component
             Ref = _rootRef,
             TabIndex = 0,
             OnKeyDown = OnRootKeyDown,
+            OnPointerMove = e =>
+            {
+                _store.UpdateHeaderDrag(e.Position.X);
+                _store.UpdateColumnResize(e.Position.X);
+            },
+            OnPointerUp = _ =>
+            {
+                _store.EndHeaderDrag();
+                _store.EndColumnResize();
+            },
             Class = (AwAUI.UI.ClassValue)(light ? "app theme-light" : "app"),
             Children = rootChildren,
         });
@@ -135,7 +148,7 @@ public sealed partial class TitleBarView : Component
                 new Div
                 {
                     Class = (AwAUI.UI.ClassValue)"title-logo",
-                    Children = [new Icon(UiIcons.Activity) { Size = "15px" }],
+                    Children = [new Image { Source = AppIcon.Source, Width = 22, Height = 22, Alt = "Awam" }],
                 },
                 new Text("Awam") { Class = (AwAUI.UI.ClassValue)"title-name" },
                 new Text("Awa Task Manager") { Class = (AwAUI.UI.ClassValue)"title-tagline" },
@@ -171,6 +184,7 @@ public sealed partial class HeaderView : Component
         string query = store.Query.Value;
         bool paused = store.Paused.Value;
         bool light = store.IsLight.Value;
+        var availableUpdate = store.AvailableUpdate.Value;
 
         var searchChildren = new NodeList
         {
@@ -208,6 +222,10 @@ public sealed partial class HeaderView : Component
                     Class = (AwAUI.UI.ClassValue)"header-actions",
                     Children =
                     [
+                        Ui.IconButton("open-repo", UiIcons.Github, Loc.T("打开 GitHub 仓库"), async _ => await OpenRepositoryAsync(), "btn ghost icon-btn"),
+                        Ui.IconButton("open-updates", UiIcons.Download,
+                            availableUpdate is null ? Loc.F("检查更新（当前 v{0}）", AwamStore.AppVersion) : Loc.F("有可用更新 {0}", availableUpdate.Tag),
+                            _ => store.OpenUpdateDialog(), availableUpdate is null ? "btn ghost icon-btn" : "btn icon-btn update-available"),
                         Ui.IconButton("refresh-now", UiIcons.Refresh, Loc.T("立即采样 (F5)"), _ => store.RefreshNow(), "btn ghost icon-btn"),
                         Ui.IconButton("toggle-pause", paused ? UiIcons.Play : UiIcons.Pause, paused ? Loc.T("继续采样 (Ctrl+P)") : Loc.T("暂停采样 (Ctrl+P)"),
                             _ => store.SetPaused(!store.Paused.Peek()), paused ? "btn active icon-btn" : "btn icon-btn", size: "13px"),
@@ -218,6 +236,19 @@ public sealed partial class HeaderView : Component
                 },
             ],
         };
+    }
+
+    async System.Threading.Tasks.Task OpenRepositoryAsync()
+    {
+        try
+        {
+            var launcher = Root?.Launcher;
+            if (launcher is not null) await launcher.LaunchUriAsync(new Uri(UpdateService.RepoUrl)).ConfigureAwait(true);
+        }
+        catch
+        {
+            // Optional external link.
+        }
     }
 }
 
@@ -400,7 +431,7 @@ public sealed partial class FooterView : Component
         string duration = snap.IsEmpty ? "—" : $"{snap.SampleDurationMs:0.0} ms";
         var children = new NodeList
         {
-            new Text("Awam v0.5.0 · MIT · AwAUI 0.2.16") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
+            new Text("Awam v0.6.0 · MIT · AwAUI 0.2.16") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
             new Text(Loc.F("·  {0} 个进程", snap.TotalProcesses)),
             new Text(Loc.F("·  {0} 线程", Formatting.Count(snap.TotalThreads))),
             new Text(Loc.F("·  {0} 句柄", Formatting.Count(snap.TotalHandles))),

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -102,15 +103,130 @@ public sealed class AwamStore : IDisposable
     public State<PendingAction?> Pending { get; } = new((PendingAction?)null);
     public State<ContextMenuRequest?> ContextMenu { get; } = new((ContextMenuRequest?)null);
     public State<bool> ContextPriorityOpen { get; } = new(false);
+    public const string AppVersion = "0.6.0";
     public State<bool> IsMaximized { get; } = new(false);
+    public State<ProcessTableLayout> TableLayout { get; } = new(ProcessTableLayout.Default);
+    public State<UpdateRelease?> AvailableUpdate { get; } = new((UpdateRelease?)null);
+    public State<bool> UpdateDialogOpen { get; } = new(false);
+    public State<bool> UpdateChecking { get; } = new(false);
+    public State<bool> UpdateDownloading { get; } = new(false);
+    public State<double> UpdateDownloadProgress { get; } = new(0);
+    public State<string?> UpdateDownloadPath { get; } = new((string?)null);
+    public State<string?> UpdateError { get; } = new((string?)null);
+    public State<string?> UpdateStatus { get; } = new((string?)null);
+    public State<bool> UpdateAutoUpdate { get; } = new(true);
+    public State<bool> UpdateAllowPrerelease { get; } = new(true);
+    UserPreferences? _preferences;
+    int _updateCheckingFlag;
+    int _updateDownloadingFlag;
+
+    ProcessSortColumn? _headerDragColumn;
+    double _headerDragStartX;
+    int _headerDragStartIndex;
+    double _headerDragAverageWidth;
+    bool _suppressSortClick;
+    ProcessSortColumn? _resizeColumn;
+    double _resizeStartX;
+    double _resizeStartWidth;
+
+    public bool IsDraggingColumn => _headerDragColumn is not null;
+    public bool IsResizingColumn => _resizeColumn is not null;
+
+    public void BeginHeaderDrag(ProcessSortColumn column, double x)
+    {
+        _suppressSortClick = false;
+        _headerDragColumn = column;
+        _headerDragStartX = x;
+        var layout = TableLayout.Peek();
+        _headerDragStartIndex = 0;
+        for (int i = 0; i < layout.Order.Count; i++)
+            if (layout.Order[i] == column) { _headerDragStartIndex = i; break; }
+        double sum = 0;
+        for (int i = 0; i < layout.Order.Count; i++) sum += layout.Width(layout.Order[i]);
+        _headerDragAverageWidth = Math.Max(50, sum / Math.Max(1, layout.Order.Count));
+    }
+
+    public void UpdateHeaderDrag(double x)
+    {
+        if (_headerDragColumn is not { } column) return;
+        var layout = TableLayout.Peek();
+        int currentIndex = 0;
+        for (int i = 0; i < layout.Order.Count; i++) if (layout.Order[i] == column) { currentIndex = i; break; }
+        double delta = x - _headerDragStartX;
+        int offset = (int)Math.Round(delta / _headerDragAverageWidth);
+        int target = Math.Clamp(_headerDragStartIndex + offset, 0, layout.Order.Count - 1);
+        if (target != currentIndex)
+        {
+            TableLayout.Value = layout.MoveTo(column, target);
+            _suppressSortClick = true;
+            LayoutVersion.Value = LayoutVersion.Peek() + 1;
+        }
+    }
+
+    public void EndHeaderDrag() => _headerDragColumn = null;
+
+    public bool ConsumeSortSuppression()
+    {
+        bool suppressed = _suppressSortClick;
+        _suppressSortClick = false;
+        return suppressed;
+    }
+
+    public void BeginColumnResize(ProcessSortColumn column, double x)
+    {
+        _resizeColumn = column;
+        _resizeStartX = x;
+        _resizeStartWidth = TableLayout.Peek().Width(column);
+    }
+
+    public void UpdateColumnResize(double x)
+    {
+        if (_resizeColumn is not { } column) return;
+        double width = _resizeStartWidth + (x - _resizeStartX);
+        var layout = TableLayout.Peek().WithWidth(column, width);
+        if (Math.Abs(layout.Width(column) - TableLayout.Peek().Width(column)) < 0.1) return;
+        TableLayout.Value = layout;
+        LayoutVersion.Value = LayoutVersion.Peek() + 1;
+    }
+
+    public void EndColumnResize()
+    {
+        _resizeColumn = null;
+    }
+
+    public void ResetTableLayout()
+    {
+        TableLayout.Value = ProcessTableLayout.Default;
+        LayoutVersion.Value = LayoutVersion.Peek() + 1;
+    }
 
     public ChartPalette Palette => IsLight.Value ? ChartPalette.Light : ChartPalette.Dark;
     public AppLanguage Language => Loc.Current;
+
+    public void AttachPreferences(UserPreferences preferences)
+    {
+        _preferences = preferences;
+        Loc.Set(preferences.Language);
+        IsLight.Value = preferences.IsLight;
+        UpdateAutoUpdate.Value = preferences.AutoUpdate;
+        UpdateAllowPrerelease.Value = preferences.AllowPrerelease;
+    }
+
+    void SavePreferences()
+    {
+        if (_preferences is null) return;
+        _preferences.Language = Loc.Current;
+        _preferences.IsLight = IsLight.Peek();
+        _preferences.AutoUpdate = UpdateAutoUpdate.Peek();
+        _preferences.AllowPrerelease = UpdateAllowPrerelease.Peek();
+        _preferences.Save();
+    }
 
     public void SetLanguage(AppLanguage language)
     {
         if (Loc.Current == language) return;
         Loc.Set(language);
+        SavePreferences();
         ContextMenu.Value = null;
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
         Notify(Loc.F("界面语言已切换为 {0}。", Localizer.LanguageName(language)), NoticeKind.Success);
@@ -195,6 +311,8 @@ public sealed class AwamStore : IDisposable
             Engine.IsPaused = Paused.Value;
             Engine.Start();
         }
+        if (_preferences is not null && UpdateAutoUpdate.Peek())
+            _ = CheckForUpdatesAsync(silent: true);
     }
 
     public void RefreshNow()
@@ -318,7 +436,11 @@ public sealed class AwamStore : IDisposable
             NoticeKind.Info);
     }
 
-    public void ToggleTheme() => IsLight.Value = !IsLight.Value;
+    public void ToggleTheme()
+    {
+        IsLight.Value = !IsLight.Peek();
+        SavePreferences();
+    }
 
     public void Navigate(AwamPage page) => Page.Value = page;
 
@@ -497,8 +619,11 @@ public sealed class AwamStore : IDisposable
 
     public void ResetUiDefaults()
     {
-        if (Loc.Current != AppLanguage.ZhHans) Loc.Set(AppLanguage.ZhHans);
+        Loc.Set(AppLanguage.ZhHans);
         if (!IsLight.Peek()) IsLight.Value = true;
+        UpdateAutoUpdate.Value = true;
+        UpdateAllowPrerelease.Value = true;
+        SavePreferences();
         if (Paused.Peek()) SetPaused(false);
         if (IntervalMs.Peek() != 1000) SetInterval(1000);
         Query.Value = string.Empty;
@@ -507,6 +632,7 @@ public sealed class AwamStore : IDisposable
         SortDescending.Value = false;
         SelectedPid.Value = 0;
         ContextMenu.Value = null;
+        TableLayout.Value = ProcessTableLayout.Default;
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
         Notify(Loc.T("已恢复默认界面偏好：简体中文、浅色主题、1 秒采样、按应用分组、名称升序。"), NoticeKind.Success);
     }
@@ -760,6 +886,134 @@ public sealed class AwamStore : IDisposable
             if (error is null) Notify(Loc.T("连接已断开。"), NoticeKind.Success);
             else Notify(error, NoticeKind.Error);
         });
+    }
+
+    public void OpenUpdateDialog()
+    {
+        ContextMenu.Value = null;
+        UpdateDialogOpen.Value = true;
+        if (_preferences is not null && AvailableUpdate.Peek() is null && !UpdateChecking.Peek() && !UpdateDownloading.Peek() && Volatile.Read(ref _updateCheckingFlag) == 0)
+            _ = CheckForUpdatesAsync(silent: false);
+    }
+
+    public void CloseUpdateDialog() => UpdateDialogOpen.Value = false;
+
+    public void ToggleAutoUpdate()
+    {
+        bool next = !UpdateAutoUpdate.Peek();
+        UpdateAutoUpdate.Value = next;
+        SavePreferences();
+        Notify(next ? Loc.T("已开启默认自动更新。") : Loc.T("已关闭默认自动更新，仍可手动检查更新。"), NoticeKind.Info);
+    }
+
+    public void ToggleAllowPrerelease()
+    {
+        bool next = !UpdateAllowPrerelease.Peek();
+        UpdateAllowPrerelease.Value = next;
+        SavePreferences();
+        AvailableUpdate.Value = null;
+        UpdateDownloadPath.Value = null;
+        Notify(next ? Loc.T("已允许后续更新（包含预发布版本）。") : Loc.T("已关闭预发布更新，仅检查稳定版本。"), NoticeKind.Info);
+        if (UpdateDialogOpen.Peek() && _preferences is not null && Volatile.Read(ref _updateCheckingFlag) == 0)
+            _ = CheckForUpdatesAsync(silent: false);
+    }
+
+    public void CheckForUpdates(bool silent) => _ = CheckForUpdatesAsync(silent);
+
+    public async Task CheckForUpdatesAsync(bool silent)
+    {
+        if (Interlocked.Exchange(ref _updateCheckingFlag, 1) == 1) return;
+        UpdateChecking.Value = true;
+        UpdateError.Value = null;
+        if (!silent) UpdateStatus.Value = Loc.T("正在检查更新…");
+        try
+        {
+            var result = await Task.Run(() => UpdateService.CheckAsync(AppVersion, UpdateAllowPrerelease.Peek())).ConfigureAwait(true);
+            UpdateChecking.Value = false;
+            if (!result.Success)
+            {
+                UpdateError.Value = result.Error ?? Loc.T("未知错误");
+                UpdateStatus.Value = Loc.T("检查更新失败，请检查网络连接。");
+                if (!silent) Notify(Loc.T("检查更新失败，请检查网络连接。"), NoticeKind.Error);
+                return;
+            }
+            if (result.Release is { } release)
+            {
+                AvailableUpdate.Value = release;
+                UpdateError.Value = null;
+                UpdateStatus.Value = Loc.F("发现新版本 {0}。", release.Tag);
+                if (!silent) Notify(Loc.F("发现新版本 {0}。", release.Tag), NoticeKind.Info);
+                if (UpdateAutoUpdate.Peek() && string.IsNullOrEmpty(UpdateDownloadPath.Peek()))
+                    DownloadUpdateInternal(release, silent: true);
+            }
+            else
+            {
+                AvailableUpdate.Value = null;
+                UpdateDownloadPath.Value = null;
+                UpdateStatus.Value = Loc.F("当前已是最新版本（v{0}）。", AppVersion);
+                if (!silent) Notify(Loc.T("当前已是最新版本。"), NoticeKind.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateChecking.Value = false;
+            UpdateError.Value = ex.Message;
+            UpdateStatus.Value = Loc.T("检查更新失败，请检查网络连接。");
+            if (!silent) Notify(Loc.T("检查更新失败，请检查网络连接。"), NoticeKind.Error);
+        }
+        finally
+        {
+            UpdateChecking.Value = false;
+            Interlocked.Exchange(ref _updateCheckingFlag, 0);
+        }
+    }
+
+    public void DownloadUpdate(bool silent)
+    {
+        if (AvailableUpdate.Peek() is { } release) DownloadUpdateInternal(release, silent);
+    }
+
+    void DownloadUpdateInternal(UpdateRelease release, bool silent)
+    {
+        if (Interlocked.Exchange(ref _updateDownloadingFlag, 1) == 1) return;
+        _ = DownloadUpdateAsync(release, silent);
+    }
+
+    async Task DownloadUpdateAsync(UpdateRelease release, bool silent)
+    {
+        UpdateDownloading.Value = true;
+        UpdateDownloadProgress.Value = 0;
+        UpdateError.Value = null;
+        UpdateStatus.Value = Loc.F("正在下载 {0}…", release.Tag);
+        try
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Awam", "updates");
+            var progress = new Progress<double>(p => UpdateDownloadProgress.Value = p);
+            string path = await UpdateService.DownloadAsync(release, dir, progress).ConfigureAwait(true);
+            UpdateDownloadPath.Value = path;
+            UpdateDownloadProgress.Value = 100;
+            UpdateStatus.Value = Loc.F("更新 {0} 已下载，可应用并重启。", release.Tag);
+            if (!silent) Notify(Loc.T("更新包已下载完成。"), NoticeKind.Success);
+        }
+        catch (Exception ex)
+        {
+            UpdateError.Value = ex.Message;
+            UpdateStatus.Value = Loc.T("下载更新失败。");
+            if (!silent) Notify(Loc.F("下载更新失败：{0}", ex.Message), NoticeKind.Error);
+        }
+        finally
+        {
+            UpdateDownloading.Value = false;
+            Interlocked.Exchange(ref _updateDownloadingFlag, 0);
+        }
+    }
+
+    public void ApplyUpdate()
+    {
+        if (UpdateDownloadPath.Peek() is not { Length: > 0 } path) return;
+        string? error = UpdateInstaller.ApplyAndRestart(path);
+        if (error is not null) Notify(Loc.F("应用更新失败：{0}", error), NoticeKind.Error);
+        else Notify(Loc.T("正在重启应用以完成更新…"), NoticeKind.Info);
     }
 
     public void Dispose()

@@ -25,6 +25,7 @@ try {
         @('--page', 'processes', '--menu', '11020', '--out', 'artifacts\processes-context.png', '--frames', '6'),
         @('--page', 'processes', '--lang', 'en', '--out', 'artifacts\processes-en.png', '--frames', '6'),
         @('--page', 'processes', '--lang', 'ko', '--out', 'artifacts\processes-ko.png', '--frames', '6'),
+        @('--page', 'processes', '--update', '--out', 'artifacts\update-center.png', '--frames', '6'),
         @('--page', 'settings', '--lang', 'ko', '--out', 'artifacts\settings-ko.png', '--frames', '6'),
         @('--page', 'processes', '--out', 'artifacts\processes-1360.png', '--width', '1360', '--height', '820', '--frames', '6'),
         @('--page', 'performance', '--perf', '0', '--out', 'artifacts\performance-overview.png', '--frames', '6'),
@@ -48,4 +49,4 @@ try {
 } finally {
     Pop-Location
 }
-Write-Host 'Screenshots rendered (22 headless PNGs across zh-Hans / English / Korean, all expected warnings=0 errors=0).' -ForegroundColor Green
+Write-Host 'Screenshots rendered (23 headless PNGs across zh-Hans / English / Korean, all expected warnings=0 errors=0).' -ForegroundColor Green

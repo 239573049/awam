@@ -25,7 +25,7 @@ Set-Content -Path (Join-Path $artifactDir 'bench-profile-gate.txt') -Value $outp
 Write-Host $output.Trim()
 
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
-if ($output -notmatch 'PDH\.Sample alternating GPU/core x\d+: ([0-9.]+) ms/sample, (\d+) B/sample allocated') {
+if ($output -notmatch 'PDH\.Sample 1-in-4 GPU x\d+: ([0-9.]+) ms/sample, (\d+) B/sample allocated') {
     throw 'Unable to parse PDH profile line from Awam.Bench output.'
 }
 $pdhMs = [double]::Parse($Matches[1], $inv)

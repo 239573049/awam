@@ -32,6 +32,7 @@ public sealed unsafe class WindowsSystemSampler : IMonitorSampler
     Dictionary<int, PrevProcess> _next = new(512);
     ProcessInfo[] _processScratch = new ProcessInfo[1024];
     readonly WindowEnumerator _windows = new();
+    HashSet<int> _visibleWindowPids = new(128);
     readonly PdhTelemetry _pdh = new();
     readonly HardwareInfo _hardware;
     long _lastTimestamp;
@@ -78,9 +79,9 @@ public sealed unsafe class WindowsSystemSampler : IMonitorSampler
         double cpuPercent = SampleCpu(out long totalCapacityDelta);
         long afterCpu = Stopwatch.GetTimestamp();
 
-        // PDH: disk/network/cache every tick; the heavier wildcard GPU query runs on alternating ticks
-        // (first tick heavy, then every 2 seconds at the default 1 s interval) while retaining the last GPU values.
-        _pdh.Sample((_sequence & 1) == 0);
+        // PDH: disk/network/cache every tick; GPU wildcard query runs every 4th tick (4s at defaults) to keep
+        // the critical sampling path lean, while retaining the previous GPU values in between.
+        _pdh.Sample((_sequence & 3) == 0);
         long afterPdh = Stopwatch.GetTimestamp();
         double diskRead = _pdh.DiskReadBytesPerSec;
         double diskWrite = _pdh.DiskWriteBytesPerSec;
@@ -191,7 +192,16 @@ public sealed unsafe class WindowsSystemSampler : IMonitorSampler
         if (status != 0) throw new InvalidOperationException($"NtQuerySystemInformation(SystemProcessInformation) failed: 0x{status:X8}");
         long afterQuery = Stopwatch.GetTimestamp();
 
-        var visibleWindowPids = _windows.GetVisibleWindowPids();
+        HashSet<int> visibleWindowPids;
+        if ((_sequence & 1) == 0)
+        {
+            visibleWindowPids = _windows.GetVisibleWindowPids();
+            _visibleWindowPids = visibleWindowPids;
+        }
+        else
+        {
+            visibleWindowPids = _visibleWindowPids;
+        }
         long afterWindows = Stopwatch.GetTimestamp();
         int processCount = 0;
         _next.Clear();

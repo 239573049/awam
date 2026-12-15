@@ -1,7 +1,7 @@
 ﻿=== Allocation & timing profile (current process, single thread) ===
-PDH.Sample alternating GPU/core x40: 3.11 ms/sample, 0 B/sample allocated (gpu=True, gpu%=0.0, gpu-procs=0)
-   PDH core-only=2.50 ms (collect=2.29, read=0.00), GPU-heavy=3.36 ms
-   PDH heavy breakdown: coreCollect=2.93 coreRead=0.01 gpuCollect=0.21 gpuRead=0.53
-WindowsSystemSampler.Sample x5 (250 ms apart): 11.94 ms/sample, 65,923 B/sample allocated, avg-processes=585
-   last profile: total=13.03 mem=0.03 cpu=0.03 pdh=4.03 procs=8.94 (ntquery=8.44 windows=0.33 parseLoop=0.12)
+PDH.Sample 1-in-4 GPU x40: 2.64 ms/sample, 0 B/sample allocated (gpu=True, gpu%=67.5, gpu-procs=2)
+   PDH core-only=2.34 ms (collect=2.12, read=0.00), GPU-heavy=3.21 ms
+   PDH heavy breakdown: coreCollect=2.29 coreRead=0.01 gpuCollect=0.21 gpuRead=0.63
+WindowsSystemSampler.Sample x5 (250 ms apart): 11.43 ms/sample, 63,393 B/sample allocated, avg-processes=563
+   last profile: total=12.41 mem=0.04 cpu=0.29 pdh=3.03 procs=9.05 (ntquery=8.67 windows=0.22 parseLoop=0.12)
 
