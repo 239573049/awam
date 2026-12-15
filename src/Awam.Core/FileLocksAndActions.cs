@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+
+namespace Awam.Core;
+
+public sealed record FileHolder(int Pid, string FriendlyName, string ImageName, string ApplicationPath);
+
+public sealed record FileLockResult(bool Success, string? Error, FileHolder[] Holders);
+
+/// <summary>Uses the Windows Restart Manager to find which processes currently hold a file.</summary>
+public static unsafe class FileLockService
+{
+    public static FileLockResult FindHolderProcesses(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return new FileLockResult(false, "请输入或选择一个文件。", []);
+        string fullPath;
+        try { fullPath = Path.GetFullPath(path.Trim().Trim('"')); }
+        catch (Exception ex) { return new FileLockResult(false, "路径无效：" + ex.Message, []); }
+        if (Directory.Exists(fullPath)) return new FileLockResult(false, "Restart Manager 按文件登记占用；文件夹请展开后选择具体文件。", []);
+        if (!File.Exists(fullPath)) return new FileLockResult(false, "文件不存在：" + fullPath, []);
+
+        uint session = 0;
+        char* key = stackalloc char[33];
+        int status = Native.RmStartSession(out session, 0, key);
+        if (status != 0) return new FileLockResult(false, "无法启动 Restart Manager 会话：" + new Win32Exception(status).Message, []);
+        try
+        {
+            fixed (char* pathPtr = fullPath)
+            {
+                char** files = &pathPtr;
+                status = Native.RmRegisterResources(session, 1, files, 0, 0, 0, 0);
+            }
+            if (status != 0) return new FileLockResult(false, "注册文件失败：" + new Win32Exception(status).Message, []);
+
+            uint needed = 0, count = 0, reasons = 0;
+            status = Native.RmGetList(session, out needed, ref count, null, out reasons);
+            if (needed == 0) return new FileLockResult(true, null, []);
+            int stride = Marshal.SizeOf<Native.RmProcessInfo>();
+            Native.RmProcessInfo* entries = (Native.RmProcessInfo*)NativeMemory.Alloc((nuint)needed, (nuint)stride);
+            try
+            {
+                count = needed;
+                status = Native.RmGetList(session, out needed, ref count, entries, out reasons);
+                if (status != 0)
+                    return new FileLockResult(false, "枚举占用进程失败：" + new Win32Exception(status).Message, []);
+                var holders = new List<FileHolder>((int)count);
+                var seen = new HashSet<int>();
+                for (int i = 0; i < count; i++)
+                {
+                    byte* entry = (byte*)entries + i * stride;
+                    int pid = *(int*)entry;
+                    if (!seen.Add(pid)) continue;
+                    string appPath = Marshal.PtrToStringUni((nint)(entry + 12)) ?? ""; // RM_UNIQUE_PROCESS is 12 bytes (DWORD + FILETIME)
+                    string imageName = "";
+                    try { imageName = Path.GetFileName(appPath); } catch { }
+                    if (string.IsNullOrEmpty(imageName))
+                    {
+                        try { using var p = Process.GetProcessById(pid); imageName = p.ProcessName; } catch { imageName = "unknown"; }
+                    }
+                    string friendly;
+                    try { friendly = ProcessCatalog.Get(imageName).FriendlyName; }
+                    catch { friendly = imageName; }
+                    holders.Add(new FileHolder(pid, friendly, Formatting.ExeLabel(imageName), appPath));
+                }
+                return new FileLockResult(true, null, holders.ToArray());
+            }
+            finally
+            {
+                NativeMemory.Free(entries);
+            }
+        }
+        finally
+        {
+            Native.RmEndSession(session);
+        }
+    }
+}
+
+/// <summary>Safe wrappers for process actions. PIDs 0/4 and the current process are always protected.</summary>
+public static unsafe class ProcessActions
+{
+    public static string? TryGetPath(int pid)
+    {
+        if (pid <= 0) return null;
+        nint handle = Native.OpenProcess(Native.ProcessQueryLimitedInformation, false, pid);
+        if (handle == 0) return null;
+        try
+        {
+            char* buffer = stackalloc char[1024];
+            uint size = 1024;
+            return Native.QueryFullProcessImageNameW(handle, 0, buffer, ref size) ? new string(buffer, 0, (int)size) : null;
+        }
+        finally
+        {
+            Native.CloseHandle(handle);
+        }
+    }
+
+    public static bool IsProtected(int pid) => pid <= 4 || pid == Environment.ProcessId;
+
+    /// <summary>Terminates a process (optionally its entire tree). Returns null on success or a readable error.</summary>
+    public static string? Kill(int pid, bool entireTree, long expectedCreateTime100ns = 0)
+    {
+        if (IsProtected(pid)) return "该进程受保护，不能结束。";
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            if (expectedCreateTime100ns > 0)
+            {
+                try
+                {
+                    long actual = process.StartTime.ToUniversalTime().ToFileTime();
+                    if (Math.Abs(actual - expectedCreateTime100ns) > TimeSpan.TicksPerSecond * 2)
+                        return "目标进程已退出或被另一个实例替换，请刷新后重试。";
+                }
+                catch
+                {
+                    // StartTime can be unavailable for protected processes; fall through to Kill and report its error.
+                }
+            }
+            process.Kill(entireProcessTree: entireTree);
+            return null;
+        }
+        catch (ArgumentException) { return "进程已经退出。"; }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 5) { return "拒绝访问：结束此进程可能需要管理员权限。"; }
+        catch (InvalidOperationException) { return "进程已经退出。"; }
+        catch (Exception ex) { return ex.Message; }
+    }
+
+    /// <summary>Sets a Win32 priority class (0x40 low, 0x20 normal, 0x80 high, ...). Null = success.</summary>
+    public static string? SetPriority(int pid, uint priorityClass)
+    {
+        if (IsProtected(pid)) return "该进程受保护，不能调整优先级。";
+        if (priorityClass is not (0x40 or 0x4000 or 0x20 or 0x8000 or 0x80))
+            return "不支持的优先级。";
+        nint handle = Native.OpenProcess(Native.ProcessSetInformation | Native.ProcessQueryLimitedInformation, false, pid);
+        if (handle == 0)
+        {
+            int err = Marshal.GetLastWin32Error();
+            return err == 5 ? "拒绝访问：调整该进程优先级可能需要管理员权限。" : new Win32Exception(err).Message;
+        }
+        try
+        {
+            if (Native.SetPriorityClass(handle, priorityClass)) return null;
+            int err = Marshal.GetLastWin32Error();
+            return err == 5 ? "拒绝访问：调整该进程优先级可能需要管理员权限。" : new Win32Exception(err).Message;
+        }
+        finally
+        {
+            Native.CloseHandle(handle);
+        }
+    }
+}

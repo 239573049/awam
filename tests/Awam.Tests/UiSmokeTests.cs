@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using Awam.App;
+using Awam.Core;
+using AwAUI;
+using AwAUI.Headless;
+using AwAUI.Platform;
+using AwAUI.Render;
+using AwAUI.Text;
+using AwAUI.Themes.Fluent;
+using AwAUI.UI;
+
+namespace Awam.Tests;
+
+/// <summary>
+/// Mounts the real Awam application into AwAUI's headless platform and renders every page with the software backend.
+/// This exercises the component tree, CSS cascade, layout, DrawingSurface painting, input widgets, Portal overlays and
+/// the diagnostic pipeline without opening a window.
+/// </summary>
+public class UiSmokeTests
+{
+    public static IEnumerable<object[]> Pages => new[]
+    {
+        new object[] { AwamPage.Processes },
+        new object[] { AwamPage.Performance },
+        new object[] { AwamPage.History },
+        new object[] { AwamPage.Files },
+        new object[] { AwamPage.Settings },
+        new object[] { AwamPage.About },
+        new object[] { AwamPage.Services },
+        new object[] { AwamPage.Startup },
+        new object[] { AwamPage.Connections },
+    };
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void EveryPage_RendersHeadless_WithZeroDiagnostics(AwamPage page) => RenderPage(page, light: false, openModal: false);
+
+    [Fact]
+    public void ProcessesPage_LightTheme_RendersHeadless() => RenderPage(AwamPage.Processes, light: true, openModal: false);
+
+    [Fact]
+    public void ModalOverlay_MountsInPortal_AndDismissesCleanly() => RenderPage(AwamPage.Processes, light: false, openModal: true);
+
+    [Fact]
+    public void ProcessesPage_SelectedProcessDetail_RendersHeadless()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        store.SelectedPid.Value = 12120;
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: false, frames: 5);
+        Assert.Equal(0, session.ErrorCount);
+        Assert.NotNull(session.Window.Framebuffer);
+        Assert.Equal(1600, session.Window.Framebuffer!.Width);
+        Assert.Equal(1000, session.Window.Framebuffer.Height);
+    }
+
+    static void RenderPage(AwamPage page, bool light, bool openModal)
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        if (openModal)
+            store.RequestConfirm("结束任务", "这是一个用于无头测试的确认对话框。", "确认", true, () => System.Threading.Tasks.Task.CompletedTask);
+
+        using var session = HeadlessSession.Start(store, page, light, frames: page is AwamPage.Services or AwamPage.Startup or AwamPage.Connections ? 10 : 5);
+        Assert.Equal(0, session.ErrorCount);
+        Assert.NotNull(session.Window.Framebuffer);
+        Assert.Equal(1600, session.Window.Framebuffer!.Width);
+        Assert.Equal(1000, session.Window.Framebuffer.Height);
+        if (openModal)
+        {
+            Assert.NotNull(store.Pending.Peek());
+            store.DismissPending();
+            session.Tick();
+            Assert.Null(store.Pending.Peek());
+            Assert.Equal(0, session.ErrorCount);
+        }
+    }
+}
+
+internal sealed class HeadlessSession : IDisposable
+{
+    readonly SingleViewApplicationLifetime _lifetime;
+    readonly IDisposable _session;
+    readonly ManualUIClock _clock;
+    readonly HeadlessPlatform _platform;
+    readonly SoftwareRenderBackend _renderer;
+    readonly ErrorCounter _errors;
+
+    private HeadlessSession(
+        HeadlessPlatform platform, HeadlessWindow window, SoftwareRenderBackend renderer, ManualUIClock clock,
+        SingleViewApplicationLifetime lifetime, IDisposable session, ErrorCounter errors)
+    {
+        _platform = platform;
+        Window = window;
+        _renderer = renderer;
+        _clock = clock;
+        _lifetime = lifetime;
+        _session = session;
+        _errors = errors;
+    }
+
+    public HeadlessWindow Window { get; }
+    public int ErrorCount => _errors.Value;
+
+    public static HeadlessSession Start(AwamStore store, AwamPage page, bool light, int frames)
+    {
+        store.Page.Value = page;
+        store.IsLight.Value = light;
+        var application = new AwamDesktopApplication(store, autoStart: false);
+        var platform = new HeadlessPlatform { DefaultScale = 1.0 };
+        var window = (HeadlessWindow)platform.CreateWindow(new WindowOptions { Title = "Awam · Awa Task Manager", Size = new Size(1600, 1000) });
+        var renderer = new SoftwareRenderBackend();
+        var clock = new ManualUIClock();
+        var errors = new ErrorCounter();
+        var lifetime = new SingleViewApplicationLifetime(window, platform, renderer, CreateTextEngine())
+        {
+            HostConfiguring = host =>
+            {
+                host.Root.Clock = clock;
+                host.Root.Diagnostic += d =>
+                {
+                    if (d.Severity == DiagnosticSeverity.Error)
+                    {
+                        Interlocked.Increment(ref errors.Value);
+                        Console.Error.WriteLine(d.ToString());
+                    }
+                };
+                host.UseFluentTheme();
+            },
+        };
+        var session = lifetime.Attach(application, []);
+        bool asyncCatalog = page is AwamPage.Services or AwamPage.Startup or AwamPage.Connections;
+        for (int i = 0; i < frames; i++)
+        {
+            if (asyncCatalog) Thread.Sleep(35);
+            clock.Advance(platform.FrameInterval);
+            platform.RunFrame();
+        }
+        return new HeadlessSession(platform, window, renderer, clock, lifetime, session, errors);
+    }
+
+    public void Tick()
+    {
+        _clock.Advance(_platform.FrameInterval);
+        _platform.RunFrame();
+    }
+
+    public void Dispose()
+    {
+        _session.Dispose();
+        _renderer.Dispose();
+    }
+
+    static TextEngine CreateTextEngine()
+    {
+        var fonts = new FontCollection { SystemFonts = SystemFonts.Default };
+        string? fontFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts", "msyh.ttc");
+        if (File.Exists(fontFile))
+        {
+            try { fonts.RegisterFile(fontFile); } catch { }
+        }
+        foreach (string generic in new[] { "sans-serif", "system-ui", "ui-sans-serif", "serif" }) fonts.SetGenericFamily(generic, "Microsoft YaHei UI");
+        foreach (string generic in new[] { "monospace", "ui-monospace" }) fonts.SetGenericFamily(generic, "Consolas");
+        return new DefaultTextEngine(fonts);
+    }
+
+    sealed class ErrorCounter
+    {
+        public int Value;
+    }
+}

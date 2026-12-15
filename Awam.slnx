@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Awam.Core/Awam.Core.csproj" />
+  <Project Path="src/Awam.App/Awam.App.csproj" />
+  <Project Path="tests/Awam.Tests/Awam.Tests.csproj" />
+  <Project Path="tools/Awam.Bench/Awam.Bench.csproj" />
+  <Project Path="tools/Awam.Preview/Awam.Preview.csproj" />
+</Solution>

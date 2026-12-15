@@ -1,0 +1,137 @@
+using System;
+using Awam.Core;
+using AwAUI.UI;
+
+namespace Awam.App;
+
+public sealed partial class SettingsPage : Component
+{
+    protected override Node Build()
+    {
+        var store = Use<AwamStore>();
+        bool light = store.IsLight.Value;
+        bool paused = store.Paused.Value;
+        int interval = store.IntervalMs.Value;
+        bool demo = store.IsDemo.Value;
+        var snap = store.Snapshot.Value;
+
+        var scroll = new Div { Class = (ClassValue)"settings-scroll" };
+
+        scroll.Children.Add(Card(
+            "外观与主题",
+            "行内样式变量控制整套配色。切换主题不会重建监控引擎，也不会清空进程或历史数据。",
+            [
+                Row("主题", [
+                    OptionButton("settings-theme-dark", "深色", !light, () => { if (store.IsLight.Peek()) store.ToggleTheme(); }),
+                    OptionButton("settings-theme-light", "浅色", light, () => { if (!store.IsLight.Peek()) store.ToggleTheme(); }),
+                ]),
+            ]));
+
+        var intervalButtons = new NodeList();
+        foreach (int option in AwamStore.IntervalOptions)
+        {
+            int ms = option;
+            intervalButtons.Add(OptionButton("settings-interval-" + ms, AwamStore.FormatInterval(ms), interval == ms, () => store.SetInterval(ms)));
+        }
+
+        scroll.Children.Add(Card(
+            "采样与性能",
+            "采样在后台线程进行，每次产生一个不可变的 MonitorSnapshot。界面只在采样完成时更新，不轮询、不在渲染循环里读取系统 API。缩短间隔会提高时间分辨率，也会增加 CPU 唤醒频率。",
+            [
+                Row("采样间隔", intervalButtons),
+                Row("采样控制", [
+                    Ui.Button("settings-pause-toggle", paused ? "恢复采样" : "暂停采样", _ => store.SetPaused(!paused), paused ? "btn primary sm" : "btn sm"),
+                    Ui.Button("settings-sample-now", "立即采样一次", _ => store.RefreshNow(), "btn sm"),
+                ]),
+                new Div
+                {
+                    Class = (ClassValue)"side-section",
+                    Children =
+                    [
+                        Ui.KV("上一帧采样耗时", snap.IsEmpty ? "—" : $"{snap.SampleDurationMs:0.0} ms（{SampleSourceLabel(snap)}）"),
+                        Ui.KV("进程 / 线程 / 句柄", snap.IsEmpty ? "—" : $"{snap.TotalProcesses} / {Formatting.Count(snap.TotalThreads)} / {Formatting.Count(snap.TotalHandles)}"),
+                        Ui.KV("历史采样点", Formatting.Count(store.History.Count)),
+                        Ui.KV("历史缓冲估算内存", Formatting.Bytes(store.History.EstimatedBytes)),
+                        Ui.KV("历史保留上限", $"{Formatting.Count(store.History.Capacity)} 个采样点（1 秒间隔时为 30 天）"),
+                    ],
+                },
+            ]));
+
+        scroll.Children.Add(Card(
+            "数据源",
+            "实时模式直接读取本机 Windows 原生接口；演示模式仅替换进程、性能与历史遥测为确定性合成数据（含 24 小时合成历史），不会操作系统进程；服务、启动项、连接与文件占用页面仍只读浏览本机实时系统。切换数据源会重置历史缓冲区。",
+            [
+                Row("当前数据", [
+                    OptionButton("settings-source-live", "实时系统数据", !demo, () => store.SwitchDemo(false)),
+                    OptionButton("settings-source-demo", "演示数据（24 小时合成历史）", demo, () => store.SwitchDemo(true)),
+                ]),
+            ]));
+
+        scroll.Children.Add(Card(
+            "隐私与权限",
+            "进程、CPU、内存、磁盘、网络、GPU、服务、启动项、连接与文件占用数据全部在本机内存中处理；应用不包含遥测、账号、云同步或自动上传逻辑。历史缓冲区退出即清空，不写入磁盘。",
+            [
+                Row("当前权限", [
+                    new Text(store.Hardware.IsAdministrator ? "管理员权限：可以读取完整系统计数并尝试结束更多进程。" : "标准权限：可以查看全部进程；结束系统进程、调整部分优先级或停止服务可能被 Windows 拒绝。") { Class = (ClassValue)"settings-desc" },
+                ]),
+            ]));
+
+        scroll.Children.Add(Card(
+            "键盘快捷键",
+            "仅在 Awam 窗口获得焦点时生效，不注册操作系统级全局热键。按键事件从当前焦点控件冒泡到根组件处理。",
+            [
+                new Text("Ctrl+F 聚焦搜索框　·　Ctrl+1 … Ctrl+9 切换到第 1–9 个页面　·　Ctrl+Tab / Ctrl+Shift+Tab 下一个 / 上一个页面") { Class = (ClassValue)"about-list" },
+                new Text("F5 立即采样一次　·　Ctrl+P 暂停 / 恢复采样　·　Ctrl+L 切换深色 / 浅色主题") { Class = (ClassValue)"about-list" },
+            ]));
+
+        scroll.Children.Add(Card(
+            "恢复默认",
+            "恢复深色主题、1 秒采样间隔、按应用分组与名称升序，并清空搜索与当前进程选择。不会修改数据源或系统设置。",
+            [
+                Row("默认偏好", [
+                    Ui.Button("settings-reset", "恢复默认界面偏好", _ => store.ResetUiDefaults(), "btn sm"),
+                ]),
+            ]));
+
+        return new Div
+        {
+            Class = (ClassValue)"content-page",
+            Children =
+            [
+                new Div
+                {
+                    Class = (ClassValue)"card",
+                    Style = "flex: 1; min-height: 0; padding: 4px 6px;",
+                    Children = [scroll],
+                },
+            ],
+        };
+    }
+
+    static string SampleSourceLabel(MonitorSnapshot snap)
+    {
+        if (snap.IsDemo) return "演示采样器";
+        if (snap.SampleDurationMs >= 25) return "原生系统调用；耗时受当前系统负载影响";
+        return "原生系统调用";
+    }
+
+    static Div Card(string title, string description, NodeList children)
+    {
+        var div = new Div { Class = (ClassValue)"card settings-card" };
+        div.Children.Add(new Text(title) { Class = (ClassValue)"settings-title" });
+        div.Children.Add(new Text(description) { Class = (ClassValue)"settings-desc" });
+        foreach (var child in children) div.Children.Add(child);
+        return div;
+    }
+
+    static Div Row(string label, NodeList children)
+    {
+        var row = new Div { Class = (ClassValue)"option-row" };
+        row.Children.Add(new Text(label) { Class = (ClassValue)"option-label" });
+        foreach (var child in children) row.Children.Add(child);
+        return row;
+    }
+
+    static Button OptionButton(string id, string label, bool active, Action onClick) =>
+        Ui.Button(id, label, _ => onClick(), active ? "chip is-active" : "chip");
+}
