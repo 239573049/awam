@@ -24,88 +24,94 @@ public static class TrayCardStyles
 {
     public const string Css = """
         .tray-card-host, .tray-card-stage {
-            --tc-bg: #151f2c;
-            --tc-card: #1b2838;
-            --tc-border: #2b3d52;
-            --tc-text: #eaf1fb;
-            --tc-text2: #a6b6ca;
-            --tc-muted: #7d90a7;
-            --tc-track: #24354a;
-            --tc-accent: #57adff;
-            --tc-purple: #9b8cff;
+            --tc-bg: #111318;
+            --tc-card: #181b22;
+            --tc-border: rgba(255, 255, 255, 0.09);
+            --tc-hairline: rgba(255, 255, 255, 0.055);
+            --tc-text: #f4f6f9;
+            --tc-text2: #a7afbc;
+            --tc-muted: #6f7785;
+            --tc-accent: #5ab0ff;
+            --tc-purple: #a78bfa;
             --tc-pink: #f472b6;
             --tc-green: #34d399;
-            --tc-amber: #f5a524;
-            --tc-red: #f87171;
+            --tc-amber: #f5b544;
             width: 100%;
             height: 100%;
-            font-family: "Microsoft YaHei UI", "Segoe UI", "Noto Sans SC", "Noto Sans", sans-serif;
+            font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Noto Sans SC", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
         }
         .tray-card-host.theme-light, .tray-card-stage.theme-light {
-            --tc-bg: #ffffff;
-            --tc-card: #f4f8fc;
-            --tc-border: #d7e2ee;
-            --tc-text: #122034;
-            --tc-text2: #4b5f77;
-            --tc-muted: #7a8ba0;
-            --tc-track: #e3edf7;
-            --tc-accent: #1677d2;
-            --tc-purple: #7666e8;
-            --tc-pink: #db4b93;
-            --tc-green: #0d9f75;
-            --tc-amber: #b45309;
-            --tc-red: #dc2626;
+            --tc-bg: #fdfdfe;
+            --tc-card: #f5f6f8;
+            --tc-border: rgba(15, 23, 42, 0.085);
+            --tc-hairline: rgba(15, 23, 42, 0.05);
+            --tc-text: #111827;
+            --tc-text2: #4b5565;
+            --tc-muted: #7c8798;
+            --tc-accent: #0a84ff;
+            --tc-purple: #7357f6;
+            --tc-pink: #db2777;
+            --tc-green: #0e9f76;
+            --tc-amber: #c2740a;
         }
         .tray-card-host { background-color: var(--tc-bg); }
         .tray-card-stage {
             display: flex; align-items: center; justify-content: center;
-            background: linear-gradient(135deg, #dce7f2 0%, #eef4fa 55%, #d8e5f1 100%);
+            background-color: #0f1115;
         }
-        .tray-card-preview-frame { width: 320px; height: 276px; }
+        .tray-card-stage.theme-light { background-color: #edf0f4; }
+        .tray-card-preview-frame { width: 348px; height: 324px; }
         .tray-card {
-            width: 100%; height: 100%; box-sizing: border-box; padding: 12px 14px; gap: 8px;
+            width: 100%; height: 100%; box-sizing: border-box; padding: 12px 13px 10px 13px; gap: 9px;
             display: flex; flex-direction: column; background-color: var(--tc-bg); color: var(--tc-text);
-            border: 1px solid var(--tc-border); border-radius: 12px;
+            border: 1px solid var(--tc-border); border-radius: 18px;
         }
-        .tray-card-head { height: 22px; flex-shrink: 0; display: flex; align-items: center; gap: 7px; }
-        .tray-card-logo { width: 20px; height: 20px; border-radius: 6px; overflow: hidden; flex-shrink: 0; background-color: transparent; }
-        .tray-card-title { font-size: 12px; font-weight: 700; color: var(--tc-text); white-space: nowrap; }
-        .tray-card-sub { font-size: 9.5px; color: var(--tc-muted); white-space: nowrap; }
-        .tray-card-pill {
-            height: 18px; padding: 0 7px; border-radius: 999px; display: flex; align-items: center;
-            border: 1px solid var(--tc-border); background-color: var(--tc-card); color: var(--tc-text2);
-            font-size: 9px; white-space: nowrap;
-        }
-        .tray-card-pill.live { color: var(--tc-green); border-color: rgba(52, 211, 153, 0.35); }
-        .tray-card-pill.warn { color: var(--tc-amber); border-color: rgba(245, 165, 36, 0.35); }
+        .tray-card-head { height: 24px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+        .tray-card-logo { width: 22px; height: 22px; border-radius: 7px; overflow: hidden; flex-shrink: 0; }
+        .tray-card-title { font-size: 13.5px; font-weight: 700; letter-spacing: -0.1px; color: var(--tc-text); line-height: 18px; white-space: nowrap; }
+        .tray-card-sub { font-size: 9.5px; color: var(--tc-muted); line-height: 14px; white-space: nowrap; }
+        .tray-card-status { display: flex; align-items: center; gap: 5px; color: var(--tc-text2); font-size: 9.5px; font-weight: 600; line-height: 14px; white-space: nowrap; }
+        .tray-card-status-dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; background-color: var(--tc-green); }
+        .tray-card-status.demo .tray-card-status-dot { background-color: var(--tc-accent); }
+        .tray-card-status.warn .tray-card-status-dot { background-color: var(--tc-amber); }
         .tray-card-tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         .tray-tile {
-            min-width: 0; min-height: 0; padding: 8px 10px; border-radius: 9px; background-color: var(--tc-card);
-            border: 1px solid var(--tc-border); display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+            min-width: 0; min-height: 0; padding: 9px 11px 8px 11px; border-radius: 12px;
+            background-color: var(--tc-card); border: 1px solid var(--tc-hairline);
+            display: flex; flex-direction: column; gap: 2px; overflow: hidden;
         }
-        .tray-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-        .tray-tile-label { font-size: 10px; color: var(--tc-text2); font-weight: 600; letter-spacing: 0.2px; }
-        .tray-tile-dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; }
-        .tray-tile-dot.cpu, .tray-meter-fill.cpu { background-color: var(--tc-accent); }
-        .tray-tile-dot.mem, .tray-meter-fill.mem { background-color: var(--tc-purple); }
-        .tray-tile-dot.gpu, .tray-meter-fill.gpu { background-color: var(--tc-pink); }
-        .tray-tile-dot.net, .tray-meter-fill.net { background-color: var(--tc-green); }
-        .tray-tile-value { font-size: 19px; font-weight: 700; color: var(--tc-text); line-height: 22px; white-space: nowrap; }
-        .tray-tile-value.small { font-size: 12.5px; line-height: 18px; padding-top: 2px; }
-        .tray-tile-sub { font-size: 9.5px; color: var(--tc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .tray-meter { height: 4px; border-radius: 999px; background-color: var(--tc-track); overflow: hidden; }
-        .tray-meter-fill { height: 4px; border-radius: 999px; }
+        .tray-tile-top { height: 13px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .tray-tile-label { font-size: 10px; line-height: 13px; color: var(--tc-text2); font-weight: 600; letter-spacing: 0.25px; }
+        .tray-tile-dot { width: 5px; height: 5px; border-radius: 999px; flex-shrink: 0; }
+        .tray-tile-dot.cpu { background-color: var(--tc-accent); }
+        .tray-tile-dot.mem { background-color: var(--tc-purple); }
+        .tray-tile-dot.gpu { background-color: var(--tc-pink); }
+        .tray-tile-dot.net { background-color: var(--tc-green); }
+        .tray-tile-value-row { height: 28px; flex-shrink: 0; display: flex; align-items: baseline; gap: 3px; }
+        .tray-tile-value { font-size: 26px; font-weight: 600; letter-spacing: -0.6px; color: var(--tc-text); line-height: 28px; white-space: nowrap; }
+        .tray-tile-unit { font-size: 10.5px; font-weight: 500; color: var(--tc-text2); line-height: 14px; white-space: nowrap; }
+        .tray-tile-sub { height: 13px; flex-shrink: 0; font-size: 9.5px; line-height: 13px; color: var(--tc-muted); white-space: nowrap; }
+        .tray-tile-spark { width: 100%; height: 36px; flex-shrink: 0; margin-top: 1px; }
         .tray-card-foot {
-            height: 19px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            font-size: 9.5px; color: var(--tc-text2);
+            height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            font-size: 9.5px; line-height: 14px; color: var(--tc-text2);
         }
-        .tray-card-foot-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tray-card-foot-text { white-space: nowrap; }
         .tray-card-foot-hint { color: var(--tc-muted); white-space: nowrap; }
         """;
 }
 
 public sealed partial class TrayCardView : Component
 {
+    static readonly AwAUI.Color s_cpuLight = AwAUI.Color.Parse("#0a84ff");
+    static readonly AwAUI.Color s_cpuDark = AwAUI.Color.Parse("#5ab0ff");
+    static readonly AwAUI.Color s_memLight = AwAUI.Color.Parse("#7357f6");
+    static readonly AwAUI.Color s_memDark = AwAUI.Color.Parse("#a78bfa");
+    static readonly AwAUI.Color s_gpuLight = AwAUI.Color.Parse("#db2777");
+    static readonly AwAUI.Color s_gpuDark = AwAUI.Color.Parse("#f472b6");
+    static readonly AwAUI.Color s_netLight = AwAUI.Color.Parse("#0e9f76");
+    static readonly AwAUI.Color s_netDark = AwAUI.Color.Parse("#34d399");
+
     protected override Node Build()
     {
         var store = Use<AwamStore>();
@@ -114,30 +120,39 @@ public sealed partial class TrayCardView : Component
         bool paused = store.Paused.Value;
         bool demo = store.IsDemo.Value;
         bool empty = s.IsEmpty;
+        var frame = store.History.Query(TimeSpan.FromSeconds(60), 44);
+        bool gpuAvailable = !empty && s.GpuAvailable;
 
-        string cpuText = empty ? "—" : Formatting.PercentWhole(s.CpuPercent);
-        string memText = empty ? "—" : Formatting.PercentWhole(s.MemoryPercent);
-        string gpuText = !empty && s.GpuAvailable ? Formatting.PercentWhole(s.GpuPercent) : "—";
+        string cpuValue = empty ? "—" : Formatting.PercentWhole(s.CpuPercent).TrimEnd('%');
+        string cpuUnit = empty ? "" : "%";
+        string memValue = empty ? "—" : Formatting.PercentWhole(s.MemoryPercent).TrimEnd('%');
+        string memUnit = empty ? "" : "%";
+        string gpuValue = gpuAvailable ? Formatting.PercentWhole(s.GpuPercent).TrimEnd('%') : "—";
+        string gpuUnit = gpuAvailable ? "%" : "";
+        var netRate = empty ? ("0", "KB/s") : Formatting.StatRate(s.NetTotalBytesPerSec);
+        string netValue = empty ? "—" : netRate.Item1;
+        string netUnit = empty ? "" : netRate.Item2;
         string netRecv = empty ? "—" : Formatting.Rate(s.NetRecvBytesPerSec);
         string netSend = empty ? "—" : Formatting.Rate(s.NetSendBytesPerSec);
-        double cpu = empty ? 0 : Math.Clamp(s.CpuPercent, 0, 100);
-        double mem = empty ? 0 : Math.Clamp(s.MemoryPercent, 0, 100);
-        double gpu = !empty && s.GpuAvailable ? Math.Clamp(s.GpuPercent, 0, 100) : 0;
-        double net = empty ? 0 : Math.Clamp(s.NetTotalBytesPerSec / (1024 * 1024) * 100, 0, 100);
+        float netMax = ChartRenderer.NiceMax(frame.Max(HistoryMetric.Net), 0.5f);
 
         var head = new Div
         {
             Class = (ClassValue)"tray-card-head",
             Children =
             [
-                new Div { Class = (ClassValue)"tray-card-logo", Children = [new Image { Source = AppIcon.Source, Width = 20, Height = 20, Alt = "Awam" }] },
+                new Div { Class = (ClassValue)"tray-card-logo", Children = [new Image { Source = AppIcon.Source, Width = 22, Height = 22, Alt = "Awam" }] },
                 new Text("Awam") { Class = (ClassValue)"tray-card-title" },
                 new Text(Loc.F("当前 v{0}", AwamStore.AppVersion)) { Class = (ClassValue)"tray-card-sub" },
                 new Div { Class = (ClassValue)"spacer" },
                 new Div
                 {
-                    Class = (ClassValue)(paused ? "tray-card-pill warn" : demo ? "tray-card-pill" : "tray-card-pill live"),
-                    Children = [new Text(paused ? Loc.T("采样已暂停") : demo ? Loc.T("演示数据") : Loc.T("实时数据"))],
+                    Class = (ClassValue)("tray-card-status " + (paused ? "warn" : demo ? "demo" : "live")),
+                    Children =
+                    [
+                        new Div { Class = (ClassValue)"tray-card-status-dot" },
+                        new Text(paused ? Loc.T("采样已暂停") : demo ? Loc.T("演示数据") : Loc.T("实时数据")),
+                    ],
                 },
             ],
         };
@@ -147,14 +162,18 @@ public sealed partial class TrayCardView : Component
             Class = (ClassValue)"tray-card-tiles",
             Children =
             [
-                Tile(Loc.T("CPU"), cpuText, empty ? "—" : Loc.F("{0} 个逻辑处理器", store.Hardware.LogicalCores), "cpu", cpu, small: false),
-                Tile(Loc.T("内存"), memText,
+                Tile(Loc.T("CPU"), cpuValue, cpuUnit,
+                    empty ? "—" : Loc.F("{0} 个逻辑处理器", store.Hardware.LogicalCores),
+                    "cpu", light ? s_cpuLight : s_cpuDark, frame.Cpu, 100f, empty),
+                Tile(Loc.T("内存"), memValue, memUnit,
                     empty ? "—" : Loc.F("{0} / {1}", Formatting.Bytes(s.MemoryUsedBytes), Formatting.Bytes(s.MemoryTotalBytes)),
-                    "mem", mem, small: false),
-                Tile("GPU", gpuText,
+                    "mem", light ? s_memLight : s_memDark, frame.Memory, 100f, empty),
+                Tile("GPU", gpuValue, gpuUnit,
                     empty ? "—" : s.GpuAvailable ? Loc.F("专用显存 {0}", Formatting.Bytes(s.GpuDedicatedBytes)) : Loc.T("不可用"),
-                    "gpu", gpu, small: false),
-                Tile(Loc.T("网络"), empty ? "—" : Loc.F("↓ {0}", netRecv), empty ? "—" : Loc.F("↑ {0}", netSend), "net", net, small: true),
+                    "gpu", light ? s_gpuLight : s_gpuDark, s.GpuAvailable ? frame.Gpu : [], 100f, empty || !s.GpuAvailable),
+                Tile(Loc.T("网络"), netValue, netUnit,
+                    empty ? "—" : Loc.F("↓ {0} · ↑ {1}", netRecv, netSend),
+                    "net", light ? s_netLight : s_netDark, frame.Net, netMax, empty),
             ],
         };
 
@@ -163,7 +182,7 @@ public sealed partial class TrayCardView : Component
             Class = (ClassValue)"tray-card-foot",
             Children =
             [
-                new Text(empty ? Loc.T("正在等待采样数据…") : Loc.F("磁盘  ↓{0}  ↑{1}", Formatting.Rate(s.DiskReadBytesPerSec), Formatting.Rate(s.DiskWriteBytesPerSec))) { Class = (ClassValue)"tray-card-foot-text" },
+                new Text(empty ? Loc.T("正在等待采样数据…") : Loc.F("磁盘 ↓ {0} · ↑ {1}", Formatting.Rate(s.DiskReadBytesPerSec), Formatting.Rate(s.DiskWriteBytesPerSec))) { Class = (ClassValue)"tray-card-foot-text" },
                 new Text(Loc.T("右键查看更多")) { Class = (ClassValue)"tray-card-foot-hint" },
             ],
         };
@@ -175,9 +194,15 @@ public sealed partial class TrayCardView : Component
         };
     }
 
-    static Div Tile(string label, string value, string sub, string colorClass, double fraction, bool small)
+    static Div Tile(string label, string value, string unit, string sub, string colorClass, AwAUI.Color color, float[] series, float yMax, bool empty)
     {
-        string width = string.Create(CultureInfo.InvariantCulture, $"width:{Math.Clamp(fraction, 0, 100):0.#}%;");
+        var spark = new DrawingSurface
+        {
+            Class = (ClassValue)"tray-tile-spark",
+            Draw = ctx => ChartRenderer.DrawWidgetSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, yMax),
+        };
+        NodeList valueChildren = [new Text(value) { Class = (ClassValue)"tray-tile-value" }];
+        if (!string.IsNullOrEmpty(unit)) valueChildren.Add(new Text(unit) { Class = (ClassValue)"tray-tile-unit" });
         return new Div
         {
             Class = (ClassValue)"tray-tile",
@@ -192,16 +217,9 @@ public sealed partial class TrayCardView : Component
                         new Div { Class = (ClassValue)("tray-tile-dot " + colorClass) },
                     ],
                 },
-                new Text(value) { Class = (ClassValue)(small ? "tray-tile-value small" : "tray-tile-value") },
-                new Div
-                {
-                    Class = (ClassValue)"tray-meter",
-                    Children =
-                    [
-                        new Div { Class = (ClassValue)("tray-meter-fill " + colorClass), Style = width },
-                    ],
-                },
+                new Div { Class = (ClassValue)"tray-tile-value-row", Children = valueChildren },
                 new Text(sub) { Class = (ClassValue)"tray-tile-sub" },
+                spark,
             ],
         };
     }
@@ -257,8 +275,8 @@ public sealed partial class TrayCardPreviewRoot : Component
 /// <summary>Creates/shows a small non-activating topmost AwAUI window beside the tray icon and hides it on leave.</summary>
 public sealed class TrayCardHost : ITrayCardHost
 {
-    public const double CardWidth = 320;
-    public const double CardHeight = 276;
+    public const double CardWidth = 348;
+    public const double CardHeight = 324;
     const uint SpiGetWorkArea = 0x0030;
     const int SmCxScreen = 0;
     const int SmCyScreen = 1;

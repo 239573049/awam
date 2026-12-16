@@ -81,8 +81,10 @@ public static class ChartRenderer
     static readonly Stroke s_line = new(1.8f, StrokeCap.Round, StrokeJoin.Round);
     static readonly Stroke s_lineStrong = new(2.1f, StrokeCap.Round, StrokeJoin.Round);
     static readonly Stroke s_lineThin = new(1.35f, StrokeCap.Round, StrokeJoin.Round);
+    static readonly Stroke s_widgetLine = new(1.55f, StrokeCap.Round, StrokeJoin.Round);
 
     static readonly GradientStop[] s_areaStops = new GradientStop[2];
+    static readonly GradientStop[] s_widgetStops = new GradientStop[2];
 
     public static Rect PlotArea(in Rect box, float insetTop = 4f, float insetBottom = 3f)
     {
@@ -213,6 +215,39 @@ public static class ChartRenderer
             dc.FillRoundRect(new RoundRect(new Rect(p.X - 4.5f, p.Y - 4.5f, 9f, 10f), 4.5f), color.WithAlpha(0.22f));
         }
         _ = gridStrong;
+    }
+
+    /// <summary>Compact widget sparkline: soft top-to-bottom gradient fill, clean stroke and a small end marker.</summary>
+    public static void DrawWidgetSparkline(DrawingContext dc, Rect bounds, float[] values, Color color, float yMax)
+    {
+        if (values.Length == 0 || bounds.Width <= 2f || bounds.Height <= 6f) return;
+        if (yMax <= 0) yMax = 1f;
+        int first = -1, last = -1;
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (!IsFinitePoint(values[i])) continue;
+            if (first < 0) first = i;
+            last = i;
+        }
+        if (first < 0) return;
+
+        var plot = Rect.FromLTRB(bounds.Left + 1f, bounds.Top + 4f, Math.Max(bounds.Left + 2f, bounds.Right - 4f), Math.Max(bounds.Top + 5f, bounds.Bottom - 2f));
+        var area = BuildAreaPath(values, plot, yMax, smooth: values.Length <= 96);
+        if (area is not null)
+        {
+            s_widgetStops[0] = new GradientStop(0f, color.WithAlpha(0.28f));
+            s_widgetStops[1] = new GradientStop(1f, color.WithAlpha(0.015f));
+            var brush = new LinearGradientBrush(new Point(plot.Left, plot.Top), new Point(plot.Left, plot.Bottom), s_widgetStops);
+            dc.FillPath(area, new Paint(brush));
+        }
+        var line = BuildLinePath(values, plot, yMax, smooth: true, out _, out _);
+        if (line is not null) dc.StrokePath(line, color, s_widgetLine);
+        if (last >= 0)
+        {
+            var p = MapPoint(last, values.Length, values[last], plot, yMax);
+            dc.FillRoundRect(new RoundRect(new Rect(p.X - 4.5f, p.Y - 4.5f, 9f, 9f), 4.5f), color.WithAlpha(0.20f));
+            dc.FillRoundRect(new RoundRect(new Rect(p.X - 2f, p.Y - 2f, 4f, 5f), 2f), color);
+        }
     }
 
     public static void DrawLines(DrawingContext dc, Rect bounds, ChartSeries[] series, float yMax, ChartPalette palette, float strokeWidth = 2f, bool grid = true, bool smooth = true, bool endDots = true, ChartHover? hover = null, float cursorValue = float.NaN)

@@ -697,6 +697,8 @@ public static partial class Localizer
         Add("CPU", "CPU", "CPU");
         Add("按提交内存（私有提交，包含已换页到磁盘的部分）排序；应用父行显示所有子进程合计", "Sort by commit memory (private commit, including pages paged to disk); app parent rows sum all child processes", "커밋 메모리(디스크로 페이징된 부분 포함) 기준 정렬; 앱 상위 행은 모든 하위 프로세스 합계 표시");
         Add("磁盘  ↓{0}  ↑{1}", "Disk  ↓{0}  ↑{1}", "디스크  ↓{0}  ↑{1}");
+        Add("磁盘 ↓ {0} · ↑ {1}", "Disk ↓ {0} · ↑ {1}", "디스크 ↓ {0} · ↑ {1}");
+        Add("↓ {0} · ↑ {1}", "↓ {0} · ↑ {1}", "↓ {0} · ↑ {1}");
         Add("当前 v{0}", "Current v{0}", "현재 v{0}");
         Add("关闭行为", "Close behavior", "닫기 동작");
         Add("关闭主窗口时", "When closing the main window", "기본 창을 닫을 때");

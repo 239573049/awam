@@ -1,5 +1,7 @@
 # Awam · Awa Task Manager
 
+**简体中文** | [English](README.en.md) | [한국어](README.ko.md)
+
 > 基于 AwAUI 和 [AwA.Arc](https://awaui.com/arc/llms.txt) 的桌面任务管理器。界面用 C# 编写，参考 [Argus](https://github.com/Ray-lea/Argus)。
 
 ## macOS 快速启动
@@ -33,9 +35,9 @@ open bin/osx-arm64/Awam.app
 - 界面框架：AwAUI 0.2.18 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记
 - 运行环境：Windows 10 22H2+ / Windows 11 · .NET 10（`net10.0-windows`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.8.0** —— 新增**提交内存列**（10 列排序/拖拽/调宽）；修复列伸缩手感并加入**横向滚动条**（拖拽时冻结名称列宽度、只移动被拖动边界，超宽可横向滚动）；关闭主窗口默认**最小化到托盘**，可在设置切换为**直接退出**；托盘图标鼠标移入显示**卡片式性能面板**（CPU/内存/GPU/网络 + 磁盘）；主页面顶部新增**语言切换按钮**（中文 / EN / 한국어 循环切换）；并完成 .NET 10 vs .NET 11 实测评估（采样主路径无明显收益，继续 net10.0-windows）。已合入上游 PR #1 的 **AwAUI 0.2.18 + Arc 0.1.9 + macOS 原生监控**；生成截图/构建产物改为本地生成、不再入库
+- 当前版本：**v0.8.0** —— 新增**提交内存列**（10 列排序/拖拽/调宽）；修复列伸缩手感并加入**横向滚动条**（拖拽时冻结名称列宽度、只移动被拖动边界，超宽可横向滚动）；关闭主窗口默认**最小化到托盘**，可在设置切换为**直接退出**；托盘图标鼠标移入显示 **Bento 网格迷你趋势卡**（macOS 小组件风格 + Linear 克制的视觉、微渐变填充实时 Sparkline、三语/深浅主题）；主页面顶部新增**语言切换按钮**（中文 / EN / 한국어 循环切换）；并完成 .NET 10 vs .NET 11 实测评估（采样主路径无明显收益，继续 net10.0-windows）。已合入上游 PR #1 的 **AwAUI 0.2.18 + Arc 0.1.9 + macOS 原生监控**；生成截图/构建产物改为本地生成、不再入库
 
-![Awam 进程页（默认浅色主题 · 演示数据源）](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-light.png)
+![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png)
 
 > 真实桌面运行截图：`artifacts/desktop-demo.png`（NativeAOT `--demo` 无边框自绘窗口）、`artifacts/desktop-live.png`（实时数据，全部可访问进程真实 exe 图标）、`artifacts/desktop-tray-card.png`（托盘悬停卡片真实窗口）与 `artifacts/desktop-table-scroll.png`（窄窗口 10 列超宽时的横向滚动条）。
 
@@ -56,7 +58,7 @@ open bin/osx-arm64/Awam.app
 
 | 进程页（默认浅色 · 应用父行汇总） | 进程页（应用右键菜单） |
 | --- | --- |
-| ![进程页默认浅色](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | 进程页（疑似内存泄漏详情） | 进程页（深色主题） |
 | --- | --- |
@@ -74,7 +76,7 @@ open bin/osx-arm64/Awam.app
 | --- | --- |
 | ![真实桌面演示](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/desktop-demo.png) | ![真实桌面实时](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/desktop-live.png) |
 
-| 托盘悬停性能卡片（无头预览） | 真实桌面 · 托盘悬停卡片（AOT 窗口） |
+| 托盘悬停迷你趋势卡（Bento Grid · 无头预览） | 真实桌面 · 托盘悬停迷你趋势卡（AOT 窗口） |
 | --- | --- |
 | ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.8.0/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-tray-card.png) |
 
@@ -98,7 +100,7 @@ open bin/osx-arm64/Awam.app
 | --- | --- |
 | ![设置](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/settings.png) | ![关于](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/about.png) |
 
-其他截图：`artifacts/performance-overview.png`、`performance-memory.png`、`performance-disk.png`、`performance-network.png`、`performance-gpu.png`、`processes-1360.png`（1360×820 紧凑窗口）、`update-center.png`、`tray-card.png`（420×320 托盘卡片预览）、`desktop-demo.png`、`desktop-live.png`、`desktop-tray-card.png`、`desktop-table-scroll.png`（4 张真实桌面窗口裁剪，NativeAOT）。全部 24 张无头截图（覆盖简体中文 / English / 한국어 与托盘卡片）与 4 张真实桌面截图均由本项目代码生成。
+其他截图：`artifacts/performance-overview.png`、`performance-memory.png`、`performance-disk.png`、`performance-network.png`、`performance-gpu.png`、`processes-1360.png`（1360×820 紧凑窗口）、`update-center.png`、`tray-card.png`（448×384 托盘卡片预览）、`desktop-demo.png`、`desktop-live.png`、`desktop-tray-card.png`、`desktop-table-scroll.png`（4 张真实桌面窗口裁剪，NativeAOT）。全部 24 张无头截图（覆盖简体中文 / English / 한국어 与托盘卡片）与 4 张真实桌面截图均由本项目代码生成。
 
 ---
 
@@ -127,16 +129,17 @@ open bin/osx-arm64/Awam.app
 - 真实 AOT 验证：默认配置下发送 `WM_CLOSE` 后进程仍存活且窗口隐藏，第二次启动可恢复显示；把 `closeToTray=false` 写入偏好后发送 `WM_CLOSE`，进程以退出码 0 退出。
 - 本次新增 UI 测试 `HeaderLanguageButton_CyclesLanguages_AndSettingsCloseBehaviorToggleWorks` 同时覆盖设置页关闭行为切换与恢复默认。
 
-### 4. 托盘区域鼠标移入：卡片式性能面板
+### 4. 托盘区域鼠标移入：Bento 迷你趋势卡
 
 - **背景**：AwAUI 0.2.18 的 `TrayIcon` 仍没有 hover 事件（不能收到 `NIN_POPUPOPEN/NIN_POPUPCLOSE`）。因此 v0.8 在 Windows 上改用自研 `WindowsTraySurface`（`Shell_NotifyIconW` + `NOTIFYICON_VERSION_4` + 隐藏顶层消息窗口），保留原有动态图标/tooltip/右键菜单，并支持鼠标移入悬停通知；无头/非 Win32 仍使用 `AwAUI TrayIcon` 适配层，测试可注入 `ITraySurface` 假实现。
 - **悬停行为**：收到 `NIN_POPUPOPEN` 后 180 ms 定时器延迟打开（快速划过不弹出），`NIN_POPUPCLOSE`、点击、右键或离开立即隐藏；通过 `Shell_NotifyIconGetRect` 取托盘图标真实矩形（失败回退鼠标位置），按屏幕 DPI 换算并夹在工作区内，显示在任务栏图标下方/上方 10px 处。
-- **卡片窗口**：`TrayCardHost` 创建一个独立无边框、`ShowInTaskbar=false`、`ShowActivated=false`、`CanActivate=false`、置顶的非激活 AwAUI 窗口（320×276 逻辑像素，不抢焦点），内容为 `TrayCardView`：
-  - 顶部：应用图标、Awam、当前版本号、演示/实时数据胶囊、已暂停状态胶囊；
-  - 2×2 指标卡片：CPU（百分比 + 逻辑处理器数 + 进度条）、内存（百分比 + 已用/总量 + 进度条）、GPU（百分比 + 专用显存或不可用 + 进度条）、网络（↓/↑ 实时速率 + 速率条）；
-  - 底部：磁盘读/写速率 + “右键查看更多”提示。
-  - 卡片直接绑定同一 `AwamStore.Snapshot`，显示期间按采样频率实时刷新，支持浅色/深色主题与三语本地化。
-- **预览与验证**：`Awam.Preview --tray-card` 生成 `artifacts/tray-card.png`（420×320，无头确定性）；真实 NativeAOT 中通过 `NIN_POPUPOPEN` 回调显示卡片窗口并截图 `artifacts/desktop-tray-card.png`，`NIN_POPUPCLOSE` 后窗口消失。`TrayAndInstanceTests` 使用假托盘 surface 覆盖悬停显示/隐藏、卡片可见状态、显示窗口点击、设置跳转与工作区放置计算；`LocalizationTests` 在 English/Korean 下渲染卡片并断言无缺词条。
+- **卡片窗口**：`TrayCardHost` 创建一个独立无边框、`ShowInTaskbar=false`、`ShowActivated=false`、`CanActivate=false`、置顶的非激活 AwAUI 窗口（348×324 逻辑像素，不抢焦点），内容为 `TrayCardView`：
+  - 视觉风格：Apple macOS 小组件 + Linear 极简 + Bento Grid；浅色 `#fdfdfe` 画布 / `#f5f6f8` 指标块，深色 `#111318` / `#181b22`；外框 18px 圆角、1px 低透明发丝线，去掉明显蓝灰描边、粗边框与廉价拟物。
+  - 顶部：应用图标、Awam、当前版本号，以及带状态点的轻量实时/演示/暂停状态（无重边框胶囊）。
+  - 2×2 Bento 指标块：CPU（大号百分比 + 逻辑处理器数）、内存（百分比 + 已用/总量）、GPU（百分比 + 专用显存或不可用）、网络（总速率 + ↓/↑ 收发明细）；每块底部用 `DrawingSurface` 自绘最近 60 秒微型实时 Sparkline，带自上而下渐变面积填充、1.55px 圆角线帽曲线与末尾圆点，替代原进度条。
+  - 底部：磁盘读/写速率 + “右键查看更多”提示；固定 20px 行高与底部留白，修复底栏辅助文字被裁切的问题。
+  - 卡片直接绑定同一 `AwamStore.Snapshot` 与 `HistoryFrame`，刷新时数值与趋势同步更新、布局高度固定不抖动；支持浅色/深色主题与三语本地化。
+- **预览与验证**：`Awam.Preview --tray-card` 生成 `artifacts/tray-card.png`（448×384，无头确定性）；真实 NativeAOT 中通过 `NIN_POPUPOPEN` 回调显示卡片窗口并截图 `artifacts/desktop-tray-card.png`，`NIN_POPUPCLOSE` 后窗口消失。`TrayAndInstanceTests` 使用假托盘 surface 覆盖悬停显示/隐藏、卡片可见状态、显示窗口点击、设置跳转与工作区放置计算；`LocalizationTests` 在 English/Korean 下渲染卡片并断言无缺词条。
 
 ### 5. 主页面顶部语言切换入口
 
@@ -155,10 +158,10 @@ open bin/osx-arm64/Awam.app
 | 项目 | 结果 |
 | --- | --- |
 | 自动化测试 | **93 / 93 通过**（Release 与 Debug；新增提交内存排序/横向滚动容器 UI 测试、顶部语言循环与关闭行为 UI 测试、托盘悬停假 surface/放置计算测试，以及 English/Korean 托盘卡片渲染断言；并合入上游 `MacAndArcTests` 2 项） |
-| 静态词条检查 | 源码使用 key 674 个，词典 828 条，缺失 **0**；三语页面/更新弹窗/托盘菜单与悬停卡片均无缺失 |
-| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（多次运行范围 PDH **2.58–5.83 ms / 0 B 每样本**；原生 **11.18–28.19 ms / 112.5–112.6 B 每进程**，589–631 进程；最终一次 PDH 2.58 ms / 原生 11.30 ms / 112.6 B / 589 进程，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
-| 真实桌面验证 | AOT 默认关闭到托盘/直接退出、单实例恢复、托盘悬停卡片窗口（`desktop-tray-card.png`）、窄窗口横向滚动条（`desktop-table-scroll.png`）均已实测截图；顶部地球语言按钮显示在主页面 |
-| NativeAOT | `artifacts/publish-aot/Awam.exe` **16,180,736 字节（约 15.4 MiB）**，文件版本 **0.8.0.0**，win-x64 单文件（较 v0.7.0 +72,192 B，来自托盘悬停原生命中、卡片窗口与提交内存列/滚动逻辑） |
+| 静态词条检查 | 源码使用 key 673 个，词典 830 条，缺失 **0**；三语页面/更新弹窗/托盘菜单与悬停卡片均无缺失 |
+| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（多次运行范围 PDH **2.58–5.83 ms / 0 B 每样本**；原生 **11.18–28.19 ms / 112.5–112.7 B 每进程**，576–631 进程；本次最终运行 PDH **3.25 ms / 0 B**，原生 **20.46 ms / 112.7 B**，576 进程，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
+| 真实桌面验证 | AOT 默认关闭到托盘/直接退出、单实例恢复、Bento 迷你趋势卡悬停窗口（`desktop-tray-card.png`，435×405 物理像素）、窄窗口横向滚动条（`desktop-table-scroll.png`）均已实测截图；顶部地球语言按钮显示在主页面；README 提供简体中文 / English / 한국어 三语版本 |
+| NativeAOT | `artifacts/publish-aot/Awam.exe` **16,185,344 字节（约 15.4 MiB）**，文件版本 **0.8.0.0**，win-x64 单文件（较 v0.7.0 +72,192 B，来自托盘悬停原生命中、卡片窗口与提交内存列/滚动逻辑） |
 
 ---
 
@@ -461,7 +464,7 @@ open bin/osx-arm64/Awam.app
 | 桌面实测（v0.3 时同一台机器，Awam NativeAOT `Awam.exe`；体积/截图已更新到 v0.8.0） | 结果 |
 | --- | --- |
 | 首次出现窗口句柄时间（3 次，`--demo`） | **中位数 436 ms**（首次冷启动 653 ms；JIT Release 同机中位数 1185 ms） |
-| AOT 可执行文件（当前 v0.8.0） | `artifacts/publish-aot/Awam.exe`，**约 15.4 MiB**（16,180,736 字节） |
+| AOT 可执行文件（当前 v0.8.0） | `artifacts/publish-aot/Awam.exe`，**约 15.4 MiB**（16,185,344 字节） |
 | 稳态 CPU（演示数据源，5 秒窗口） | **约 1.2% 单核**（62 ms CPU 时间 / 5 秒）；工作集 95.9→100.2 MB |
 | 稳态 CPU（实时数据源，5 秒窗口） | **约 3.1% 单核**（156 ms CPU 时间 / 5 秒）；工作集 123.1→125.4 MB |
 | 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1260×700 逻辑窗口）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |
@@ -705,9 +708,10 @@ AwamApp 根组件（只订阅 页面/主题/弹窗/通知 等结构状态；根�
 - 提交内存列加入进程表（10 列排序、拖拽换位、右缘调宽、应用/分组汇总），补全 UI/视图测试。
 - 列伸缩修复：开始调宽时按实测宽度冻结名称列，之后只改变被拖动边界；表头与表体共用横向滚动画布，超出视口显示横向滚动条；指针捕获避免拖出表头后丢失。
 - 关闭行为选项：默认最小化到托盘、设置可切直接退出，`preferences.txt` 持久化；真实 AOT 验证 WM_CLOSE 隐藏/退出与二次启动恢复。
-- 托盘悬停卡片：自研 `WindowsTraySurface`（Shell_NotifyIconW v4 + hover 通知）与 320×276 非激活置顶 AwAUI 卡片窗口，实时显示 CPU/内存/GPU/网络/磁盘；默认 180ms 防误触延迟；真实 AOT 截图 `desktop-tray-card.png`。
+- 托盘悬停卡片：自研 `WindowsTraySurface`（Shell_NotifyIconW v4 + hover 通知）与 348×324 非激活置顶 **Bento 迷你趋势卡**（macOS 小组件 / Linear 极简、渐变填充实时 Sparkline、修复底栏裁切），实时显示 CPU/内存/GPU/网络/磁盘；默认 180ms 防误触延迟；真实 AOT 截图 `desktop-tray-card.png`。
 - 顶部语言按钮 `lang-switch`：地球图标 + 当前语言短标签，主页面循环切换三语并持久化。
 - .NET 10 vs .NET 11 实测评估并归档 `artifacts/bench-net11-eval.txt`；结论为继续 net10。
+- README 提供简体中文 / [English](README.en.md) / [한국어](README.ko.md) 三语版本，首页截图更新为带应用图标的 v0.8.0 版本。
 
 ### 已在 v0.7.0 完成
 

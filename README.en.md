@@ -1,0 +1,144 @@
+# Awam · Awa Task Manager
+
+**English** | [简体中文](README.md) | [한국어](README.ko.md)
+
+> A desktop task manager built with AwAUI and [AwA.Arc](https://awaui.com/arc/llms.txt). Written in C# with a pure code-first UI and inspired by [Argus](https://github.com/Ray-lea/Argus).
+
+![Awam process page in the default light theme, showing the app icon and commit memory column](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png)
+
+## Overview
+
+**Awam (Awa Task Manager)** is an independent **C# / AwAUI replica-validation project** of [Argus](https://github.com/Ray-lea/Argus). It is not Argus, and is not affiliated with or endorsed by Argus or the AwAUI team. Awam is released under the **MIT** license. It does not copy Argus source code, icons, or image assets: the app icon comes from the project's original green pulse PNG, UI icons come from `AwAUI.Icons.Lucide` and project-drawn SVG, and live process icons are extracted from local executable files through the Windows Shell / native APIs.
+
+Current version: **v0.8.0**
+
+- **Process page**: app grouping with parent/group aggregation, real exe process icons, 10 columns including **Commit memory**, sorting, drag-to-reorder, right-edge resizing, and a horizontal scrollbar when columns exceed the viewport.
+- **Predictable resize**: beginning a resize freezes the flexible Name column at its measured rendered width so only the dragged boundary moves; pointer capture keeps dragging smooth outside the header.
+- **Close behavior**: closing the main window minimizes to the system tray by default; Settings → Close behavior can switch to **Exit directly**. Tray → Exit always quits.
+- **Tray hover widget**: hover the tray icon for a compact **Bento-grid mini trend card** in a macOS-widget / Linear-minimal style. CPU, memory, GPU, and network tiles show 60-second realtime sparklines with soft gradient fills, plus disk read/write in the footer. Supports Simplified Chinese, English, Korean, light and dark themes.
+- **Header language switch**: a globe button (`中文` / `EN` / `한국어`) cycles languages from the main header and persists the choice.
+- **macOS & Arc**: merged upstream PR #1 with AwAUI 0.2.18 + AwA.Arc 0.1.9, Arc design controls, native macOS monitoring (Mach / libproc / clang bridge), and artifact cleanup (generated screenshots and binaries are no longer tracked).
+- **Other tools**: Performance, History (30-day local journal + CSV export), Services, Startup, Connections, Files, Settings, About, software update center, leak hints, context menus, diagnostics export, and NativeAOT publishing.
+- **.NET 11 evaluation**: managed micro-benchmarks improved ~15–25% on .NET 11, while the real native sampling path showed no stable end-to-end gain; Awam v0.8.0 stays on `net10.0-windows`.
+
+## Argus replica-validation notice
+
+- **Argus** is a modern Windows task manager by [Ray-lea](https://github.com/Ray-lea) built with **Rust + GPUI Kit** under **AGPL-3.0-or-later**: <https://github.com/Ray-lea/Argus>.
+- **Awam** only references Argus's public product shape, page information architecture, and interaction layout for an independent implementation. No Rust source, icons, or image assets from Argus are copied into this repository. The name "Argus" and related links are used only to describe the replica target and give credit; all rights belong to their original author. If you are the Argus author and want the reference adjusted, please open an Issue.
+
+## Screenshots
+
+Headless previews are rendered by `tools/Awam.Preview` (1600×1000, `HeadlessPlatform + SoftwareRenderBackend`, deterministic demo data, AwAUI diagnostics **0 warnings / 0 errors**).
+
+| Process page (default light · app icon + commit memory) | Process page (app context menu) |
+| --- | --- |
+| ![Process page light](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png) | ![App context menu](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+
+| Tray hover mini trend card (Bento Grid preview) | Real desktop · tray hover card (NativeAOT window) |
+| --- | --- |
+| ![Tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.8.0/tray-card.png) | ![Desktop tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-tray-card.png) |
+
+| Real desktop · narrow window horizontal scrollbar | Real desktop · demo window |
+| --- | --- |
+| ![Horizontal scrollbar](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-table-scroll.png) | ![Desktop demo](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-demo.png) |
+
+| Korean settings | Software update center |
+| --- | --- |
+| ![Korean settings](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/settings-ko.png) | ![Update center](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/update-center.png) |
+
+More headless previews (24 PNGs across Simplified Chinese, English, and Korean) are generated locally by `scripts/render-screenshots.ps1` under `artifacts/`.
+
+## Quick start
+
+### Windows
+
+Requires Windows 10 22H2+ / Windows 11 and the **.NET 10 SDK** (`net10.0-windows`, NativeAOT-capable).
+
+```powershell
+# Live system data (default)
+dotnet run --project src/Awam.App -c Release
+
+# Demo data with 24 h of synthetic history (great for quickly exploring charts/GPU)
+dotnet run --project src/Awam.App -c Release -- --demo
+
+# Software rendering fallback when GPU / Direct3D 11 is unavailable
+dotnet run --project src/Awam.App -c Release -- --software
+
+# Disable local history persistence
+dotnet run --project src/Awam.App -c Release -- --no-history
+
+# Specify UI language at startup: zh | en | ko (also zh-CN / en-US / ko-KR)
+dotnet run --project src/Awam.App -c Release -- --lang ko
+```
+
+### macOS
+
+Install the .NET 10 SDK and Xcode Command Line Tools (`xcode-select --install`):
+
+```sh
+dotnet run --project src/Awam.App -c Release -- --no-history
+# Or build a self-contained locally signed .app
+./scripts/package-macos.sh
+open bin/osx-arm64/Awam.app
+```
+
+The script selects the current Mac architecture; Intel outputs to `bin/osx-x64/Awam.app`. Apple Silicon is the verified target. Local signing is for personal use; public distribution still requires Developer ID signing and Apple notarization. macOS updates open the release page rather than downloading the Windows package.
+
+### Build, test, and verify
+
+```powershell
+dotnet build Awam.slnx -c Release
+
+# Release tests (93 cases)
+dotnet test tests/Awam.Tests/Awam.Tests.csproj -c Release
+
+# One-shot verification: Release build → tests → perf gate → 24 headless screenshots
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
+
+# NativeAOT single-file publish (win-x64)
+dotnet publish src/Awam.App/Awam.App.csproj -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true -o artifacts/publish-aot
+```
+
+Performance gate budgets: PDH ≤ 12 ms / 512 B per sample; native sampler ≤ 60 ms / 200 B per process (allocations are the primary gate; time budgets are generous to tolerate CI noise).
+
+## Architecture and data flow
+
+- **Core (`src/Awam.Core`)**: platform samplers (`WindowsSystemSampler`, `MacSystemSampler`, demo sampler), `MonitorEngine`, immutable `MonitorSnapshot`, `HistoryStore` + 30-day `HistoryJournal`, `LeakTracker`, `ProcessCatalog`, localization, formatting, preferences, and the dependency-free update client (WinHTTP + tiny JSON reader).
+- **App (`src/Awam.App`)**: AwAUI code-first components (`Shell`, pages, dialogs, charts, tray card/host), pure `State<T>` store, virtualized process table, custom chart renderer (`DrawingSystem`), `WindowsTraySurface` hover support, single-instance guard, and app icon pipeline.
+- **Cross-platform**: `Directory.Build.props` selects the target framework; `Awam.Core/MacOS/Native.m` compiles into `libawam.dylib` on macOS and wraps Mach / libproc / network interfaces / icon reading.
+- **ArcDesign**: unified theme, density, controls, and motion for desktop, headless preview, and tests; the "Reduce motion" setting disables Arc transitions.
+- **Headless tooling**: `tools/Awam.Preview` renders deterministic screenshots; `tools/Awam.Bench` measures sampler/allocations; `tests/Awam.Tests` covers core logic, real event-level UI interaction, rendering smoke tests, and tray/single-instance behavior.
+
+## Project structure
+
+```text
+src/Awam.Core/        sampling, history journal, leak detection, catalogs, localization, updates
+src/Awam.App/         pure C# AwAUI UI, pages, charts, tray icon/card, title bar, settings
+src/Awam.Core/MacOS/  Objective-C native bridge for Mach/libproc/network/icons
+tests/Awam.Tests/     xUnit tests + headless session helpers + event-level UI tests
+tools/Awam.Preview/   deterministic headless screenshot renderer
+tools/Awam.Bench/     performance probe / allocation benchmarks
+scripts/              verify, perf gate, screenshot renderer, macOS packaging
+```
+
+## Verification (v0.8.0)
+
+| Item | Result |
+| --- | --- |
+| Automated tests | **93 / 93 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, and upstream `MacAndArcTests` |
+| Localization audit | 673 used keys / 830 dictionary entries / **0 missing** |
+| `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED; **24** headless screenshots with `warnings=0, errors=0` |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — version 0.8.0.0; single-file output includes merged AwAUI 0.2.18 + Arc 0.1.9 and macOS bridge code |
+| GitHub Actions | `main` and `v0.8.0` CI both green |
+
+## Roadmap
+
+See the Chinese [README.md](README.md) for the full development history and the detailed optimization report (sections for v0.3.0–v0.8.0 and future directions). Near-term focus: reduced sampling overhead on the hot path, deeper Windows/macOS parity for hardware sensors, richer process/service actions, and packaging polish.
+
+## License and acknowledgements
+
+- **Awam source code**: MIT, see [LICENSE](LICENSE).
+- **Argus**: [Ray-lea/Argus](https://github.com/Ray-lea/Argus), Rust + GPUI Kit, AGPL-3.0-or-later — independent replica target, not affiliated.
+- **AwAUI**: <https://awaui.com/> · docs <https://awaui.com/docs/build-with-ai> · <https://awaui.com/llms.txt>.
+- **AwA.Arc**: <https://awaui.com/arc/llms.txt>.
+- NuGet packages and icons used by this project are provided by their respective authors (AwAUI, xUnit, Lucide, etc.); process icons are read from local executable files through Windows Shell APIs.
