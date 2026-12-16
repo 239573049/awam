@@ -345,7 +345,7 @@ public sealed class AwamStore : IDisposable
     public State<ContextMenuRequest?> ContextMenu { get; } = new((ContextMenuRequest?)null);
     public State<bool> ContextPriorityOpen { get; } = new(false);
     public State<bool> ContextRulePriorityOpen { get; } = new(false);
-    public const string AppVersion = "0.10.1";
+    public const string AppVersion = "0.11.0";
     public State<bool> IsMaximized { get; } = new(false);
     public State<bool> IsTopmost { get; } = new(false);
 
@@ -1468,7 +1468,7 @@ public sealed class AwamStore : IDisposable
             Notify(Loc.T("选中的进程均受保护，不能调整优先级。"), NoticeKind.Error);
             return;
         }
-        if (OperatingSystem.IsMacOS())
+        if (!OperatingSystem.IsWindows())
         {
             Notify(Loc.T("当前平台不支持调整进程优先级。"), NoticeKind.Error);
             return;

@@ -1,0 +1,112 @@
+name: platforms
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64 (NativeAOT)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET 11 SDK + .NET 10 runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            11.0.x
+            10.0.x
+      - name: Publish NativeAOT
+        shell: pwsh
+        run: dotnet publish src/Awam.App -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true -p:DebugType=None -o artifacts/publish-win-x64 -v minimal
+      - name: Upload Awam.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: awam-win-x64
+          path: artifacts/publish-win-x64/Awam.exe
+          if-no-files-found: error
+
+  linux-x64:
+    name: Linux x64 (NativeAOT)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NativeAOT prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - name: Setup .NET 11 SDK + .NET 10 runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            11.0.x
+            10.0.x
+      - name: Publish NativeAOT
+        run: dotnet publish src/Awam.App -c Release -r linux-x64 -p:PublishAot=true -p:SelfContained=true -p:DebugType=None -o artifacts/publish-linux-x64 -v minimal
+      - name: Package tarball
+        run: tar -C artifacts/publish-linux-x64 -czf artifacts/Awam-linux-x64.tar.gz Awam
+      - name: Runtime smoke test (Xvfb)
+        run: |
+          sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libgles2 libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libxinerama1 libxkbcommon0 libfontconfig1 libfreetype6
+          chmod +x artifacts/publish-linux-x64/Awam
+          set +e
+          timeout 10s xvfb-run -a artifacts/publish-linux-x64/Awam --demo --no-history
+          code=$?
+          echo "smoke exit=$code"
+          test "$code" -eq 124
+      - name: Upload tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: awam-linux-x64
+          path: artifacts/Awam-linux-x64.tar.gz
+          if-no-files-found: error
+
+  macos-arm64:
+    name: macOS arm64 (NativeAOT .app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET 11 SDK + .NET 10 runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            11.0.x
+            10.0.x
+      - name: Package .app
+        run: ./scripts/package-macos.sh
+      - name: Zip .app
+        run: |
+          mkdir -p artifacts
+          ditto -c -k --keepParent bin/osx-arm64/Awam.app artifacts/Awam-macos-arm64.zip
+      - name: Upload zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: awam-macos-arm64
+          path: artifacts/Awam-macos-arm64.zip
+          if-no-files-found: error
+
+  macos-x64:
+    name: macOS x64 (NativeAOT .app)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET 11 SDK + .NET 10 runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            11.0.x
+            10.0.x
+      - name: Package .app
+        run: ./scripts/package-macos.sh
+      - name: Zip .app
+        run: |
+          mkdir -p artifacts
+          ditto -c -k --keepParent bin/osx-x64/Awam.app artifacts/Awam-macos-x64.zip
+      - name: Upload zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: awam-macos-x64
+          path: artifacts/Awam-macos-x64.zip
+          if-no-files-found: error

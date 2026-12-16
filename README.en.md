@@ -4,14 +4,15 @@
 
 > A desktop task manager built with AwAUI and [AwA.Arc](https://awaui.com/arc/llms.txt). Written in C# with a pure code-first UI and inspired by [Argus](https://github.com/Ray-lea/Argus).
 
-![Awam process page in the default light theme, showing the app icon and commit memory column](https://github.com/mrsealhh/awam/releases/download/v0.10.1/processes-light.png)
+![Awam process page in the default light theme, showing the app icon and commit memory column](https://github.com/mrsealhh/awam/releases/download/v0.11.0/processes-light.png)
 
 ## Overview
 
 **Awam (Awa Task Manager)** is an independent **C# / AwAUI replica-validation project** of [Argus](https://github.com/Ray-lea/Argus). It is not Argus, and is not affiliated with or endorsed by Argus or the AwAUI team. Awam is released under the **MIT** license. It does not copy Argus source code, icons, or image assets: the app icon comes from the project's original green pulse PNG, UI icons come from `AwAUI.Icons.Lucide` and project-drawn SVG, and live process icons are extracted from local executable files through the Windows Shell / native APIs.
 
-Current version: **v0.10.1**
+Current version: **v0.11.0**
 
+- **v0.11.0 multi-platform release**: Windows NativeAOT (`Awam.exe`), macOS `.app` (arm64 / x64, NativeAOT) and Linux x64 (`Awam-linux-x64.tar.gz`, NativeAOT, live `/proc` sampler) are published from one tag. Redesigned monitoring UI (metric rail with mini charts, windowed process table over 100 rows, bounded render caches and cached chart geometry), launch at login, start hidden, background low-power sampling when hidden/minimized, macOS menu-bar hover trend card with dock menu-bar-only mode, and click a CPU core to inspect its single-core chart. Keeps the v0.10.1 Atom-feed updater (no REST API 403).
 - **Process page**: app grouping with parent/group aggregation, real exe process icons, 10 columns including **Commit memory**, sorting, drag-to-reorder, right-edge resizing, and a horizontal scrollbar when columns exceed the viewport.
 - **Predictable resize**: beginning a resize freezes the flexible Name column at its measured rendered width so only the dragged boundary moves; pointer capture keeps dragging smooth outside the header.
 - **Process multi-select & rules**: Ctrl/Shift+click selects a range or several processes; a selection bar ends selected processes, sets low/normal/high priority, toggles efficiency mode or clears selection (Delete/Esc shortcuts included). Right-click Startup rules save per-executable launch priority/efficiency mode to local `preferences.txt` and apply once to each new live process; Settings lists and removes rules. Windows global `Ctrl+Alt+Esc` shows/hides the main window.
@@ -37,15 +38,15 @@ Headless previews are rendered by `tools/Awam.Preview` (1600×1000, `HeadlessPla
 
 | Process page (default light · app icon + commit memory) | Process page (app context menu) |
 | --- | --- |
-| ![Process page light](https://github.com/mrsealhh/awam/releases/download/v0.10.1/processes-light.png) | ![App context menu](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![Process page light](https://github.com/mrsealhh/awam/releases/download/v0.11.0/processes-light.png) | ![App context menu](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | Tray hover mini trend card (Bento Grid preview) | Real desktop · tray hover card (NativeAOT window) |
 | --- | --- |
-| ![Tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.10.1/tray-card.png) | ![Desktop tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-tray-card.png) |
+| ![Tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.11.0/tray-card.png) | ![Desktop tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-tray-card.png) |
 
 | Real desktop · narrow window horizontal scrollbar | Real desktop · demo window |
 | --- | --- |
-| ![Horizontal scrollbar](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-table-scroll.png) | ![Desktop demo](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-demo.png) |
+| ![Horizontal scrollbar](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-table-scroll.png) | ![Desktop demo](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-demo.png) |
 
 | Korean settings | Software update center |
 | --- | --- |

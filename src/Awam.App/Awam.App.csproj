@@ -3,8 +3,8 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>Awam.App</RootNamespace>
     <AssemblyName>Awam</AssemblyName>
-    <Version>0.10.1</Version>
-    <InformationalVersion>0.10.1-atom-update-check</InformationalVersion>
+    <Version>0.11.0</Version>
+    <InformationalVersion>0.11.0</InformationalVersion>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
     <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
     <IsAotCompatible>true</IsAotCompatible>
@@ -33,8 +33,9 @@
     <PackageReference Include="AwAUI.Arc.Primitives" />
     <PackageReference Include="AwAUI.UI" />
     <PackageReference Include="AwAUI.Themes.Fluent" />
-    <PackageReference Include="AwAUI.Desktop.Windows" Condition="'$(AwamMacOS)' != 'true'" />
+    <PackageReference Include="AwAUI.Desktop.Windows" Condition="'$(AwamMacOS)' != 'true' and '$(AwamLinux)' != 'true'" />
     <PackageReference Include="AwAUI.Desktop.macOS" Condition="'$(AwamMacOS)' == 'true'" />
+    <PackageReference Include="AwAUI.Desktop.linux" Condition="'$(AwamLinux)' == 'true'" />
     <PackageReference Include="AwAUI.Icons.Lucide" />
   </ItemGroup>
   <ItemGroup>

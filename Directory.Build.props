@@ -1,8 +1,9 @@
 <Project>
   <PropertyGroup>
     <AwamMacOS Condition="$([MSBuild]::IsOSPlatform('OSX'))">true</AwamMacOS>
-    <TargetFramework Condition="'$(AwamMacOS)' == 'true'">net10.0</TargetFramework>
-    <TargetFramework Condition="'$(AwamMacOS)' != 'true'">net10.0-windows</TargetFramework>
+    <AwamLinux Condition="$([MSBuild]::IsOSPlatform('Linux'))">true</AwamLinux>
+    <TargetFramework Condition="'$(AwamMacOS)' == 'true' or '$(AwamLinux)' == 'true'">net10.0</TargetFramework>
+    <TargetFramework Condition="'$(AwamMacOS)' != 'true' and '$(AwamLinux)' != 'true'">net10.0-windows</TargetFramework>
     <LangVersion>15</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

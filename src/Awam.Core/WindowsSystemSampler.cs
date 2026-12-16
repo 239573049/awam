@@ -372,6 +372,7 @@ public static class SystemSamplerFactory
     {
         if (demo) return new DemoSystemSampler(DateTimeOffset.Now);
         if (OperatingSystem.IsMacOS()) return new MacSystemSampler();
+        if (OperatingSystem.IsLinux()) return new LinuxSystemSampler();
         if (!OperatingSystem.IsWindows()) return new DemoSystemSampler(DateTimeOffset.Now);
         try
         {
@@ -387,6 +388,7 @@ public static class SystemSamplerFactory
     {
         if (demo) return DemoSnapshotFactory.DemoHardware;
         if (sampler is MacSystemSampler mac) return mac.Hardware;
+        if (sampler is LinuxSystemSampler linux) return linux.Hardware;
         if (sampler is WindowsSystemSampler w) return w.Hardware;
         try { return HardwareInfoCollector.Collect(); } catch { return DemoSnapshotFactory.DemoHardware; }
     }

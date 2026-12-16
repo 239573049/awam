@@ -83,7 +83,12 @@ public static unsafe class ConnectionCatalog
 
     public static ConnectionInfo[] Load(MonitorSnapshot? snapshot, out string? error)
     {
-        if (!OperatingSystem.IsWindows()) return MacCatalogs.Connections(snapshot, out error);
+        if (!OperatingSystem.IsWindows())
+        {
+            if (OperatingSystem.IsMacOS()) return MacCatalogs.Connections(snapshot, out error);
+            error = MacCatalogs.Unsupported;
+            return [];
+        }
         error = null;
         var namesByPid = new Dictionary<int, (string Friendly, string Name)>(snapshot?.Processes.Length ?? 256);
         if (snapshot is not null)

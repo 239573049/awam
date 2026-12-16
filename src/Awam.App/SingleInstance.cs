@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -13,6 +15,10 @@ namespace Awam.App;
 public sealed class SingleInstanceGuard : IDisposable
 {
     readonly AwAUI.Platform.SingleInstanceGuard? _macGuard;
+    FileStream? _unixLock;
+    string? _unixLockPath;
+    string? _unixPipeName;
+    CancellationTokenSource? _unixCts;
     readonly object _activationGate = new();
     bool _pending;
     readonly string _eventName;
@@ -40,6 +46,11 @@ public sealed class SingleInstanceGuard : IDisposable
             IsOwner = _macGuard.IsPrimaryInstance;
             return;
         }
+        if (!OperatingSystem.IsWindows())
+        {
+            IsOwner = TryAcquireUnix(id);
+            return;
+        }
         var mutex = new Mutex(false, mutexName);
         bool owned;
         try
@@ -61,6 +72,59 @@ public sealed class SingleInstanceGuard : IDisposable
         IsOwner = true;
         // Create/open the activation event first so a second launch can always leave a pending signal.
         _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, _eventName);
+    }
+
+    bool TryAcquireUnix(string id)
+    {
+        string safe = id.Replace('\\', '_').Replace('/', '_');
+        _unixLockPath = Path.Combine(Path.GetTempPath(), safe + ".lock");
+        _unixPipeName = safe + ".pipe";
+        try
+        {
+            _unixLock = new FileStream(_unixLockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            return true;
+        }
+        catch (IOException)
+        {
+            SignalExistingUnix(safe);
+            return false;
+        }
+    }
+
+    static void SignalExistingUnix(string safe)
+    {
+        try
+        {
+            using var client = new NamedPipeClientStream(".", safe + ".pipe", PipeDirection.Out);
+            client.Connect(600);
+            client.WriteByte(1);
+            client.Flush();
+        }
+        catch
+        {
+            // First instance may still be starting up.
+        }
+    }
+
+    void UnixListenLoop()
+    {
+        while (!_disposed)
+        {
+            try
+            {
+                using var server = new NamedPipeServerStream(_unixPipeName!, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.None);
+                server.WaitForConnectionAsync(_unixCts!.Token).GetAwaiter().GetResult();
+                var buffer = new byte[1];
+                _ = server.Read(buffer, 0, 1);
+            }
+            catch (OperationCanceledException) { return; }
+            catch
+            {
+                if (_disposed) return;
+                continue;
+            }
+            try { _onActivate?.Invoke(); } catch { }
+        }
     }
 
     void ActivateMac()
@@ -130,6 +194,17 @@ public sealed class SingleInstanceGuard : IDisposable
             return;
         }
         _onActivate = onActivate;
+        if (!OperatingSystem.IsWindows())
+        {
+            _unixCts = new CancellationTokenSource();
+            _listener = new Thread(UnixListenLoop)
+            {
+                IsBackground = true,
+                Name = "Awam.SingleInstance",
+            };
+            _listener.Start();
+            return;
+        }
         _stopEvent = new ManualResetEvent(false);
         _listener = new Thread(ListenLoop)
         {
@@ -162,8 +237,17 @@ public sealed class SingleInstanceGuard : IDisposable
         _macGuard?.Dispose();
         if (_listening)
         {
+            try { _unixCts?.Cancel(); } catch { }
             try { _stopEvent?.Set(); } catch { }
             try { _listener?.Join(500); } catch { }
+        }
+        _unixCts?.Dispose();
+        _unixCts = null;
+        if (_unixLock is not null)
+        {
+            try { _unixLock.Dispose(); } catch { }
+            _unixLock = null;
+            try { if (_unixLockPath is not null && File.Exists(_unixLockPath)) File.Delete(_unixLockPath); } catch { }
         }
         _stopEvent?.Dispose();
         _stopEvent = null;

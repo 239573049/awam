@@ -4,7 +4,9 @@
 
 > 基于 AwAUI 和 [AwA.Arc](https://awaui.com/arc/llms.txt) 的桌面任务管理器。界面用 C# 编写，参考 [Argus](https://github.com/Ray-lea/Argus)。
 
-## macOS 快速启动
+## macOS / Linux 快速启动
+
+### macOS
 
 安装 .NET 10 SDK 与 Xcode Command Line Tools（`xcode-select --install`）。在项目根目录执行：
 
@@ -17,10 +19,21 @@ open bin/osx-arm64/Awam.app
 
 脚本选择当前 Mac 的架构。Intel 输出路径为 `bin/osx-x64/Awam.app`；目前实机验证的是 Apple Silicon。本地签名用于自用，公开分发还需 Developer ID 签名和 Apple 公证。默认实时采样；`--demo` 查看演示数据，`--software` 切换软件渲染。`--no-history` 关闭本地历史写入。macOS 更新入口打开发布页面，不会下载安装 Windows 包。
 
+### Linux
+
+发布包 `Awam-linux-x64.tar.gz` 为单文件 NativeAOT（x64），需要 X11 或 Wayland 桌面会话与 OpenGL ES 3（主流桌面环境自带）：
+
+```sh
+tar -xzf Awam-linux-x64.tar.gz
+./Awam --no-history
+```
+
+Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU 总/分核、内存、磁盘、网络；不提供 GPU 与温度）。服务、启动项、连接与文件占用页面在 Linux 上只读显示不支持。构建：`dotnet publish src/Awam.App -c Release -r linux-x64 -p:PublishAot=true -p:SelfContained=true`。
+
 ### 数据流与组件
 
-- `Directory.Build.props` 根据构建主机选择目标框架，`Awam.App` 加载对应的 AwAUI 桌面后端。`Awam.Core/MacOS/Native.m` 在 Mac 上由 clang 编译为 `libawam.dylib` 并随应用复制，封装 Mach、libproc、网络接口与图标读取。
-- `SystemSamplerFactory` 选择 `MacSystemSampler`、`WindowsSystemSampler` 或演示采样器。`MonitorEngine` 将不可变 `MonitorSnapshot` 写入内存历史，`AwamStore` 分发 UI 状态并管理日志、泄漏趋势与动作确认。高频采样不启动外部命令。
+- `Directory.Build.props` 根据构建主机选择目标框架与桌面后端（Windows 用 `AwAUI.Desktop.Windows`，macOS 用 `AwAUI.Desktop.macOS`，Linux 用 `AwAUI.Desktop.linux`）。`Awam.Core/MacOS/Native.m` 在 Mac 上由 clang 编译为 `libawam.dylib` 并随应用复制，封装 Mach、libproc、网络接口与图标读取。
+- `SystemSamplerFactory` 选择 `MacSystemSampler`、`LinuxSystemSampler`、`WindowsSystemSampler` 或演示采样器。`MonitorEngine` 将不可变 `MonitorSnapshot` 写入内存历史，`AwamStore` 分发 UI 状态并管理日志、泄漏趋势与动作确认。高频采样不启动外部命令。
 - `ArcDesign` 为桌面、无头预览和测试统一主题、密度、按钮及动效。设置里的“减少动态效果”会关闭 Arc 动效与页面、弹窗过渡；页面按路由切换，普通采样不重播入场动画。进程表保留原有虚拟化和列拖动。
 - 服务、启动配置、连接与文件查询通过各自的 Catalog 按需执行。Mac 列出当前会话 `launchctl list`、本机和用户 LaunchAgents 与本机 LaunchDaemons 配置，以及当前权限可见的 `lsof` 结果。配置存在不等于已启用。服务、启动配置和网络连接只读；不提供 Windows 优先级、EcoQoS 或自动安装功能。
 - Mac 系统内存使用量估算为物理内存减空闲页和文件页。进程内存用 physical footprint，不可用时回退 RSS；占用量与 Windows 的 private commit 不能横向比较。CPU 百分比按全机容量归一化；磁盘读写是可读取进程的 I/O 合计，不等于物理盘吞吐。网络排除回环和点对点接口。GPU 使用率、磁盘活动率和基准频率缺少可靠来源时显示不可用。
@@ -33,11 +46,11 @@ open bin/osx-arm64/Awam.app
 - 名称：**Awam**（Awa Task Manager 的短名，读作 “A-wam”）
 - 许可证：[MIT](LICENSE)
 - 界面框架：AwAUI 0.2.19 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记 · NuGet 版本由 `Directory.Packages.props` 集中管理
-- 运行环境：Windows 10 22H2+ / Windows 11 · .NET 11 SDK 构建 C# 15（目标框架 `net10.0-windows`）· 支持 NativeAOT 发布
+- 运行环境：Windows 10 22H2+ / Windows 11 · macOS 12+（Apple Silicon / Intel）· Linux x64（X11/Wayland + OpenGL ES 3）· .NET 11 SDK 构建 C# 15（目标框架 `net10.0-windows` / `net10.0`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.10.1** —— 修复**自动更新 403**：默认改为读取不限 API 配额的 GitHub Releases **Atom feed**（`releases.atom`）并解析新版本、纯文本说明与确定性 `Awam.exe` 下载地址；GitHub REST API 仅作为回退，避免共享公网 IP 下未认证 API 60 次/小时限流导致 `HTTP 403`。保留 v0.10.0 的**窗口置顶按钮**、**托盘图标 `ICONINFO` 修复**、**ClearType 子像素文本 + 默认软件渲染**（`--gpu` 可选 D3D11）、工作站非并发 GC / `RetainVM=false` / `ConserveMemory=5` 常驻内存优化，以及进程多选、启动规则、全局热键、C# 15 低内存优化与提交内存列等功能；NativeAOT 约 13.5 MiB
+- 当前版本：**v0.11.0** —— 合入 **macOS 原生监控 UI 重设计与渲染性能改进**（Shell / 性能页 / 进程页 / 图表 / 样式重构；进程表超过 100 行按滚动窗口虚拟化；渲染缓存预算与图表几何缓存；导航指示条与图表平滑滚动；`--perf` 设备条替代旧总览页），并新增**开机自动启动**、**启动时隐藏**、**后台低功耗采样**（隐藏/最小化时 ≥5 秒采样，打开托盘卡片恢复）、**macOS 菜单栏悬停趋势图**与 Dock 仅菜单栏模式、**CPU 核心点击查看单核曲线**、**Linux x64 支持**（`/proc` 实时采样与 `AwAUI.Desktop.linux` 后端）；保留 v0.10.1 的 **Atom feed 自动更新**（避免 REST API 403）、窗口置顶、托盘图标修复、ClearType 软件渲染与 GC 内存优化
 
-![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.10.1/processes-light.png)
+![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.11.0/processes-light.png)
 
 > 真实桌面运行截图：`artifacts/desktop-demo.png`（NativeAOT `--demo` 无边框自绘窗口）、`artifacts/desktop-live.png`（实时数据，全部可访问进程真实 exe 图标）、`artifacts/desktop-tray-card.png`（托盘悬停卡片真实窗口）与 `artifacts/desktop-table-scroll.png`（窄窗口 10 列超宽时的横向滚动条）。
 
@@ -58,7 +71,7 @@ open bin/osx-arm64/Awam.app
 
 | 进程页（默认浅色 · 应用父行汇总） | 进程页（应用右键菜单） |
 | --- | --- |
-| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.10.1/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.11.0/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | 进程页（疑似内存泄漏详情） | 进程页（深色主题） |
 | --- | --- |
@@ -78,11 +91,11 @@ open bin/osx-arm64/Awam.app
 
 | 托盘悬停迷你趋势卡（Bento Grid · 无头预览） | 真实桌面 · 托盘悬停迷你趋势卡（AOT 窗口） |
 | --- | --- |
-| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.1/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-tray-card.png) |
+| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.11.0/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-tray-card.png) |
 
 | 真实桌面 · 窄窗口横向滚动条（AOT） | 真实桌面 · 顶部语言按钮与提交内存列 |
 | --- | --- |
-| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-demo.png) |
+| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-demo.png) |
 
 | 性能 · CPU 与每逻辑处理器 | 历史回溯（单击曲线回看时刻） |
 | --- | --- |

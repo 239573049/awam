@@ -42,10 +42,10 @@ public static class Program
         if (Has("--update"))
         {
             store.AvailableUpdate.Value = new UpdateRelease(
-                "v0.10.1", "Awam v0.10.1",
-                "- Auto-update now reads the GitHub releases Atom feed by default, avoiding the unauthenticated REST API 60 requests/hour limit and HTTP 403 on shared IPs; REST API kept only as fallback\n- Atom feed parser extracts release tag, title, plain-text notes and deterministic Awam.exe download URL\n- Keeps v0.10.0 fixes: always-on-top pin, tray icon, ClearType software rendering and GC memory tuning",
-                "https://github.com/mrsealhh/awam/releases/tag/v0.10.1", "2026-12-17T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.10.1/Awam.exe", "Awam.exe", 14182400);
+                "v0.11.0", "Awam v0.11.0",
+                "- macOS native monitoring UI redesign with windowed process table, render cache budgets and chart geometry cache\n- Launch at login, background low-power sampling, macOS menu-bar hover trend card and CPU core inspection\n- Windows NativeAOT, Linux x64 and macOS packages published from the same tag\n- Keeps v0.10.1 fixes: Atom-feed auto-update without API rate limit, always-on-top pin, tray icon fix, ClearType software rendering and GC memory tuning",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.11.0", "2026-12-17T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.11.0/Awam.exe", "Awam.exe", 15000000);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;

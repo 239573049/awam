@@ -11,6 +11,8 @@ internal static class LoginStartup
     const string Label = "app.awam.login";
     static string AgentPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         "Library", "LaunchAgents", Label + ".plist");
+    static string AutostartPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        ".config", "autostart", Label + ".desktop");
 
     public static bool IsEnabled()
     {
@@ -19,7 +21,8 @@ internal static class LoginStartup
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
             return key?.GetValue("Awam") is string;
         }
-        return OperatingSystem.IsMacOS() && File.Exists(AgentPath);
+        if (OperatingSystem.IsMacOS()) return File.Exists(AgentPath);
+        return OperatingSystem.IsLinux() && File.Exists(AutostartPath);
     }
 
     public static void SetEnabled(bool enabled)
@@ -32,6 +35,21 @@ internal static class LoginStartup
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             if (enabled) key.SetValue("Awam", $"\"{exe}\"");
             else key.DeleteValue("Awam", false);
+            return;
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            string desktop = AutostartPath;
+            if (!enabled)
+            {
+                if (File.Exists(desktop)) File.Delete(desktop);
+                return;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(desktop)!);
+            string escaped = exe.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            File.WriteAllText(desktop,
+                "[Desktop Entry]\nType=Application\nName=Awam\nComment=Awa Task Manager\n" +
+                $"Exec=\"{escaped}\"\nTerminal=false\nX-GNOME-Autostart-enabled=true\n");
             return;
         }
         if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException();

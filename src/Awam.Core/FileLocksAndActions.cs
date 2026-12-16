@@ -24,6 +24,7 @@ public static unsafe class FileLockService
         if (!File.Exists(fullPath)) return new FileLockResult(false, Localizer.F("文件不存在：{0}", fullPath), []);
 
         if (OperatingSystem.IsMacOS()) return MacCatalogs.Holders(fullPath);
+        if (!OperatingSystem.IsWindows()) return new FileLockResult(false, MacCatalogs.Unsupported, []);
         uint session = 0;
         char* key = stackalloc char[33];
         int status = Native.RmStartSession(out session, 0, key);
@@ -88,6 +89,16 @@ public static unsafe class ProcessActions
     {
         if (pid <= 0) return null;
         if (OperatingSystem.IsMacOS()) return MacSystemSampler.GetPath(pid);
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                var target = new FileInfo("/proc/" + pid + "/exe").ResolveLinkTarget(false);
+                return target?.FullName;
+            }
+            catch { return null; }
+        }
+        if (!OperatingSystem.IsWindows()) return null;
         nint handle = Native.OpenProcess(Native.ProcessQueryLimitedInformation, false, pid);
         if (handle == 0) return null;
         try
@@ -117,6 +128,14 @@ public static unsafe class ProcessActions
                 using var finder = Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", path } });
                 return null;
             }
+            if (OperatingSystem.IsLinux())
+            {
+                var opener = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+                opener.ArgumentList.Add(Path.GetDirectoryName(path) ?? "/");
+                using var opened = Process.Start(opener);
+                return null;
+            }
+            if (!OperatingSystem.IsWindows()) return MacCatalogs.Unsupported;
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
             return null;
         }

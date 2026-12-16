@@ -48,6 +48,7 @@ internal static class HardwareInfoCollector
     public static HardwareInfo Collect()
     {
         if (OperatingSystem.IsMacOS()) return MacSystemSampler.CollectHardware();
+        if (OperatingSystem.IsLinux()) return LinuxSystemSampler.CollectHardware();
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         string cpuName = Localizer.T("未知处理器");
         double baseMHz = 0;

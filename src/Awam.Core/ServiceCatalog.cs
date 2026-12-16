@@ -69,7 +69,12 @@ public static unsafe class ServiceCatalog
 
     public static ServiceInfo[] Load(out string? error)
     {
-        if (!OperatingSystem.IsWindows()) return MacCatalogs.Services(out error);
+        if (!OperatingSystem.IsWindows())
+        {
+            if (OperatingSystem.IsMacOS()) return MacCatalogs.Services(out error);
+            error = MacCatalogs.Unsupported;
+            return [];
+        }
         error = null;
         var result = new List<ServiceInfo>(256);
         nint manager = Native.OpenSCManagerW(null, null, ScManagerConnect | ScManagerEnumerateService);

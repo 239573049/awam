@@ -23,7 +23,12 @@ public static class StartupCatalog
 
     public static StartupItem[] Load(out string? error)
     {
-        if (!OperatingSystem.IsWindows()) return MacCatalogs.Startup(out error);
+        if (!OperatingSystem.IsWindows())
+        {
+            if (OperatingSystem.IsMacOS()) return MacCatalogs.Startup(out error);
+            error = MacCatalogs.Unsupported;
+            return [];
+        }
         error = null;
         var items = new List<StartupItem>(32);
         try
