@@ -36,6 +36,7 @@ public enum ProcessSortColumn
     Pid,
     Cpu,
     Memory,
+    Commit,
     DiskRead,
     DiskWrite,
     Threads,

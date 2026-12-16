@@ -55,6 +55,7 @@ public sealed class AwamDesktopApplication : Application
 {
     readonly AwamStore _store;
     readonly bool _autoStart;
+    TrayCardHost? _cardHost;
 
     public AwamDesktopApplication(AwamStore store, bool autoStart = true)
     {
@@ -81,8 +82,27 @@ public sealed class AwamDesktopApplication : Application
                     StartupLocation = WindowStartupLocation.Manual,
                 });
                 _store.HostWindow = window;
+                _cardHost = new TrayCardHost(_store);
+                _store.AttachTrayCardHost(_cardHost);
                 _store.IsMaximized.Value = window.WindowState == WindowState.Maximized;
                 window.StateChanged += w => _store.IsMaximized.Value = w.WindowState == WindowState.Maximized;
+                window.ClosingRequested += e =>
+                {
+                    if (e.Reason == WindowCloseReason.UserClosing && _store.CloseToTray.Peek() && !_store.ExitRequestedByTray && _store.Tray is not null)
+                    {
+                        e.Cancel = true;
+                        _store.HideTrayCard();
+                        window.Hide();
+                        return;
+                    }
+                    _store.HideTrayCard();
+                    _cardHost?.CloseWindow();
+                };
+                window.Closed += _ =>
+                {
+                    if (Lifetime is DesktopApplicationLifetime desktopLifetime)
+                        desktopLifetime.Shutdown(0);
+                };
                 window.Content = new AwamApp(_store, autoStart: _autoStart);
                 desktop.MainWindow = window;
                 break;
@@ -94,6 +114,11 @@ public sealed class AwamDesktopApplication : Application
 
     public override void OnExit(int exitCode)
     {
+        if (_cardHost is not null)
+        {
+            _store.DetachTrayCardHost(_cardHost);
+            _cardHost.CloseWindow();
+        }
         _store.Dispose();
         base.OnExit(exitCode);
     }

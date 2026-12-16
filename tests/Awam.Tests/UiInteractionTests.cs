@@ -276,13 +276,52 @@ public class UiInteractionTests
     }
 
     [Fact]
+    public void HeaderLanguageButton_CyclesLanguages_AndSettingsCloseBehaviorToggleWorks()
+    {
+        try
+        {
+            Loc.Set(AppLanguage.ZhHans);
+            using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+            using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+            var langButton = session.FindById("lang-switch");
+            Assert.NotNull(langButton);
+            Assert.Equal(AppLanguage.ZhHans, store.Language);
+            session.Click(session.FindById("lang-switch")!);
+            Assert.Equal(AppLanguage.English, store.Language);
+            Assert.Equal("Settings", Loc.T("设置"));
+            session.Click(session.FindById("lang-switch")!);
+            Assert.Equal(AppLanguage.Korean, store.Language);
+            session.Click(session.FindById("lang-switch")!);
+            Assert.Equal(AppLanguage.ZhHans, store.Language);
+
+            store.Navigate(AwamPage.Settings);
+            session.Settle(3);
+            Assert.True(store.CloseToTray.Peek());
+            session.Click(session.FindById("settings-close-exit")!);
+            Assert.False(store.CloseToTray.Peek());
+            session.Click(session.FindById("settings-close-tray")!);
+            Assert.True(store.CloseToTray.Peek());
+            session.Click(session.FindById("settings-close-exit")!);
+            Assert.False(store.CloseToTray.Peek());
+            store.ResetUiDefaults();
+            session.Settle(2);
+            Assert.True(store.CloseToTray.Peek());
+            Assert.Equal(0, session.ErrorCount);
+        }
+        finally
+        {
+            Loc.Set(AppLanguage.ZhHans);
+        }
+    }
+
+    [Fact]
     public void PointerDrag_Header_ReordersColumns_AndResizeHandleChangesWidth()
     {
         using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
         using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
         var layout0 = store.TableLayout.Peek();
         Assert.Equal(ProcessSortColumn.Name, layout0.Order[0]);
-        Assert.True(layout0.Width(ProcessSortColumn.Memory) > 80);
+        Assert.True(layout0.Width(ProcessSortColumn.Memory) > 60);
 
         var cpuHeader = session.FindById("sort-cpu")!;
         var memoryHeader = session.FindById("sort-memory")!;
@@ -313,9 +352,43 @@ public class UiInteractionTests
         Assert.True(nameAfter <= nameBefore - 30, $"expected name width {nameBefore} to shrink by ~42, got {nameAfter}");
         Assert.False(store.TableLayout.Peek().NameFlexible);
         Assert.NotNull(session.FindById("sort-priority"));
-        // Every process row remains a 9-cell grid cell set after reorder/resize.
+        // Every process row remains a 10-cell grid cell set after reorder/resize (including commit memory).
         var row = session.Descendants().First(e => e.GetAttribute("data-process-id") is not null);
-        Assert.Equal(9, row.Children.Count);
+        Assert.Equal(10, row.Children.Count);
+        Assert.NotNull(session.FindById("sort-commit"));
+        Assert.NotNull(session.FindById("th-resize-commit"));
+        Assert.Contains(session.Descendants(), e => (e.GetAttribute("class") ?? "").Contains("table-viewport"));
+        Assert.Equal(0, session.ErrorCount);
+    }
+
+    [Fact]
+    public void ProcessTable_CommitColumnSorts_AndOverflowProvidesHorizontalScrollContainer()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        var commitHeader = session.FindById("sort-commit");
+        Assert.NotNull(commitHeader);
+        session.Click(commitHeader!);
+        Assert.Equal(ProcessSortColumn.Commit, store.SortColumn.Peek());
+        Assert.True(store.SortDescending.Peek());
+        var firstRow = session.Descendants().First(e => e.GetAttribute("data-process-id") is not null);
+        // Expanded process rows expose the commit value in their cells (in addition to memory).
+        Assert.Contains(session.Descendants(), e => (e.GetAttribute("title") ?? "").Contains("提交内存"));
+
+        // Force several columns wider than the viewport; the inner scroll canvas must exceed the viewport and the
+        // viewport uses horizontal auto-scroll while each column keeps its exact width.
+        store.BeginColumnResize(ProcessSortColumn.Cpu, 0, 260);
+        store.UpdateColumnResize(340);
+        store.EndColumnResize();
+        store.BeginColumnResize(ProcessSortColumn.Memory, 0);
+        store.UpdateColumnResize(300);
+        store.EndColumnResize();
+        session.Settle(3);
+        var viewport = session.Descendants().First(e => (e.GetAttribute("class") ?? "").Contains("table-viewport"));
+        var inner = session.Descendants().First(e => (e.GetAttribute("class") ?? "").Contains("table-scroll"));
+        Assert.True(inner.BoundingRect.Width > viewport.BoundingRect.Width + 100,
+            $"expected inner table width {inner.BoundingRect.Width} to exceed viewport {viewport.BoundingRect.Width}");
+        Assert.True(store.TableLayout.Peek().MinTableWidth > viewport.BoundingRect.Width);
         Assert.Equal(0, session.ErrorCount);
     }
 

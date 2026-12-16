@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Awam.App;
@@ -111,21 +112,21 @@ public class TrayAndInstanceTests
             Assert.NotSame(beforeIcon, tray.Icon);
 
             // Right-click menu: pause/resume, settings and show window; left click restores the window.
-            status.PauseItem.RaiseClick();
+            status!.FindMenuItem("暂停采样")!.Action!.Invoke();
             Assert.True(store.Paused.Peek());
-            Assert.Equal("继续采样", status.PauseItem.Text);
+            Assert.Equal("继续采样", status.FindMenuItem("继续采样")!.Text);
             Assert.Contains("已暂停", tray.ToolTip);
-            status.PauseItem.RaiseClick();
+            status.FindMenuItem("继续采样")!.Action!.Invoke();
             Assert.False(store.Paused.Peek());
-            Assert.Equal("暂停采样", status.PauseItem.Text);
+            Assert.NotNull(status.FindMenuItem("暂停采样"));
 
             int beforeShow = store.ShowWindowRequests;
-            status.ShowItem.RaiseClick();
+            status.FindMenuItem("显示主窗口")!.Action!.Invoke();
             Assert.True(store.ShowWindowRequests > beforeShow);
             tray.RaiseClick();
             Assert.True(store.ShowWindowRequests > beforeShow + 1);
 
-            status.SettingsItem.RaiseClick();
+            status.FindMenuItem("设置...")!.Action!.Invoke();
             Assert.Equal(AwamPage.Settings, store.Page.Peek());
 
             // Language switch refreshes tooltip and menu immediately.
@@ -143,6 +144,48 @@ public class TrayAndInstanceTests
         {
             Loc.Set(previousLanguage);
         }
+    }
+
+    [Fact]
+    public void TrayHover_ShowsCardState_AndPlacementStaysInsideWorkArea()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        var surface = new FakeTraySurface();
+        store.AttachTraySurface(surface);
+        var status = store.Tray;
+        Assert.NotNull(status);
+        Assert.NotNull(surface.LastIcon);
+        Assert.Contains("CPU", surface.LastToolTip);
+        Assert.NotNull(surface.LastMenu);
+
+        Assert.False(store.TrayCardVisible.Peek());
+        surface.RaiseHoverOpen(new TrayAnchor(2400, 8, 2424, 32));
+        Assert.True(store.TrayCardVisible.Peek());
+        surface.RaiseHoverClose();
+        Assert.False(store.TrayCardVisible.Peek());
+
+        int beforeShow = store.ShowWindowRequests;
+        surface.RaiseClick();
+        Assert.True(store.ShowWindowRequests > beforeShow);
+
+        status!.FindMenuItem("暂停采样")!.Action!.Invoke();
+        Assert.True(store.Paused.Peek());
+        Assert.Contains("已暂停", surface.LastToolTip);
+        status.FindMenuItem("继续采样")!.Action!.Invoke();
+        Assert.False(store.Paused.Peek());
+
+        surface.LastMenu!.First(i => i.Text == "设置...").Action!.Invoke();
+        Assert.Equal(AwamPage.Settings, store.Page.Peek());
+
+        store.Dispose();
+        Assert.True(surface.Disposed);
+
+        // 125% scaling, top taskbar: card is clamped inside the logical work area (not clipped off-screen).
+        var work = new TrayCardHost.Rect { Left = 0, Top = 50, Right = 2560, Bottom = 1440 };
+        var posTop = TrayCardHost.ComputePlacement(new TrayAnchor(2460, 8, 2484, 32), work, 1.25, TrayCardHost.CardWidth, TrayCardHost.CardHeight);
+        Assert.True(posTop.X >= 6.4 && posTop.X + TrayCardHost.CardWidth <= 2048 - 6.4);
+        Assert.True(posTop.Y >= 50 / 1.25 + 6.4);
+        Assert.True(posTop.Y + TrayCardHost.CardHeight <= 1440 / 1.25 - 6.4);
     }
 
     [Fact]
@@ -176,5 +219,27 @@ public class TrayAndInstanceTests
         Assert.NotNull(source);
         var node = ProcessIcons.Node(info, demo: false, 23, 12);
         Assert.NotNull(node);
+    }
+
+    sealed class FakeTraySurface : ITraySurface
+    {
+        public AwAUI.Graphics.Bitmap? LastIcon { get; private set; }
+        public string? LastToolTip { get; private set; }
+        public IReadOnlyList<TrayMenuItemModel>? LastMenu { get; private set; }
+        public bool Disposed { get; private set; }
+
+        public event Action? Clicked;
+        public event Action? DoubleClicked;
+        public event Action<TrayAnchor>? HoverOpen;
+        public event Action? HoverClose;
+
+        public void SetIcon(AwAUI.Graphics.Bitmap? icon) => LastIcon = icon;
+        public void SetToolTip(string? toolTip) => LastToolTip = toolTip;
+        public void SetMenu(IReadOnlyList<TrayMenuItemModel> items) => LastMenu = items;
+        public void RaiseClick() => Clicked?.Invoke();
+        public void RaiseDoubleClick() => DoubleClicked?.Invoke();
+        public void RaiseHoverOpen(TrayAnchor anchor) => HoverOpen?.Invoke(anchor);
+        public void RaiseHoverClose() => HoverClose?.Invoke();
+        public void Dispose() => Disposed = true;
     }
 }

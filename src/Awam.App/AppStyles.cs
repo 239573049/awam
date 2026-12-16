@@ -161,6 +161,7 @@ public static class AppStyles
         .btn.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.30); background-color: rgba(248, 113, 113, 0.08); }
         .btn.danger:hover { background-color: rgba(248, 113, 113, 0.17); border-color: rgba(248, 113, 113, 0.52); }
         .btn.icon-btn { width: 30px; padding: 0; flex-shrink: 0; }
+        .btn.lang-btn { padding: 0 9px; gap: 5px; flex-shrink: 0; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
         .btn.ghost.icon-btn:hover { background-color: var(--card-2); }
         .btn.icon-btn.update-available { color: var(--accent); border-color: var(--accent-border); background-color: var(--accent-soft); }
         .btn.icon-btn .aw-icon { flex-shrink: 0; }
@@ -219,7 +220,9 @@ public static class AppStyles
             min-width: 0; min-height: 0; display: flex; flex-direction: column;
             border: 1px solid var(--border); border-radius: 10px; background-color: var(--card);
         }
-        .table-card { flex: 1; }
+        .table-card { flex: 1; min-width: 0; }
+        .table-viewport { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; display: flex; flex-direction: column; }
+        .table-scroll { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .side-card { width: 324px; flex-shrink: 0; }
         .card-toolbar {
             height: 46px; flex-shrink: 0; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 14px;
@@ -249,10 +252,10 @@ public static class AppStyles
         .th-wrap { position: relative; display: flex; align-items: stretch; min-width: 0; height: 34px; }
         .th-wrap .th { flex: 1; min-width: 0; height: 34px; }
         .th-resizer {
-            position: absolute; right: -3px; top: 0; width: 6px; height: 34px;
-            cursor: col-resize; z-index: 6; border-radius: 3px;
+            position: absolute; right: -4px; top: 0; width: 8px; height: 34px;
+            cursor: col-resize; z-index: 8; border-radius: 4px; touch-action: none;
         }
-        .th-resizer:hover { background-color: var(--accent); opacity: 0.55; }
+        .th-resizer:hover, .th-resizer:active { background-color: var(--accent); opacity: 0.55; }
         .th {
             height: 34px; padding: 0 5px; display: flex; align-items: center; justify-content: flex-end;
             border: none; background-color: transparent; color: var(--muted); font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
@@ -261,7 +264,7 @@ public static class AppStyles
         .th:hover { background-color: transparent; color: var(--text); }
         .th.is-active { color: var(--accent); }
         .th-arrow { margin-left: 3px; flex-shrink: 0; }
-        .tbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; }
+        .tbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; min-width: 0; }
         .trow { height: 32px; border-bottom: 1px solid var(--border-soft); background-color: transparent; cursor: default; }
         .trow:hover { background-color: var(--row-hover); }
         .trow.is-selected { background-color: var(--row-selected); }

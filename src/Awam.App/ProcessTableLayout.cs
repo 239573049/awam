@@ -15,6 +15,7 @@ public sealed record ProcessTableLayout
         ProcessSortColumn.Pid,
         ProcessSortColumn.Cpu,
         ProcessSortColumn.Memory,
+        ProcessSortColumn.Commit,
         ProcessSortColumn.DiskRead,
         ProcessSortColumn.DiskWrite,
         ProcessSortColumn.Gpu,
@@ -24,15 +25,16 @@ public sealed record ProcessTableLayout
 
     static readonly Dictionary<ProcessSortColumn, double> s_defaultWidths = new()
     {
-        [ProcessSortColumn.Name] = 226,
-        [ProcessSortColumn.Pid] = 56,
-        [ProcessSortColumn.Cpu] = 64,
-        [ProcessSortColumn.Memory] = 84,
-        [ProcessSortColumn.DiskRead] = 86,
-        [ProcessSortColumn.DiskWrite] = 86,
-        [ProcessSortColumn.Gpu] = 56,
-        [ProcessSortColumn.Threads] = 62,
-        [ProcessSortColumn.Priority] = 76,
+        [ProcessSortColumn.Name] = 206,
+        [ProcessSortColumn.Pid] = 52,
+        [ProcessSortColumn.Cpu] = 60,
+        [ProcessSortColumn.Memory] = 78,
+        [ProcessSortColumn.Commit] = 84,
+        [ProcessSortColumn.DiskRead] = 78,
+        [ProcessSortColumn.DiskWrite] = 78,
+        [ProcessSortColumn.Gpu] = 52,
+        [ProcessSortColumn.Threads] = 58,
+        [ProcessSortColumn.Priority] = 68,
     };
 
     public static ProcessTableLayout Default { get; } = new(DefaultOrder, new Dictionary<ProcessSortColumn, double>(s_defaultWidths), nameFlexible: true);
@@ -51,8 +53,8 @@ public sealed record ProcessTableLayout
 
     public double Width(ProcessSortColumn column) => Widths.TryGetValue(column, out double w) ? w : 80;
 
-    public static double MinWidth(ProcessSortColumn column) => column == ProcessSortColumn.Name ? 150 : 46;
-    public static double MaxWidth(ProcessSortColumn column) => column == ProcessSortColumn.Name ? 520 : 280;
+    public static double MinWidth(ProcessSortColumn column) => column == ProcessSortColumn.Name ? 120 : 42;
+    public static double MaxWidth(ProcessSortColumn column) => column == ProcessSortColumn.Name ? 3200 : 420;
 
     public ProcessTableLayout WithWidth(ProcessSortColumn column, double width)
     {
@@ -61,6 +63,20 @@ public sealed record ProcessTableLayout
         foreach (var c in DefaultOrder) next[c] = Width(c);
         next[column] = clamped;
         return new ProcessTableLayout(Order.ToArray(), next, NameFlexible && column != ProcessSortColumn.Name);
+    }
+
+    /// <summary>
+    /// Freezes the flexible name column at its currently rendered width before a resize starts, so subsequent column
+    /// resizing changes only the dragged boundary (and shows horizontal scrolling once columns exceed the viewport).
+    /// </summary>
+    public ProcessTableLayout FreezeName(double renderedWidth)
+    {
+        if (!NameFlexible) return this;
+        var next = new Dictionary<ProcessSortColumn, double>();
+        foreach (var c in DefaultOrder) next[c] = Width(c);
+        double width = Math.Clamp(renderedWidth, MinWidth(ProcessSortColumn.Name), MaxWidth(ProcessSortColumn.Name));
+        next[ProcessSortColumn.Name] = Math.Round(width * 10.0) / 10.0;
+        return new ProcessTableLayout(Order.ToArray(), next, nameFlexible: false);
     }
 
     public ProcessTableLayout MoveTo(ProcessSortColumn column, int targetIndex)
@@ -74,6 +90,17 @@ public sealed record ProcessTableLayout
         next.RemoveAt(current);
         next.Insert(targetIndex, column);
         return new ProcessTableLayout(next, new Dictionary<ProcessSortColumn, double>(Widths), NameFlexible);
+    }
+
+    /// <summary>Minimum inner table width including 3px column gaps and 22px horizontal cell padding (matches CSS).</summary>
+    public double MinTableWidth
+    {
+        get
+        {
+            double sum = 0;
+            for (int i = 0; i < Order.Count; i++) sum += Width(Order[i]);
+            return Math.Ceiling(sum + Math.Max(0, Order.Count - 1) * 3 + 22);
+        }
     }
 
     public string GridTemplate
@@ -91,7 +118,6 @@ public sealed record ProcessTableLayout
                 else
                     sb.Append(w.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)).Append("px");
             }
-            if (!NameFlexible) sb.Append(" minmax(0px, 1fr)");
             return sb.ToString();
         }
     }

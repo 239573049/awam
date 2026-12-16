@@ -86,10 +86,12 @@ public class UpdatesTests
             Assert.Equal(AppLanguage.ZhHans, prefs.Language);
             Assert.True(prefs.AutoUpdate);
             Assert.True(prefs.AllowPrerelease);
+            Assert.True(prefs.CloseToTray);
             prefs.Language = AppLanguage.Korean;
             prefs.IsLight = false;
             prefs.AutoUpdate = false;
             prefs.AllowPrerelease = false;
+            prefs.CloseToTray = false;
             prefs.Save();
 
             var loaded = UserPreferences.Load(path);
@@ -97,6 +99,7 @@ public class UpdatesTests
             Assert.False(loaded.IsLight);
             Assert.False(loaded.AutoUpdate);
             Assert.False(loaded.AllowPrerelease);
+            Assert.False(loaded.CloseToTray);
         }
         finally
         {

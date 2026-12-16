@@ -28,7 +28,7 @@ public sealed partial class AboutPage : Component
                     [
                         new Text("Awam · Awa Task Manager") { Class = (ClassValue)"about-title" },
                         new Text(Loc.T("Awam（Awa Task Manager）是一个用 AwAUI 0.2.16 纯 C# code-first 构建的 Windows 任务管理器，也是 Argus（Rust + GPUI Kit）的独立 C# 复刻验证项目。目标是用纯 C# 组件树、标准 CSS 与原生自绘曲线验证 AwAUI 的界面表达力、运行性能与可维护性。")) { Class = (ClassValue)"about-sub" },
-                        new Div { Class = (ClassValue)"pill success", Children = [new Text(Loc.T("v0.7.0 · 全量真实图标 / 单实例 / 托盘状态与右键菜单 / 可拖拽列 / 自动更新 · MIT"))] },
+                        new Div { Class = (ClassValue)"pill success", Children = [new Text(Loc.T("v0.8.0 · 提交内存列 / 横向滚动与顺手列宽 / 关闭到托盘 / 托盘悬浮性能卡 / 顶部语言切换 · MIT"))] },
                     ],
                 },
             ],
@@ -41,6 +41,7 @@ public sealed partial class AboutPage : Component
             [
                 InfoCard(Loc.T("已实现范围"), [
                     Loc.T("• 进程：按应用聚合（父行显示所有子进程的专用工作集/提交内存合计并按真实应用大小排序，可折叠）、进程树、平铺列表；搜索、列排序（含 GPU）；真实应用图标与自绘矢量图标；可拖动表头调整列顺序、拖动右缘调整列宽；逐进程 GPU；右键菜单（结束全部、优先级、效率模式、复制、打开文件位置）；EcoQoS 效率模式。"),
+                    Loc.T("• 进程表列：新增提交内存列并支持 10 列排序、拖拽换位和右缘调宽；拖拽时只改变被拖动边界，超出视口显示横向滚动条。"),
                     Loc.T("• 内存口径：内存列按专用工作集（可跨进程合计，不重复计共享页）；详情同时标注提交内存（Private Commit）与完整工作集（含共享页）。"),
                     Loc.T("• 泄漏提示：提交内存/句柄每 30 秒记录，至少观察 10 分钟后按五段低值与线性趋势判定疑似泄漏并在行内标记；演示模式提供明确的模拟示例。"),
                     Loc.T("• 性能：CPU 总览与每逻辑处理器曲线、内存组成、磁盘、网络收发双曲线、GPU 利用率；概览卡与 6 个设备页。"),
@@ -48,12 +49,12 @@ public sealed partial class AboutPage : Component
                     Loc.T("• 历史：分块惰性环形缓冲、多时间范围查询与降采样、单击曲线回看时刻、最忙进程 Top 5 快照；真实样本按天分片写入本机日志（30 天）并可导出 CSV。"),
                     Loc.T("• 外观与体验：默认浅色主题、无系统边框自绘标题栏（拖动/缩放/最小化/最大化/关闭）、Lucide 与自绘图标、简体中文 / English / 한국어 界面、实时/演示数据源、窗口内快捷键、诊断信息导出、无头预览与真实事件级 UI 测试。"),
                     Loc.T("• 更新与仓库：顶部图标入口打开 GitHub 仓库与软件更新中心；查看发布说明、检查/下载/应用 Awam.exe 更新，支持默认自动更新与允许后续更新（预发布）开关，偏好保存到本机 preferences.txt。"),
-                    Loc.T("• 单实例与托盘：再次启动会唤醒并前置已有窗口；任务栏通知区实时显示 CPU 负载条图标与 CPU/内存/GPU/磁盘/网络 tooltip，右键菜单展示基础性能并支持显示主窗口、暂停或继续采样、打开设置与退出。"),
+                    Loc.T("• 单实例与托盘：再次启动会唤醒并前置已有窗口；任务栏通知区实时显示 CPU 负载条图标、基础性能 tooltip 与鼠标移入的卡片式性能面板，右键菜单展示基础性能并支持显示主窗口、暂停或继续采样、打开设置与退出；关闭主窗口默认隐藏到托盘，可改为直接退出。"),
                 ]),
                 InfoCard(Loc.T("性能设计"), [
                     Loc.T("• 原生优先：NtQuerySystemInformation 读取进程、每核 CPU、专用工作集偏移 8、完整工作集偏移 144、私有提交偏移 200；PDH 读取磁盘、网络与 GPU；GetExtendedTcpTable 读取连接；SCM 与 Restart Manager 直接调用系统 API。"),
                     Loc.T("• 复用缓冲区与上一采样映射，不逐进程调用 WMI、不启动 sc.exe 或 netstat.exe；稳定进程的名称字符串与元数据对象直接复用。"),
-                    Loc.T("• 体积与依赖：仅引用 AwAUI.UI / Themes.Fluent / Desktop.Windows / Icons.Lucide 四个显式包；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json，NativeAOT 单文件约 13.2 MiB。"),
+                    Loc.T("• 体积与依赖：仅引用 AwAUI.UI / Themes.Fluent / Desktop.Windows / Icons.Lucide 四个显式包；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json，NativeAOT 单文件约 13.3 MiB。"),
                     Loc.T("• PDH 将高频核心计数器与 GPU 通配查询拆分，GPU 查询降频到每 4 个采样点一次；可见窗口枚举每 2 个采样点刷新一次；实例名直接从原生 UTF-16 缓冲区解析，不分配字符串，并按 PID 聚合出逐进程 GPU。"),
                     Loc.T("• 历史样本为 28 字节值类型，按 4096 点分块惰性分配；查询用二分定位窗口、单遍平均降采样。"),
                     Loc.T("• 曲线由 DrawingSurface 直接录制 DrawingContext；悬停只触发 InvalidatePaint，不修改 State、不重建组件树。"),

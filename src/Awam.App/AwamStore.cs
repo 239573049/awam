@@ -53,6 +53,7 @@ public sealed class AwamStore : IDisposable
     int _iconRefreshQueued;
     IDispatcher? _dispatcher;
     TrayStatus? _tray;
+    public IDispatcher? Dispatcher => _dispatcher;
     LeakFinding? _demoLeak;
 
     public AwamStore(MonitorEngine engine, HardwareInfo hardware, bool primeSnapshot = false, HistoryJournal? journal = null)
@@ -79,17 +80,23 @@ public sealed class AwamStore : IDisposable
         if (_platformAttached || _disposed) return;
         _platformAttached = true;
         _dispatcher = platform.Dispatcher;
+        ITraySurface? surface = null;
         try
         {
-            if (platform.GetService<TrayIconProvider>() is { } provider)
+            bool isWin32 = OperatingSystem.IsWindows() && platform.GetType().Name.Contains("Win32", StringComparison.OrdinalIgnoreCase);
+            if (isWin32)
             {
-                _tray = new TrayStatus(this, platform);
-                _tray.Update(Snapshot.Peek());
-                _tray.RefreshState(Paused.Peek());
+                surface = new WindowsTraySurface();
             }
+            else if (platform.GetService<TrayIconProvider>() is { } provider)
+            {
+                surface = new AwAuiTraySurface(provider.Create());
+            }
+            if (surface is not null) AttachTraySurface(surface);
         }
         catch
         {
+            surface?.Dispose();
             _tray?.Dispose();
             _tray = null;
         }
@@ -98,6 +105,53 @@ public sealed class AwamStore : IDisposable
             _pendingShowWindow = false;
             ShowMainWindow();
         }
+    }
+
+    /// <summary>Attaches an already-created tray surface (used by platform attachment and hover-card tests).</summary>
+    public void AttachTraySurface(ITraySurface surface)
+    {
+        if (_disposed || _tray is not null)
+        {
+            surface.Dispose();
+            return;
+        }
+        _tray = new TrayStatus(this, surface, _dispatcher);
+        _tray.Update(Snapshot.Peek());
+        _tray.RefreshState(Paused.Peek());
+    }
+
+    public State<bool> TrayCardVisible { get; } = new(false);
+    ITrayCardHost? _trayCardHost;
+
+    public void AttachTrayCardHost(ITrayCardHost host) => _trayCardHost = host;
+    public void DetachTrayCardHost(ITrayCardHost host)
+    {
+        if (ReferenceEquals(_trayCardHost, host)) _trayCardHost = null;
+    }
+
+    public void ShowTrayCard(TrayAnchor anchor)
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            var copy = anchor;
+            _dispatcher.Post(() => ShowTrayCard(copy));
+            return;
+        }
+        TrayCardVisible.Value = true;
+        try { _trayCardHost?.ShowAt(anchor); } catch { }
+    }
+
+    public void HideTrayCard()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(HideTrayCard);
+            return;
+        }
+        TrayCardVisible.Value = false;
+        try { _trayCardHost?.Hide(); } catch { }
     }
 
     public TrayStatus? Tray => _tray;
@@ -205,7 +259,7 @@ public sealed class AwamStore : IDisposable
     public State<PendingAction?> Pending { get; } = new((PendingAction?)null);
     public State<ContextMenuRequest?> ContextMenu { get; } = new((ContextMenuRequest?)null);
     public State<bool> ContextPriorityOpen { get; } = new(false);
-    public const string AppVersion = "0.7.0";
+    public const string AppVersion = "0.8.0";
     public State<bool> IsMaximized { get; } = new(false);
     public State<ProcessTableLayout> TableLayout { get; } = new(ProcessTableLayout.Default);
     public State<UpdateRelease?> AvailableUpdate { get; } = new((UpdateRelease?)null);
@@ -218,6 +272,7 @@ public sealed class AwamStore : IDisposable
     public State<string?> UpdateStatus { get; } = new((string?)null);
     public State<bool> UpdateAutoUpdate { get; } = new(true);
     public State<bool> UpdateAllowPrerelease { get; } = new(true);
+    public State<bool> CloseToTray { get; } = new(true);
     UserPreferences? _preferences;
     int _updateCheckingFlag;
     int _updateDownloadingFlag;
@@ -274,11 +329,17 @@ public sealed class AwamStore : IDisposable
         return suppressed;
     }
 
-    public void BeginColumnResize(ProcessSortColumn column, double x)
+    public void BeginColumnResize(ProcessSortColumn column, double x, double? renderedNameWidth = null)
     {
+        var layout = TableLayout.Peek();
+        if (layout.NameFlexible && renderedNameWidth is > 0)
+        {
+            layout = layout.FreezeName(renderedNameWidth.Value);
+            TableLayout.Value = layout;
+        }
         _resizeColumn = column;
         _resizeStartX = x;
-        _resizeStartWidth = TableLayout.Peek().Width(column);
+        _resizeStartWidth = layout.Width(column);
     }
 
     public void UpdateColumnResize(double x)
@@ -312,6 +373,7 @@ public sealed class AwamStore : IDisposable
         IsLight.Value = preferences.IsLight;
         UpdateAutoUpdate.Value = preferences.AutoUpdate;
         UpdateAllowPrerelease.Value = preferences.AllowPrerelease;
+        CloseToTray.Value = preferences.CloseToTray;
     }
 
     void SavePreferences()
@@ -321,6 +383,7 @@ public sealed class AwamStore : IDisposable
         _preferences.IsLight = IsLight.Peek();
         _preferences.AutoUpdate = UpdateAutoUpdate.Peek();
         _preferences.AllowPrerelease = UpdateAllowPrerelease.Peek();
+        _preferences.CloseToTray = CloseToTray.Peek();
         _preferences.Save();
     }
 
@@ -333,6 +396,25 @@ public sealed class AwamStore : IDisposable
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
         _tray?.RefreshState(Paused.Peek());
         Notify(Loc.F("界面语言已切换为 {0}。", Localizer.LanguageName(language)), NoticeKind.Success);
+    }
+
+    public void CycleLanguage()
+    {
+        var next = Loc.Current switch
+        {
+            AppLanguage.ZhHans => AppLanguage.English,
+            AppLanguage.English => AppLanguage.Korean,
+            _ => AppLanguage.ZhHans,
+        };
+        SetLanguage(next);
+    }
+
+    public void SetCloseToTray(bool enabled)
+    {
+        if (CloseToTray.Peek() == enabled) return;
+        CloseToTray.Value = enabled;
+        SavePreferences();
+        Notify(enabled ? Loc.T("关闭主窗口时将最小化到系统托盘，采样继续运行。") : Loc.T("关闭主窗口时将直接退出 Awam。"), NoticeKind.Info);
     }
 
     public static AwamStore CreateDefault(bool demo, bool primeDemoSnapshot = false, bool enablePersistence = false, HistoryJournal? journal = null)
@@ -729,6 +811,7 @@ public sealed class AwamStore : IDisposable
         if (!IsLight.Peek()) IsLight.Value = true;
         UpdateAutoUpdate.Value = true;
         UpdateAllowPrerelease.Value = true;
+        CloseToTray.Value = true;
         SavePreferences();
         if (Paused.Peek()) SetPaused(false);
         if (IntervalMs.Peek() != 1000) SetInterval(1000);
@@ -1134,6 +1217,7 @@ public sealed class AwamStore : IDisposable
             _journal?.Flush();
             Engine.Dispose();
         }
+        try { _trayCardHost?.Hide(); } catch { }
         _tray?.Dispose();
         _tray = null;
         _journal?.Dispose();

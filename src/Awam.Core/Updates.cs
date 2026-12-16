@@ -18,6 +18,7 @@ public sealed class UserPreferences
     public bool IsLight { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
     public bool AllowPrerelease { get; set; } = true;
+    public bool CloseToTray { get; set; } = true;
 
     UserPreferences(string path) => FilePath = path;
 
@@ -41,6 +42,7 @@ public sealed class UserPreferences
                         case "light" when bool.TryParse(value, out var light): prefs.IsLight = light; break;
                         case "autoUpdate" when bool.TryParse(value, out var auto): prefs.AutoUpdate = auto; break;
                         case "allowPrerelease" when bool.TryParse(value, out var pre): prefs.AllowPrerelease = pre; break;
+                        case "closeToTray" when bool.TryParse(value, out var closeTray): prefs.CloseToTray = closeTray; break;
                     }
                 }
             }
@@ -63,6 +65,7 @@ public sealed class UserPreferences
                 "light=" + (IsLight ? "true" : "false"),
                 "autoUpdate=" + (AutoUpdate ? "true" : "false"),
                 "allowPrerelease=" + (AllowPrerelease ? "true" : "false"),
+                "closeToTray=" + (CloseToTray ? "true" : "false"),
             ]);
         }
         catch

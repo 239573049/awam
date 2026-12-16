@@ -202,13 +202,16 @@ internal sealed class HeadlessSession : IDisposable
         Settle(3);
     }
 
-    public static HeadlessSession Start(AwamStore store, AwamPage page, bool light, int frames)
+    public static HeadlessSession Start(AwamStore store, AwamPage page, bool light, int frames, bool trayCard = false)
     {
         store.Page.Value = page;
         store.IsLight.Value = light;
-        var application = new AwamDesktopApplication(store, autoStart: false);
+        Application application = trayCard
+            ? new AwamTrayCardPreviewApplication(store)
+            : new AwamDesktopApplication(store, autoStart: false);
         var platform = new HeadlessPlatform { DefaultScale = 1.0 };
-        var window = (HeadlessWindow)platform.CreateWindow(new WindowOptions { Title = "Awam · Awa Task Manager", Size = new Size(1600, 1000) });
+        var size = trayCard ? new Size(420, 320) : new Size(1600, 1000);
+        var window = (HeadlessWindow)platform.CreateWindow(new WindowOptions { Title = "Awam · Awa Task Manager", Size = size });
         var renderer = new SoftwareRenderBackend();
         var clock = new ManualUIClock();
         var errors = new ErrorCounter();

@@ -21,6 +21,7 @@ public sealed partial class ProcessPage : Component
         int selectedPid = store.SelectedPid.Value;
         var layout = store.TableLayout.Value;
         string gridStyle = $"grid-template-columns:{layout.GridTemplate};";
+        string tableScrollStyle = string.Create(CultureInfo.InvariantCulture, $"min-width:{layout.MinTableWidth:0.#}px;");
         bool demo = store.IsDemo.Value;
         _ = store.LayoutVersion.Value; // group expand/collapse changes re-render the row list
 
@@ -121,8 +122,23 @@ public sealed partial class ProcessPage : Component
             Children =
             [
                 new Div { Class = (AwAUI.UI.ClassValue)"card-toolbar", Children = toolbarChildren },
-                BuildHeader(store, column, descending, layout, gridStyle),
-                tableBody,
+                new Div
+                {
+                    Class = (AwAUI.UI.ClassValue)"table-viewport",
+                    Children =
+                    [
+                        new Div
+                        {
+                            Class = (AwAUI.UI.ClassValue)"table-scroll",
+                            Style = tableScrollStyle,
+                            Children =
+                            [
+                                BuildHeader(store, column, descending, layout, gridStyle),
+                                tableBody,
+                            ],
+                        },
+                    ],
+                },
             ],
         };
 
@@ -150,6 +166,7 @@ public sealed partial class ProcessPage : Component
         ProcessSortColumn.Pid => "pid",
         ProcessSortColumn.Cpu => "cpu",
         ProcessSortColumn.Memory => "memory",
+        ProcessSortColumn.Commit => "commit",
         ProcessSortColumn.DiskRead => "read",
         ProcessSortColumn.DiskWrite => "write",
         ProcessSortColumn.Gpu => "gpu",
@@ -163,6 +180,7 @@ public sealed partial class ProcessPage : Component
         ProcessSortColumn.Pid => "PID",
         ProcessSortColumn.Cpu => "CPU",
         ProcessSortColumn.Memory => Loc.T("内存"),
+        ProcessSortColumn.Commit => Loc.T("提交内存"),
         ProcessSortColumn.DiskRead => Loc.T("磁盘读取"),
         ProcessSortColumn.DiskWrite => Loc.T("磁盘写入"),
         ProcessSortColumn.Gpu => "GPU",
@@ -176,6 +194,7 @@ public sealed partial class ProcessPage : Component
         ProcessSortColumn.Pid => Loc.T("按进程 ID 排序"),
         ProcessSortColumn.Cpu => Loc.T("按 CPU 使用率排序；应用父行显示所有子进程合计"),
         ProcessSortColumn.Memory => Loc.T("按专用工作集（进程独占且驻留物理内存的部分）排序；应用父行按子进程合计，共享页不重复计算。悬停内存单元格可查看提交内存与完整工作集。"),
+        ProcessSortColumn.Commit => Loc.T("按提交内存（私有提交，包含已换页到磁盘的部分）排序；应用父行显示所有子进程合计"),
         ProcessSortColumn.DiskRead => Loc.T("按磁盘读取速率排序"),
         ProcessSortColumn.DiskWrite => Loc.T("按磁盘写入速率排序"),
         ProcessSortColumn.Gpu => Loc.T("按 GPU 使用率排序"),
@@ -186,6 +205,7 @@ public sealed partial class ProcessPage : Component
     static Div BuildHeader(AwamStore store, ProcessSortColumn current, bool descending, ProcessTableLayout layout, string gridStyle)
     {
         var children = new NodeList();
+        var nameTrackRef = new Ref<Element>();
         foreach (var column in layout.Order)
         {
             var col = column;
@@ -206,7 +226,14 @@ public sealed partial class ProcessPage : Component
                 },
                 OnPointerDown = e =>
                 {
-                    if (e.Button == PointerButtons.Left) store.BeginHeaderDrag(col, e.Position.X);
+                    if (e.Button != PointerButtons.Left) return;
+                    e.CurrentTarget?.SetPointerCapture(e.PointerId);
+                    store.BeginHeaderDrag(col, e.Position.X);
+                },
+                OnPointerUp = e =>
+                {
+                    e.CurrentTarget?.ReleasePointerCapture(e.PointerId);
+                    store.EndHeaderDrag();
                 },
                 Children = headChildren,
             };
@@ -221,15 +248,24 @@ public sealed partial class ProcessPage : Component
                     if (e.Button != PointerButtons.Left) return;
                     e.PreventDefault();
                     e.StopPropagation();
-                    store.BeginColumnResize(col, e.Position.X);
+                    e.CurrentTarget?.SetPointerCapture(e.PointerId);
+                    double nameWidth = nameTrackRef.Current?.BoundingRect.Width ?? layout.Width(ProcessSortColumn.Name);
+                    store.BeginColumnResize(col, e.Position.X, nameWidth);
+                },
+                OnPointerUp = e =>
+                {
+                    e.CurrentTarget?.ReleasePointerCapture(e.PointerId);
+                    store.EndColumnResize();
                 },
             };
             resizer.Attributes["title"] = Loc.T("拖动调整列宽");
-            children.Add(new Div
+            var wrap = new Div
             {
                 Class = (AwAUI.UI.ClassValue)"th-wrap",
                 Children = [head, resizer],
-            });
+            };
+            if (isName) wrap.Ref = nameTrackRef;
+            children.Add(wrap);
         }
         return new Div
         {
@@ -251,7 +287,7 @@ public sealed partial class ProcessPage : Component
             };
         }
 
-        var cells = new Dictionary<ProcessSortColumn, Node>(9);
+        var cells = new Dictionary<ProcessSortColumn, Node>(10);
         string rowClass;
         ProcessRow currentRow = row;
 
@@ -265,6 +301,7 @@ public sealed partial class ProcessPage : Component
             cells[ProcessSortColumn.Pid] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
             cells[ProcessSortColumn.Cpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Percent(row.CpuPercent))] };
             cells[ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(row.MemoryPercent), true);
+            cells[ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(row.CommitBytes));
             cells[ProcessSortColumn.DiskRead] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskRead))] };
             cells[ProcessSortColumn.DiskWrite] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskWrite))] };
             cells[ProcessSortColumn.Gpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Percent(row.GpuPercent))] };
@@ -337,6 +374,7 @@ public sealed partial class ProcessPage : Component
                 Children = [new Text(Formatting.Percent(row.CpuPercent))],
             };
             cells[ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(memPercent), false);
+            cells[ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(p.CommitBytes));
             cells[ProcessSortColumn.DiskRead] = new Div
             {
                 Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.DiskRead / 1048576.0, 8.0)),
@@ -425,6 +463,17 @@ public sealed partial class ProcessPage : Component
         cell.Attributes["title"] = tip;
         cell.Attributes["data-memory"] = row.MemoryBytes.ToString(CultureInfo.InvariantCulture);
         cell.Attributes["data-commit"] = row.CommitBytes.ToString(CultureInfo.InvariantCulture);
+        return cell;
+    }
+
+    static Div CommitCell(string text)
+    {
+        var cell = new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"tcell num mono",
+            Children = [new Text(text)],
+        };
+        cell.Attributes["title"] = Loc.T("提交内存（私有提交，包含已换页到磁盘的部分）");
         return cell;
     }
 

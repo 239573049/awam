@@ -29,8 +29,9 @@ public static class Program
         bool live = Has("--live");
         bool dark = Has("--dark") || Option("--theme") == "dark";
         bool light = !dark;
-        int width = Dimension("--width", 1600);
-        int height = Dimension("--height", 1000);
+        bool trayCard = Has("--tray-card");
+        int width = Option("--width") is null && trayCard ? 420 : Dimension("--width", 1600);
+        int height = Option("--height") is null && trayCard ? 320 : Dimension("--height", 1000);
         double scale = 1.0;
         int frames = Dimension("--frames", 6);
 
@@ -41,10 +42,10 @@ public static class Program
         if (Has("--update"))
         {
             store.AvailableUpdate.Value = new UpdateRelease(
-                "v0.7.0", "Awam v0.7.0",
-                "- Real executable icons resolved for all processes on a cached background worker\n- Single-instance launch restores and focuses the existing window\n- Taskbar tray status icon, tooltip and right-click performance menu\n- Cropped full-bleed app icon and draggable/resizable columns",
-                "https://github.com/mrsealhh/awam/releases/tag/v0.7.0", "2026-12-16T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.7.0/Awam.exe", "Awam.exe", 13891584);
+                "v0.8.0", "Awam v0.8.0",
+                "- Added commit memory column with 10-column sorting, drag reorder and predictable edge resizing\n- Process table now scrolls horizontally when columns exceed the viewport\n- Close button behavior: minimize to tray (default) or exit directly\n- Tray hover performance card, live CPU icon, tooltip and right-click menu\n- Main-header language switch for Chinese / English / Korean",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.8.0", "2026-12-16T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.8.0/Awam.exe", "Awam.exe", 13963776);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;
@@ -52,7 +53,9 @@ public static class Program
         if (Option("--select") is { } selectText && int.TryParse(selectText, out int pid)) store.SelectedPid.Value = pid;
         if (Option("--perf") is { } perfText && int.TryParse(perfText, out int device)) store.PerformanceDevice.Value = device;
 
-        var application = new AwamDesktopApplication(store, autoStart: false);
+        Application application = trayCard
+            ? new AwamTrayCardPreviewApplication(store)
+            : new AwamDesktopApplication(store, autoStart: false);
         var platform = new HeadlessPlatform { DefaultScale = scale };
         var window = (HeadlessWindow)platform.CreateWindow(new WindowOptions
         {

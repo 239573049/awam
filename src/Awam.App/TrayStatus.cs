@@ -1,65 +1,44 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 using Awam.Core;
 using AwAUI;
 using AwAUI.Graphics;
-using AwAUI.Platform;
 using AwAUI.Threading;
-using AwAUI.UI;
+using AwAUI.Platform;
 
 namespace Awam.App;
 
 /// <summary>
 /// Live taskbar notification-area status: a compact CPU-load bar icon (green/amber/red), a tooltip with basic
-/// CPU / memory / GPU / disk / network readings, and a right-click menu showing the same readings plus show window,
-/// pause/resume, settings and exit. Updates are marshaled to the UI thread and skipped when the visual state is unchanged.
+/// CPU / memory / GPU / disk / network readings, a hover card of those readings, and a right-click menu showing
+/// the same readings plus show window, pause/resume, settings and exit.
 /// </summary>
 public sealed class TrayStatus : IDisposable
 {
     readonly AwamStore _store;
     readonly IDispatcher? _dispatcher;
-    readonly TrayIcon _icon;
-    readonly NativeMenu _menu = new();
-    readonly NativeMenuItem _cpuItem = new("") { IsEnabled = false };
-    readonly NativeMenuItem _memoryItem = new("") { IsEnabled = false };
-    readonly NativeMenuItem _diskItem = new("") { IsEnabled = false };
-    readonly NativeMenuItem _networkItem = new("") { IsEnabled = false };
-    readonly NativeMenuItem _showItem;
-    readonly NativeMenuItem _pauseItem;
-    readonly NativeMenuItem _settingsItem;
-    readonly NativeMenuItem _exitItem;
+    readonly ITraySurface _surface;
     readonly double[] _recent = new double[5];
+    IReadOnlyList<TrayMenuItemModel> _menuItems = Array.Empty<TrayMenuItemModel>();
     MonitorSnapshot _snapshot = MonitorSnapshot.Empty;
     bool _paused;
     bool _disposed;
     int _lastIconKey = int.MinValue;
+    int _lastMenuKey = int.MinValue;
+    string? _lastToolTip;
+    bool _toolTipSet;
 
-    public TrayStatus(AwamStore store, PlatformBackend platform)
+    public TrayStatus(AwamStore store, ITraySurface surface, IDispatcher? dispatcher)
     {
         _store = store;
-        _dispatcher = platform.Dispatcher;
-        var provider = platform.GetService<TrayIconProvider>()
-            ?? throw new InvalidOperationException("Platform does not provide a tray icon service.");
-        _icon = provider.Create();
-        _showItem = new NativeMenuItem(Loc.T("显示主窗口"), () => _store.ShowMainWindow());
-        _pauseItem = new NativeMenuItem(Loc.T("暂停采样"), () => _store.SetPaused(!_store.Paused.Peek()));
-        _settingsItem = new NativeMenuItem(Loc.T("设置..."), () => _store.ShowSettingsFromTray());
-        _exitItem = new NativeMenuItem(Loc.T("退出 Awam"), () => _store.ExitFromTray());
-        _menu.Items.Add(_showItem);
-        _menu.Items.Add(NativeMenuItem.Separator());
-        _menu.Items.Add(_cpuItem);
-        _menu.Items.Add(_memoryItem);
-        _menu.Items.Add(_diskItem);
-        _menu.Items.Add(_networkItem);
-        _menu.Items.Add(NativeMenuItem.Separator());
-        _menu.Items.Add(_pauseItem);
-        _menu.Items.Add(_settingsItem);
-        _menu.Items.Add(NativeMenuItem.Separator());
-        _menu.Items.Add(_exitItem);
-        _icon.Menu = _menu;
-        _icon.ClickBehavior = TrayIconClickBehavior.PlatformDefault;
-        _icon.Clicked += OnTrayClicked;
-        _icon.DoubleClicked += OnTrayClicked;
+        _surface = surface ?? throw new ArgumentNullException(nameof(surface));
+        _dispatcher = dispatcher;
+        _surface.Clicked += OnTrayClicked;
+        _surface.DoubleClicked += OnTrayClicked;
+        _surface.HoverOpen += OnHoverOpen;
+        _surface.HoverClose += OnHoverClose;
         _snapshot = store.Snapshot.Peek();
         _paused = store.Paused.Peek();
         if (!_snapshot.IsEmpty)
@@ -70,17 +49,46 @@ public sealed class TrayStatus : IDisposable
         ApplyVisual();
     }
 
-    public TrayIcon Icon => _icon;
-    public NativeMenu Menu => _menu;
-    public NativeMenuItem ShowItem => _showItem;
-    public NativeMenuItem PauseItem => _pauseItem;
-    public NativeMenuItem SettingsItem => _settingsItem;
-    public NativeMenuItem ExitItem => _exitItem;
+    public ITraySurface Surface => _surface;
+    public IReadOnlyList<TrayMenuItemModel> MenuItems => _menuItems;
     public MonitorSnapshot CurrentSnapshot => _snapshot;
-    public string? CurrentToolTip => _icon.ToolTip;
+    public string? CurrentToolTip => _lastToolTip;
     public bool IsDisposed => _disposed;
 
+    public TrayMenuItemModel? FindMenuItem(string textPrefix)
+    {
+        for (int i = 0; i < _menuItems.Count; i++)
+        {
+            var item = _menuItems[i];
+            if (!item.IsSeparator && item.Text.StartsWith(textPrefix, StringComparison.Ordinal)) return item;
+        }
+        return null;
+    }
+
     void OnTrayClicked() => _store.ShowMainWindow();
+
+    void OnHoverOpen(TrayAnchor anchor)
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            var copy = anchor;
+            _dispatcher.Post(() => OnHoverOpen(copy));
+            return;
+        }
+        if (!_disposed) _store.ShowTrayCard(anchor);
+    }
+
+    void OnHoverClose()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(OnHoverClose);
+            return;
+        }
+        if (!_disposed) _store.HideTrayCard();
+    }
 
     /// <summary>Feed a new monitor snapshot; safe to call from the sampling thread.</summary>
     public void Update(MonitorSnapshot snapshot)
@@ -132,21 +140,23 @@ public sealed class TrayStatus : IDisposable
         string gpu = !empty && s.GpuAvailable ? Formatting.PercentWhole(s.GpuPercent) : "—";
         string pauseTag = _paused ? Loc.T("（已暂停）") : "";
 
-        _showItem.Text = Loc.T("显示主窗口");
-        _pauseItem.Text = _paused ? Loc.T("继续采样") : Loc.T("暂停采样");
-        _settingsItem.Text = Loc.T("设置...");
-        _exitItem.Text = Loc.T("退出 Awam");
+        string toolTip;
+        var items = new List<TrayMenuItemModel>(11)
+        {
+            new(Loc.T("显示主窗口"), true, false, () => _store.ShowMainWindow()),
+            new("", false, true),
+        };
         if (empty)
         {
-            _icon.ToolTip = _paused ? Loc.T("Awam · 采样已暂停") : Loc.T("Awam · 正在等待采样数据…");
-            _cpuItem.Text = Loc.T("正在等待采样数据…");
-            _memoryItem.Text = Loc.T("内存 —");
-            _diskItem.Text = Loc.T("磁盘 —");
-            _networkItem.Text = Loc.T("网络 —");
+            toolTip = _paused ? Loc.T("Awam · 采样已暂停") : Loc.T("Awam · 正在等待采样数据…");
+            items.Add(new(Loc.T("正在等待采样数据…"), false));
+            items.Add(new(Loc.T("内存 —"), false));
+            items.Add(new(Loc.T("磁盘 —"), false));
+            items.Add(new(Loc.T("网络 —"), false));
         }
         else
         {
-            _icon.ToolTip = Loc.F(
+            toolTip = Loc.F(
                 "Awam{0} · CPU {1} · 内存 {2} · GPU {3} · 磁盘 ↓{4} ↑{5} · 网络 ↓{6} ↑{7}",
                 pauseTag,
                 Formatting.PercentWhole(cpu),
@@ -156,10 +166,29 @@ public sealed class TrayStatus : IDisposable
                 Formatting.Rate(s.DiskWriteBytesPerSec),
                 Formatting.Rate(s.NetRecvBytesPerSec),
                 Formatting.Rate(s.NetSendBytesPerSec));
-            _cpuItem.Text = Loc.F("CPU {0}  ·  GPU {1}", Formatting.PercentWhole(cpu), gpu);
-            _memoryItem.Text = Loc.F("内存 {0} ({1} / {2})", Formatting.PercentWhole(mem), Formatting.Bytes(s.MemoryUsedBytes), Formatting.Bytes(s.MemoryTotalBytes));
-            _diskItem.Text = Loc.F("磁盘  读取 {0} · 写入 {1}", Formatting.Rate(s.DiskReadBytesPerSec), Formatting.Rate(s.DiskWriteBytesPerSec));
-            _networkItem.Text = Loc.F("网络  ↓ {0} · ↑ {1}", Formatting.Rate(s.NetRecvBytesPerSec), Formatting.Rate(s.NetSendBytesPerSec));
+            items.Add(new(Loc.F("CPU {0}  ·  GPU {1}", Formatting.PercentWhole(cpu), gpu), false));
+            items.Add(new(Loc.F("内存 {0} ({1} / {2})", Formatting.PercentWhole(mem), Formatting.Bytes(s.MemoryUsedBytes), Formatting.Bytes(s.MemoryTotalBytes)), false));
+            items.Add(new(Loc.F("磁盘  读取 {0} · 写入 {1}", Formatting.Rate(s.DiskReadBytesPerSec), Formatting.Rate(s.DiskWriteBytesPerSec)), false));
+            items.Add(new(Loc.F("网络  ↓ {0} · ↑ {1}", Formatting.Rate(s.NetRecvBytesPerSec), Formatting.Rate(s.NetSendBytesPerSec)), false));
+        }
+        items.Add(new("", false, true));
+        items.Add(new(_paused ? Loc.T("继续采样") : Loc.T("暂停采样"), true, false, () => _store.SetPaused(!_store.Paused.Peek())));
+        items.Add(new(Loc.T("设置..."), true, false, () => _store.ShowSettingsFromTray()));
+        items.Add(new("", false, true));
+        items.Add(new(Loc.T("退出 Awam"), true, false, () => _store.ExitFromTray()));
+
+        if (!_toolTipSet || !string.Equals(toolTip, _lastToolTip, StringComparison.Ordinal))
+        {
+            _lastToolTip = toolTip;
+            _toolTipSet = true;
+            _surface.SetToolTip(toolTip);
+        }
+        var menuKey = MenuSignature(items);
+        if (menuKey != _lastMenuKey)
+        {
+            _lastMenuKey = menuKey;
+            _menuItems = items;
+            _surface.SetMenu(items);
         }
 
         int key = _paused ? 1 : 0;
@@ -167,19 +196,35 @@ public sealed class TrayStatus : IDisposable
         if (key != _lastIconKey)
         {
             _lastIconKey = key;
-            _icon.Icon = TrayIconRenderer.Render(TrayIconRenderer.SystemSmallIconSize(), _recent, _paused);
+            _surface.SetIcon(TrayIconRenderer.Render(TrayIconRenderer.SystemSmallIconSize(), _recent, _paused));
         }
-        _menu.NotifyChanged();
+    }
+
+    static int MenuSignature(List<TrayMenuItemModel> items)
+    {
+        unchecked
+        {
+            int hash = 17;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                hash = hash * 31 + (item.IsSeparator ? 1 : 0);
+                hash = hash * 31 + (item.IsEnabled ? 2 : 0);
+                hash = hash * 31 + StringComparer.Ordinal.GetHashCode(item.Text);
+            }
+            return hash;
+        }
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        _icon.Clicked -= OnTrayClicked;
-        _icon.DoubleClicked -= OnTrayClicked;
-        _icon.Menu = null;
-        _icon.Dispose();
+        _surface.Clicked -= OnTrayClicked;
+        _surface.DoubleClicked -= OnTrayClicked;
+        _surface.HoverOpen -= OnHoverOpen;
+        _surface.HoverClose -= OnHoverClose;
+        _surface.Dispose();
     }
 }
 
@@ -256,13 +301,11 @@ public static class TrayIconRenderer
                             ab = c.B * a + ab * (1 - a);
                             aa = a + aa * (1 - a);
                         }
-                        // Rounded dark teal tile matching the app icon, with a soft green rim.
                         double outer = RoundedCoverage(x, y, margin, margin, size - margin, size - margin, radius);
                         double inner = RoundedCoverage(x, y, margin + border, margin + border, size - margin - border, size - margin - border, Math.Max(1, radius - border));
                         Blend(new ColorF(0.18, 0.82, 0.68), outer - inner);
                         double t = Math.Clamp((x + y) / (2.0 * size), 0, 1);
                         Blend(new ColorF(0.075 + 0.035 * (1 - t), 0.36 + 0.16 * (1 - t), 0.32 + 0.10 * (1 - t)), inner);
-                        // Latest bar is rightmost; older samples shift left.
                         for (int i = 0; i < barCount; i++)
                         {
                             int recentIndex = Math.Clamp(loads.Length - barCount + i, 0, Math.Max(0, loads.Length - 1));

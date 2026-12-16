@@ -40,7 +40,8 @@ try {
         @('--page', 'connections', '--out', 'artifacts\connections.png', '--frames', '10'),
         @('--page', 'files', '--out', 'artifacts\files.png', '--frames', '6'),
         @('--page', 'settings', '--out', 'artifacts\settings.png', '--frames', '6'),
-        @('--page', 'about', '--out', 'artifacts\about.png', '--frames', '6')
+        @('--page', 'about', '--out', 'artifacts\about.png', '--frames', '6'),
+        @('--tray-card', '--out', 'artifacts\tray-card.png', '--frames', '6')
     )
     foreach ($job in $jobs) {
         & $exe @job
@@ -49,4 +50,4 @@ try {
 } finally {
     Pop-Location
 }
-Write-Host 'Screenshots rendered (23 headless PNGs across zh-Hans / English / Korean, all expected warnings=0 errors=0).' -ForegroundColor Green
+Write-Host 'Screenshots rendered (24 headless PNGs across zh-Hans / English / Korean, all expected warnings=0 errors=0).' -ForegroundColor Green

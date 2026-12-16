@@ -185,6 +185,12 @@ public sealed partial class HeaderView : Component
         bool paused = store.Paused.Value;
         bool light = store.IsLight.Value;
         var availableUpdate = store.AvailableUpdate.Value;
+        string languageShort = Loc.Current switch
+        {
+            AppLanguage.English => "EN",
+            AppLanguage.Korean => "한국어",
+            _ => "中文",
+        };
 
         var searchChildren = new NodeList
         {
@@ -222,6 +228,8 @@ public sealed partial class HeaderView : Component
                     Class = (AwAUI.UI.ClassValue)"header-actions",
                     Children =
                     [
+                        Ui.IconTextButton("lang-switch", UiIcons.Globe, languageShort, _ => store.CycleLanguage(), "btn ghost lang-btn",
+                            tooltip: Loc.F("切换界面语言（当前：{0}）", Localizer.LanguageName(Loc.Current)), iconSize: "13px"),
                         Ui.IconButton("open-repo", UiIcons.Github, Loc.T("打开 GitHub 仓库"), async _ => await OpenRepositoryAsync(), "btn ghost icon-btn"),
                         Ui.IconButton("open-updates", UiIcons.Download,
                             availableUpdate is null ? Loc.F("检查更新（当前 v{0}）", AwamStore.AppVersion) : Loc.F("有可用更新 {0}", availableUpdate.Tag),
@@ -431,7 +439,7 @@ public sealed partial class FooterView : Component
         string duration = snap.IsEmpty ? "—" : $"{snap.SampleDurationMs:0.0} ms";
         var children = new NodeList
         {
-            new Text("Awam v0.7.0 · MIT · AwAUI 0.2.16") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
+            new Text("Awam v0.8.0 · MIT · AwAUI 0.2.16") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
             new Text(Loc.F("·  {0} 个进程", snap.TotalProcesses)),
             new Text(Loc.F("·  {0} 线程", Formatting.Count(snap.TotalThreads))),
             new Text(Loc.F("·  {0} 句柄", Formatting.Count(snap.TotalHandles))),

@@ -14,6 +14,7 @@ public sealed partial class SettingsPage : Component
         bool paused = store.Paused.Value;
         int interval = store.IntervalMs.Value;
         bool demo = store.IsDemo.Value;
+        bool closeToTray = store.CloseToTray.Value;
         var language = Loc.Current;
         var snap = store.Snapshot.Value;
 
@@ -37,6 +38,16 @@ public sealed partial class SettingsPage : Component
                 Row(Loc.T("主题"), [
                     OptionButton("settings-theme-dark", Loc.T("深色"), !light, () => { if (store.IsLight.Peek()) store.ToggleTheme(); }),
                     OptionButton("settings-theme-light", Loc.T("浅色（默认）"), light, () => { if (!store.IsLight.Peek()) store.ToggleTheme(); }),
+                ]),
+            ]));
+
+        scroll.Children.Add(Card(
+            Loc.T("关闭行为"),
+            Loc.T("选择点击主窗口关闭按钮时的行为：默认隐藏到系统托盘并继续采样，也可改为直接退出。托盘右键菜单中的“退出 Awam”始终会真正退出。"),
+            [
+                Row(Loc.T("关闭主窗口时"), [
+                    OptionButton("settings-close-tray", Loc.T("最小化到托盘（默认）"), closeToTray, () => store.SetCloseToTray(true)),
+                    OptionButton("settings-close-exit", Loc.T("直接退出"), !closeToTray, () => store.SetCloseToTray(false)),
                 ]),
             ]));
 

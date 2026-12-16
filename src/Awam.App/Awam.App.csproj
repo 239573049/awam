@@ -4,8 +4,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Awam.App</RootNamespace>
     <AssemblyName>Awam</AssemblyName>
-    <Version>0.7.0</Version>
-    <InformationalVersion>0.7.0-real-icons-single-instance-tray-status</InformationalVersion>
+    <Version>0.8.0</Version>
+    <InformationalVersion>0.8.0-commit-column-close-tray-hover-card-language-switch</InformationalVersion>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
     <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
     <IsAotCompatible>true</IsAotCompatible>

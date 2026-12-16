@@ -67,6 +67,12 @@ public class LocalizationTests
                     Assert.NotNull(trayPlatform.TrayIcons.Icons[0].Menu);
                     trayStore.Tray?.RefreshState(false);
                 }
+                using (var cardStore = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true))
+                using (var cardSession = HeadlessSession.Start(cardStore, AwamPage.Processes, light: true, frames: 4, trayCard: true))
+                {
+                    Assert.Equal(0, cardSession.ErrorCount);
+                    Assert.NotNull(cardSession.Window.Framebuffer);
+                }
                 Assert.Empty(Localizer.MissingKeys);
             }
         }
