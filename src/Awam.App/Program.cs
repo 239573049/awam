@@ -12,7 +12,9 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        bool preferGpu = Array.IndexOf(args, "--software") < 0;
+        // Software rendering is the default: it enables Windows ClearType LCD glyphs on the main window and uses
+        // substantially less resident memory than the D3D11 path for this mostly-text UI. --gpu opts into D3D11.
+        bool preferGpu = Array.IndexOf(args, "--gpu") >= 0 && Array.IndexOf(args, "--software") < 0;
         bool demo = Array.IndexOf(args, "--demo") >= 0;
         bool noHistory = Array.IndexOf(args, "--no-history") >= 0;
         using var singleInstance = new SingleInstanceGuard("Awam.SingleInstance.v1");
@@ -31,11 +33,9 @@ public static class Program
         store.AttachPreferences(preferences);
         singleInstance.StartListening(() => store.ShowMainWindow());
 
-        var builder = AwAppBuilder.Create()
-            .UsePlatformDetect()
-            .UseGpuRenderer(preferGpu)
-            .UseDefaultTextEngine()
-            .ConfigureHost((host, ctx) =>
+        var builder = AwAppBuilder.Create().UsePlatformDetect();
+        if (preferGpu) builder.UseGpuRenderer(true); else builder.UseSoftwareRenderer();
+        builder.UseDefaultTextEngine().ConfigureHost((host, ctx) =>
             {
                 host.UseFluentTheme();
                 ArcDesign.Attach(host.Root, store);
@@ -82,9 +82,10 @@ public sealed class AwamDesktopApplication : Application
                     Icon = AppIcon.WindowBitmap,
                     Decorations = WindowDecorations.None,
                     StartupLocation = WindowStartupLocation.Manual,
-                    TextAntialiasing = TextAntialiasingMode.Grayscale,
+                    TextAntialiasing = TextAntialiasingMode.Auto,
                 });
                 _store.HostWindow = window;
+                window.Topmost = _store.IsTopmost.Peek();
                 _cardHost = new TrayCardHost(_store);
                 _store.AttachTrayCardHost(_cardHost);
                 _store.IsMaximized.Value = window.WindowState == WindowState.Maximized;

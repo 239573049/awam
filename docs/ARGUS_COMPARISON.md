@@ -2,7 +2,7 @@
 
 > 对标对象：[Ray-lea/Argus](https://github.com/Ray-lea/Argus)（Rust + GPUI Kit，AGPL-3.0-or-later）。
 > Awam 是独立的 C# / AwAUI 复刻验证项目（MIT），非 Argus 官方，未复制 Argus 的源码、图标或图片资源。
-> 更新时间：2026-12-16；对应 Awam v0.9.0 当前工作树。
+> 更新时间：2026-12-16；对应 Awam v0.10.0 当前工作树。
 
 ## 1. 逐项功能对比
 
@@ -44,7 +44,7 @@
 ## 2. 本轮界面与体验修复
 
 1. **默认窗口加高**：默认逻辑窗口从 `1260×700` 调整为 `1280×840`，最小高度 `640`，一屏可展示概览条 + 更多进程行；125% 缩放下实机窗口 `1600×1050`。
-2. **字体渲染清晰度**：主窗口与托盘卡片显式使用 `TextAntialiasingMode.Grayscale`，避免彩色子像素边缘在 125%/150% 缩放下发虚；页面切换过渡改为纯透明度淡入，去掉 `translateY` 造成的文字亚像素位移。
+2. **字体渲染清晰度（v0.10.0 更新）**：主窗口与托盘卡片改用 `TextAntialiasingMode.Auto`，默认采用软件渲染以启用 Win32 ClearType 子像素 LCD 文本；经检查 AwAUI 0.2.19 仅软件后端实现 `ISoftwareLcdTextSurface`，D3D11 GPU 后端仅灰度字形，故默认软件渲染、`--gpu` 可选。页面切换过渡改为纯透明度淡入，去掉 `translateY` 造成的文字亚像素位移。
 3. **其它页表格列**：新增通用 `DataTableLayout` / `DataTableWidget`（不改动进程页既有行为），服务、启动项、连接、文件占用四页均支持：
    - 表头左右拖动换位；
    - 右侧手柄拖拽调宽，使用指针捕获；
@@ -93,10 +93,10 @@
 
 - 依赖收敛：`AwAUI.Arc` 伞包（会带入 `AwAUI.Arc.Charts` / `Tables` / `Extras`）替换为实际使用的 `AwAUI.Arc.Primitives`（传递引入 Core/Primitives，仍保留 Arc 按钮/开关/进度/分段控件与主题能力）；没有引入 Arc Charts/Tables 等大体积包（自带轻量 `ChartRenderer` / `DataTableWidget`）。
 - 发布启用 AwAUI AOT `SizeOptimized=true`（`PublishAot=true` 时生效）：去符号、关闭堆栈跟踪/指标/启动钩子、折叠相同方法体、关闭诊断/HotReload/DesignMode 运行时开关，同时保持 `OptimizationPreference=Speed` 不牺牲曲线渲染性能。
-- 实测 NativeAOT win-x64 单文件（本机 .NET 10 SDK，含多选/规则/全局热键后的最终体积）：
+- 实测 NativeAOT win-x64 单文件（本机 .NET 11 SDK 编译 `net10.0-windows`，含多选/规则/全局热键、C# 15 与 v0.10 UI/GC 修复后的最终体积）：
   - 优化前：`16,185,344` 字节（约 15.4 MiB）；
-  - 优化后：`14,171,648` 字节（约 13.5 MiB）；
-  - 减少 **2,013,696 字节（−12.4%）**；新增多选/规则/全局热键仅增加约 55 KB（相对 14,115,840 B 的 SizeOptimized 构建）。
+  - 优化后：`14,173,696` 字节（约 13.5 MiB）；
+  - 减少 **2,011,648 字节（−12.4%）**；相对 14,115,840 B 的 SizeOptimized 基线共增加约 56.5 KB。
 
 ### 3.6 后续可选优化路线（未强制启用，避免破坏兼容/性能）
 
@@ -115,3 +115,10 @@
   - **带标签 `continue`**：`PdhTelemetry.ContainsIgnoreCase` / `LastIndexOfIgnoreCase` 用 `continue scan;` 替代内层 `break` + 外层长度判断，简化 PDH GPU 实例名（`engtype_`）解析热循环。
   - **减少中间数组/字典查找**：`FilterAndSort` 直接写入结果数组（无过滤时不产生 `List<T>` + `ToArray` 两份数组）；`ComputeClusterOf` 去掉每跳冗余的 `ContainsKey`；`AddStandaloneGroup` 复用单一 `members.ToArray()` 结果。
 - 同机 `Awam.Bench bench` 单次对照（640 进程合成快照）：`ProcessViewLogic(List, sort CPU)` **208,296 ns/call → 5 次中位 145,573 ns/call**（5 次范围 137,637–227,489 ns）；`ProcessViewLogic(Apps, filter+"chrome", sort CPU)` **390,020 ns/call → 5 次中位 318,309 ns/call**（188–433 µs，共享主机抖动较大，仅作方向性参考）；`DemoSnapshotFactory.Create` 未改动（≈9.7–10.6 µs/frame，4,936 B/frame 不变）。
+
+### 3.8 v0.10.0 UI / 文本 / GC 优化
+
+- **窗口置顶**：标题栏新增 `title-pin` 按钮与 `.title-btn.active` 状态，`AwamStore.ToggleTopmost()` 同步 AwAUI `Window.Topmost`；三语 tooltip 与真实点击测试通过。
+- **托盘图标**：修正 `WindowsTraySurface.IconInfo` 缺失 `xHotspot`/`yHotspot` 的 P/Invoke 布局（x64 `ICONINFO` 32 字节），`CreateIconIndirect` 返回有效 HICON，自定义绿色性能条图标正常显示。
+- **清晰文本根因**：AwAUI 0.2.19 仅软件后端通过 `ISoftwareLcdTextSurface` 使用 ClearType 亚像素字形；D3D11 GPU 后端为灰度 Alpha mask。主窗口/托盘卡改用 `TextAntialiasingMode.Auto`，默认软件渲染（`--gpu` 可选 D3D11）。
+- **GC 与常驻内存**：工作站 GC、禁用并发 GC、`RetainVM=false`、`ConserveMemory=5`（ILC `--runtimeknob` 验证）；NativeAOT demo 软件路径 WorkingSet ~92–102 MB / Private ~65–74 MB，对比 D3D11 路径 ~137–147 MB / ~128–137 MB（修复前基线 136.9 MB / 132.5 MB）。

@@ -3,13 +3,15 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>Awam.App</RootNamespace>
     <AssemblyName>Awam</AssemblyName>
-    <Version>0.9.0</Version>
-    <InformationalVersion>0.9.0-multiselect-rules-hotkey-csharp15</InformationalVersion>
+    <Version>0.10.0</Version>
+    <InformationalVersion>0.10.0-topmost-tray-cleartype-gc</InformationalVersion>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
     <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
     <IsAotCompatible>true</IsAotCompatible>
     <TieredPGO>true</TieredPGO>
     <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <ApplicationIcon>Assets\awam.ico</ApplicationIcon>
     <PublishTrimmed>true</PublishTrimmed>
@@ -20,6 +22,12 @@
     <!-- Compact NativeAOT profile (no symbols/stack traces, folded identical methods, trimmed metadata) while keeping speed. -->
     <SizeOptimized Condition="'$(PublishAot)' == 'true'">true</SizeOptimized>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Low-resident workstation GC: compact/return memory earlier and avoid concurrent GC threads on a 1 Hz monitor. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" Trim="false" />
+    <RuntimeHostConfigurationOption Include="System.GC.Concurrent" Value="false" Trim="false" />
+    <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" Trim="false" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\awam-icon.png" LogicalName="Awam.App.Assets.awam-icon.png" />
     <PackageReference Include="AwAUI.Arc.Primitives" />

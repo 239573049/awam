@@ -37,6 +37,7 @@ public static class UiIcons
     public static SvgDocument Maximize { get; } = Stroke("<rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"1\"/>");
     public static SvgDocument Restore { get; } = Stroke("<rect x=\"5\" y=\"9\" width=\"10\" height=\"10\" rx=\"1\"/><path d=\"M9 5h10v10\"/>");
     public static SvgDocument Download { get; } = Stroke("<path d=\"M12 3v13M7 11l5 5 5-5M5 20h14\"/>");
+    public static SvgDocument Pin { get; } = Stroke("<path d=\"M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>");
     public static SvgDocument Activity { get; } = Stroke("<path d=\"M3 12h4l3-8 4 16 3-8h4\"/>");
     public static SvgDocument Server { get; } = Stroke("<rect x=\"4\" y=\"4\" width=\"16\" height=\"6\" rx=\"1\"/><rect x=\"4\" y=\"14\" width=\"16\" height=\"6\" rx=\"1\"/><path d=\"M8 7h.01M8 17h.01\"/>");
     public static SvgDocument Power { get; } = Stroke("<path d=\"M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0\"/>");

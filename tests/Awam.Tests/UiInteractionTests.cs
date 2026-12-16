@@ -150,12 +150,20 @@ public class UiInteractionTests
         using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
         Assert.NotNull(session.FindById("titlebar"));
         Assert.NotNull(session.FindById("title-drag"));
+        var pin = session.FindById("title-pin");
+        Assert.NotNull(pin);
         Assert.NotNull(session.FindById("title-minimize"));
         Assert.NotNull(session.FindById("title-maximize"));
         Assert.NotNull(session.FindById("title-close"));
         Assert.NotNull(session.FindById("refresh-now"));
         Assert.NotNull(session.FindById("toggle-theme"));
         Assert.Null(session.FindById("title-minimize")!.GetAttribute("data-noop"));
+        Assert.False(store.IsTopmost.Peek());
+        session.Click(pin!);
+        Assert.True(store.IsTopmost.Peek());
+        Assert.Contains("active", session.FindById("title-pin")!.GetAttribute("class") ?? "");
+        session.Click(session.FindById("title-pin")!);
+        Assert.False(store.IsTopmost.Peek());
         Assert.Equal(0, session.ErrorCount);
     }
 

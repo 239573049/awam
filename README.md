@@ -35,9 +35,9 @@ open bin/osx-arm64/Awam.app
 - 界面框架：AwAUI 0.2.19 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记 · NuGet 版本由 `Directory.Packages.props` 集中管理
 - 运行环境：Windows 10 22H2+ / Windows 11 · .NET 11 SDK 构建 C# 15（目标框架 `net10.0-windows`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.9.0** —— 新增**进程多选批量操作**（Ctrl/Shift 多选、批量结束/优先级/效率模式、Delete/Esc）、按 exe 的**启动规则**、Windows `Ctrl+Alt+Esc` **全局显示/隐藏主窗口热键**，并引入 **C# 15 技能**与低内存优化（集合表达式参数预分配、带标签 `continue`、过滤直写结果数组）；保留 v0.8.0 的**提交内存列**（10 列排序/拖拽/调宽）、横向滚动条与顺手列宽、关闭到托盘、**Bento 网格托盘悬停卡**、顶部语言切换、.NET 11 评估（继续 `net10.0-windows`）；已合入上游 PR #1（**AwAUI 0.2.19 + Arc 0.1.9 + macOS 原生监控**），NativeAOT 约 13.5 MiB
+- 当前版本：**v0.10.0** —— 标题栏新增**窗口置顶（Always on top）**按钮；修复**托盘图标** `ICONINFO` 结构布局（原缺失 hotspot 字段导致 HICON 无效/显示空白），自定义绿色性能条图标恢复正常显示；修复**字体发糊**：主窗口/托盘卡改为 `TextAntialiasingMode.Auto` 并默认使用**软件渲染**以启用 Windows ClearType 子像素 LCD 文本（AwAUI GPU 后端仅灰度字形），需要 D3D11 可显式传 `--gpu`；**常驻内存优化**：工作站 GC 禁用并发 GC、`RetainVM=false`、`ConserveMemory=5`，配合默认软件路径降低内存占用。保留进程多选批量操作、启动规则、Windows `Ctrl+Alt+Esc` 全局热键、C# 15 技能与低内存优化、提交内存列、横向滚动、关闭到托盘、托盘悬停卡、顶部语言切换；NativeAOT 约 13.5 MiB
 
-![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png)
+![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.10.0/processes-light.png)
 
 > 真实桌面运行截图：`artifacts/desktop-demo.png`（NativeAOT `--demo` 无边框自绘窗口）、`artifacts/desktop-live.png`（实时数据，全部可访问进程真实 exe 图标）、`artifacts/desktop-tray-card.png`（托盘悬停卡片真实窗口）与 `artifacts/desktop-table-scroll.png`（窄窗口 10 列超宽时的横向滚动条）。
 
@@ -58,7 +58,7 @@ open bin/osx-arm64/Awam.app
 
 | 进程页（默认浅色 · 应用父行汇总） | 进程页（应用右键菜单） |
 | --- | --- |
-| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.10.0/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | 进程页（疑似内存泄漏详情） | 进程页（深色主题） |
 | --- | --- |
@@ -78,11 +78,11 @@ open bin/osx-arm64/Awam.app
 
 | 托盘悬停迷你趋势卡（Bento Grid · 无头预览） | 真实桌面 · 托盘悬停迷你趋势卡（AOT 窗口） |
 | --- | --- |
-| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.9.0/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-tray-card.png) |
+| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.0/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-tray-card.png) |
 
 | 真实桌面 · 窄窗口横向滚动条（AOT） | 真实桌面 · 顶部语言按钮与提交内存列 |
 | --- | --- |
-| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-demo.png) |
+| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-demo.png) |
 
 | 性能 · CPU 与每逻辑处理器 | 历史回溯（单击曲线回看时刻） |
 | --- | --- |
@@ -156,7 +156,7 @@ open bin/osx-arm64/Awam.app
 ### 7. 本轮体验修复与底层优化（窗口高度 / 字体 / 全表格列 / 平滑曲线 / 低内存小体积）
 
 - **默认窗口加高**：默认逻辑窗口由 1260×700 调整为 **1280×840**（最小高度 640），125% 缩放下实机窗口 1600×1050，可同时展示概览条与更多进程行。
-- **字体清晰度**：主窗口与托盘卡片显式设置 `TextAntialiasingMode.Grayscale`，减少 125%/150% 缩放下彩色子像素边缘发虚；页面切换过渡改为纯透明度淡入，去掉 `translateY` 导致的文字亚像素位移。
+- **字体清晰度**：主窗口与托盘卡片使用 `TextAntialiasingMode.Auto`（启用 Win32 ClearType 子像素 LCD 文本），默认软件渲染器在 125%/150% 缩放下输出清晰字形；AwAUI D3D11 GPU 后端仅支持灰度字形，可用 `--gpu` 显式切换。页面切换过渡为纯透明度淡入，去掉 `translateY` 位移。
 - **其它页表格列**：新增通用 `DataTableLayout` / `DataTableWidget`，**服务、启动项、连接、文件占用**页表格均支持表头拖动换位、右缘调宽、指针捕获、首次调宽时冻结全部实测列宽并显示横向滚动条；布局保存在 `AwamStore`，切换页签不丢失。
 - **采样曲线平滑滚动**：新增 `ChartMotionTicker` + `ChartScroll`，通过 `UIRoot.Clock.Schedule` 约 30fps 仅失效 `DrawingSurface` 绘制（不重建组件树），按真实经过时间实现曲线连续左移、右缘延展最新值并无缝衔接下个采样点；覆盖进程页概览 sparkline、性能页总览/详情/每核心 sparkline、历史页曲线与托盘悬停卡片 sparkline；暂停、查看历史选中时刻、窗口隐藏到托盘或最小化时自动停止/降频重绘。
 - **C# 低内存高性能**：`HistoryStore` 改为 22 字节/样本紧凑分块（Int64 时间戳 + 3×ushort 百分比 + 4×Half 速率），30 天 1 Hz 满容量约 **57.2 MB**（原约 104 MB，−45%）；`Query` 在 7 个输出数组上原地累加、计数数组改用 `ArrayPool<int>` 复用，分配减半并缓存空帧；`ProcessPage` 行构建用固定 10 槽数组替代每行 `Dictionary`；`ProcessIcons` 路径/图片缓存加 FIFO 上限（8192/384）防止长会话膨胀与整表清空风暴。
@@ -164,17 +164,17 @@ open bin/osx-arm64/Awam.app
 - **启动规则**：右键菜单可为 exe 保存启动时优先级与/或效率模式，写入本机 `preferences.txt`，实时采样对新进程应用一次；设置页可查看/删除规则；演示数据不执行系统操作。
 - **Windows 全局热键**：`Ctrl+Alt+Esc` 显示/隐藏主窗口（`RegisterHotKey` 绑定托盘隐藏窗口，冲突时静默降级），窗口内快捷键与设置页说明同步更新。
 - **C# 15 技能与代码优化**：仓库内置 `.agents/skills/csharp-15`（`SKILL.md` + 8 篇 references）；采用 C# 15 集合表达式参数 `[with(capacity: …)]` / `[with(comparer), …]` 预分配高频列表与集合、用带标签 `continue` 简化 PDH GPU 实例名嵌套扫描、进程过滤直接写入结果数组避免中间 `List<T>`，并启用 `<LangVersion>15</LangVersion>` 与 `.editorconfig` IDE0410 提示。
-- **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,171,648 B（13.5 MiB，−12.4%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
+- **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,173,696 B（13.5 MiB，−12.4%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
 
-### v0.9.0 验证结果
+### v0.10.0 验证结果
 
 | 项目 | 结果 |
 | --- | --- |
 | 自动化测试 | **107 / 107 通过**（Release 与 Debug；含提交内存排序/横向滚动容器、顶部语言循环与关闭行为、托盘悬停/放置计算、三语卡片渲染、上游 `MacAndArcTests` 2 项、服务/连接表格拖拽与调宽、紧凑历史存储与查询分配预算、ChartScroll 相位、进程多选批量条、真实 Ctrl/Shift 多击、启动规则持久化/右键菜单/设置页移除、全局热键测试） |
-| 静态词条检查 | 源码使用 key 705 个，词典 865 条，缺失 **0**；三语页面/更新弹窗/托盘菜单、悬停卡片与多选/规则界面均无缺失 |
-| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（本次最终运行 PDH **2.49 ms / 0 B 每样本**；原生 **12.01 ms / 112.7 B 每进程**，**635 进程**，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
+| 静态词条检查 | 源码使用 key 707 个，词典 867 条，缺失 **0**；三语页面/更新弹窗/托盘菜单、悬停卡片与多选/规则界面均无缺失 |
+| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（本次最终运行 PDH **2.97 ms / 0 B 每样本**；原生 **9.26 ms / 112.5 B 每进程**，**689 进程**，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
 | 真实桌面验证 | AOT 默认关闭到托盘/直接退出、单实例恢复、Bento 迷你趋势卡悬停窗口（`desktop-tray-card.png`，439×409 物理像素）、窄窗口横向滚动条（`desktop-table-scroll.png`，1225×875 物理像素）均已用最终 NativeAOT 实测截图；顶部地球语言按钮显示在主页面；README 提供简体中文 / English / 한국어 三语版本 |
-| NativeAOT | `artifacts/publish-aot/Awam.exe` **14,171,648 字节（约 13.5 MiB）**，文件版本 **0.9.0.0**，win-x64 单文件（启用 SizeOptimized、`AwAUI.Arc.Primitives` 并合入多选/规则/全局热键后，较优化前 16,185,344 B 减少 2,013,696 B / −12.4%） |
+| NativeAOT | `artifacts/publish-aot/Awam.exe` **14,173,696 字节（约 13.5 MiB）**，文件版本 **0.10.0.0**，win-x64 单文件（启用 SizeOptimized、`AwAUI.Arc.Primitives` 并合入多选/规则/全局热键、C# 15 与 v0.10 修复后，较优化前 16,185,344 B 减少 2,011,648 B / −12.4%） |
 
 ---
 
@@ -477,7 +477,7 @@ open bin/osx-arm64/Awam.app
 | 桌面实测（v0.3 时同一台机器，Awam NativeAOT `Awam.exe`；体积/截图已更新到 v0.8.0） | 结果 |
 | --- | --- |
 | 首次出现窗口句柄时间（3 次，`--demo`） | **中位数 436 ms**（首次冷启动 653 ms；JIT Release 同机中位数 1185 ms） |
-| AOT 可执行文件（当前 v0.9.0） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,171,648 字节） |
+| AOT 可执行文件（当前 v0.10.0） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,173,696 字节） |
 | 稳态 CPU（演示数据源，5 秒窗口） | **约 1.2% 单核**（62 ms CPU 时间 / 5 秒）；工作集 95.9→100.2 MB |
 | 稳态 CPU（实时数据源，5 秒窗口） | **约 3.1% 单核**（156 ms CPU 时间 / 5 秒）；工作集 123.1→125.4 MB |
 | 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1280×840 逻辑窗口，1600×1050 物理 @125%）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |
@@ -536,8 +536,8 @@ dotnet run --project src\Awam.App -c Release
 # 演示数据（预载 24 小时合成历史，适合快速查看界面/曲线/GPU 列）
 dotnet run --project src\Awam.App -c Release -- --demo
 
-# 强制软件渲染（默认优先 GPU / Direct3D 11）
-dotnet run --project src\Awam.App -c Release -- --software
+# 默认使用清晰文本的软件渲染；需要 Direct3D 11 时显式启用
+dotnet run --project src\Awam.App -c Release -- --gpu
 
 # 禁用真实历史磁盘持久化（仅保留内存环形缓冲）
 dotnet run --project src\Awam.App -c Release -- --no-history
@@ -620,7 +620,7 @@ Awam.slnx
 │  │  ├─ Monitoring.cs                  # IMonitorSampler、DemoSystemSampler、CoreUsageHistory、MonitorEngine
 │  │  └─ Models.cs / ProcessCatalog.cs / Formatting.cs / AssemblyInfo.cs
 │  └─ Awam.App/                         # WinExe，纯 C# code-first AwAUI 应用
-│     ├─ Program.cs                     # AwAppBuilder + 自绘无边框主窗口与窗口状态同步（--demo/--software/--no-history/--lang）
+│     ├─ Program.cs                     # AwAppBuilder + 自绘无边框主窗口与窗口状态同步（--demo/--gpu/--software/--no-history/--lang）
 │     ├─ AwamStore.cs                   # UI State<T>、语言切换、确认/通知、数据源切换、历史日志、泄漏状态、右键菜单、操作编排、快捷键
 │     ├─ Loc.cs                         # 响应式本地化包装（读取 State<AppLanguage> 自动触发重绘）
 │     ├─ Shell.cs                       # 根组件、自绘 TitleBar、Header、Nav、OverviewStrip、Footer、Modal、Toast

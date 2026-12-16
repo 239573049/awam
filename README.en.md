@@ -4,17 +4,18 @@
 
 > A desktop task manager built with AwAUI and [AwA.Arc](https://awaui.com/arc/llms.txt). Written in C# with a pure code-first UI and inspired by [Argus](https://github.com/Ray-lea/Argus).
 
-![Awam process page in the default light theme, showing the app icon and commit memory column](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png)
+![Awam process page in the default light theme, showing the app icon and commit memory column](https://github.com/mrsealhh/awam/releases/download/v0.10.0/processes-light.png)
 
 ## Overview
 
 **Awam (Awa Task Manager)** is an independent **C# / AwAUI replica-validation project** of [Argus](https://github.com/Ray-lea/Argus). It is not Argus, and is not affiliated with or endorsed by Argus or the AwAUI team. Awam is released under the **MIT** license. It does not copy Argus source code, icons, or image assets: the app icon comes from the project's original green pulse PNG, UI icons come from `AwAUI.Icons.Lucide` and project-drawn SVG, and live process icons are extracted from local executable files through the Windows Shell / native APIs.
 
-Current version: **v0.9.0**
+Current version: **v0.10.0**
 
 - **Process page**: app grouping with parent/group aggregation, real exe process icons, 10 columns including **Commit memory**, sorting, drag-to-reorder, right-edge resizing, and a horizontal scrollbar when columns exceed the viewport.
 - **Predictable resize**: beginning a resize freezes the flexible Name column at its measured rendered width so only the dragged boundary moves; pointer capture keeps dragging smooth outside the header.
 - **Process multi-select & rules**: Ctrl/Shift+click selects a range or several processes; a selection bar ends selected processes, sets low/normal/high priority, toggles efficiency mode or clears selection (Delete/Esc shortcuts included). Right-click Startup rules save per-executable launch priority/efficiency mode to local `preferences.txt` and apply once to each new live process; Settings lists and removes rules. Windows global `Ctrl+Alt+Esc` shows/hides the main window.
+- **v0.10.0 UI & memory fixes**: title-bar always-on-top pin; fixed custom tray icon (`ICONINFO` layout) so the green performance glyph renders correctly; ClearType subpixel text via `TextAntialiasingMode.Auto` and the software renderer by default (`--gpu` opts into Direct3D 11); workstation non-concurrent GC, `RetainVM=false` and `ConserveMemory=5` lower resident memory.
 - **UI polish & C# optimizations**: default window is taller (1280×840), text uses grayscale antialiasing with opacity-only page transitions for sharper glyphs, Services / Startup / Connections / Files tables also support drag-reorder, right-edge resize and horizontal scroll, sampling curves scroll continuously at ~30 fps via paint-only invalidation, history storage is compacted to 22 bytes per sample (~57 MB for 30 days at 1 Hz), and NativeAOT drops to ~13.5 MiB.
 - **Close behavior**: closing the main window minimizes to the system tray by default; Settings → Close behavior can switch to **Exit directly**. Tray → Exit always quits.
 - **Tray hover widget**: hover the tray icon for a compact **Bento-grid mini trend card** in a macOS-widget / Linear-minimal style. CPU, memory, GPU, and network tiles show 60-second realtime sparklines with soft gradient fills, plus disk read/write in the footer. Supports Simplified Chinese, English, Korean, light and dark themes.
@@ -35,15 +36,15 @@ Headless previews are rendered by `tools/Awam.Preview` (1600×1000, `HeadlessPla
 
 | Process page (default light · app icon + commit memory) | Process page (app context menu) |
 | --- | --- |
-| ![Process page light](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png) | ![App context menu](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![Process page light](https://github.com/mrsealhh/awam/releases/download/v0.10.0/processes-light.png) | ![App context menu](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | Tray hover mini trend card (Bento Grid preview) | Real desktop · tray hover card (NativeAOT window) |
 | --- | --- |
-| ![Tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.9.0/tray-card.png) | ![Desktop tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-tray-card.png) |
+| ![Tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.10.0/tray-card.png) | ![Desktop tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-tray-card.png) |
 
 | Real desktop · narrow window horizontal scrollbar | Real desktop · demo window |
 | --- | --- |
-| ![Horizontal scrollbar](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-table-scroll.png) | ![Desktop demo](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-demo.png) |
+| ![Horizontal scrollbar](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-table-scroll.png) | ![Desktop demo](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-demo.png) |
 
 | Korean settings | Software update center |
 | --- | --- |
@@ -64,8 +65,8 @@ dotnet run --project src/Awam.App -c Release
 # Demo data with 24 h of synthetic history (great for quickly exploring charts/GPU)
 dotnet run --project src/Awam.App -c Release -- --demo
 
-# Software rendering fallback when GPU / Direct3D 11 is unavailable
-dotnet run --project src/Awam.App -c Release -- --software
+# Software renderer is the default for crisp ClearType text; opt into Direct3D 11 with --gpu
+dotnet run --project src/Awam.App -c Release -- --gpu
 
 # Disable local history persistence
 dotnet run --project src/Awam.App -c Release -- --no-history
@@ -124,15 +125,15 @@ tools/Awam.Bench/     performance probe / allocation benchmarks
 scripts/              verify, perf gate, screenshot renderer, macOS packaging
 ```
 
-## Verification (v0.9.0)
+## Verification (v0.10.0)
 
 | Item | Result |
 | --- | --- |
 | Automated tests | **107 / 107 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, upstream `MacAndArcTests`, secondary-table drag/resize, compact history storage, query allocation budget, ChartScroll phase, multi-select batch bar, real Ctrl/Shift clicks, startup rule persistence/menu/settings and global hotkey tests |
-| Localization audit | 705 used keys / 865 dictionary entries / **0 missing** |
+| Localization audit | 707 used keys / 867 dictionary entries / **0 missing** |
 | `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED; **24** headless screenshots with `warnings=0, errors=0` |
-| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,171,648 bytes (~13.5 MiB)**, version 0.9.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support, multi-select, rules and global hotkey |
-| GitHub Actions | `main` and `v0.9.0` CI both green |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,173,696 bytes (~13.5 MiB)**, version 0.10.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support, multi-select, rules, global hotkey and v0.10 UI/GC fixes |
+| GitHub Actions | `main` and `v0.10.0` CI both green |
 
 ## Roadmap
 

@@ -300,8 +300,30 @@ public sealed class AwamStore : IDisposable
     public State<ContextMenuRequest?> ContextMenu { get; } = new((ContextMenuRequest?)null);
     public State<bool> ContextPriorityOpen { get; } = new(false);
     public State<bool> ContextRulePriorityOpen { get; } = new(false);
-    public const string AppVersion = "0.9.0";
+    public const string AppVersion = "0.10.0";
     public State<bool> IsMaximized { get; } = new(false);
+    public State<bool> IsTopmost { get; } = new(false);
+
+    /// <summary>Toggles the main window always-on-top state (title bar pin button).</summary>
+    public void ToggleTopmost()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(ToggleTopmost);
+            return;
+        }
+        bool next = !IsTopmost.Peek();
+        IsTopmost.Value = next;
+        try
+        {
+            if (HostWindow is { IsClosed: false } window) window.Topmost = next;
+        }
+        catch
+        {
+            // Window may be closing or headless.
+        }
+    }
     public State<ProcessTableLayout> TableLayout { get; } = new(ProcessTableLayout.Default);
     readonly Dictionary<string, DataTableLayoutState> _dataTables = new(StringComparer.Ordinal);
     DataTableLayoutState? _activeDataTable;

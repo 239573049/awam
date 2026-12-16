@@ -136,6 +136,7 @@ public sealed partial class TitleBarView : Component
         var store = Use<AwamStore>();
         var window = store.HostWindow;
         bool maximized = store.IsMaximized.Value;
+        bool topmost = store.IsTopmost.Value;
         bool demo = store.IsDemo.Value;
 
         var drag = new Div
@@ -169,6 +170,8 @@ public sealed partial class TitleBarView : Component
             Class = (AwAUI.UI.ClassValue)"title-controls",
             Children =
             [
+                Ui.IconButton("title-pin", UiIcons.Pin, topmost ? Loc.T("取消窗口置顶") : Loc.T("窗口置顶"), _ => store.ToggleTopmost(),
+                    topmost ? "title-btn active" : "title-btn", size: "13px"),
                 Ui.IconButton("title-minimize", UiIcons.Minus, Loc.T("最小化"), _ => window?.Minimize(), "title-btn", size: "14px"),
                 Ui.IconButton("title-maximize", maximized ? UiIcons.Restore : UiIcons.Maximize, maximized ? Loc.T("还原") : Loc.T("最大化"),
                     _ => window?.ToggleMaximize(), "title-btn", size: "13px"),

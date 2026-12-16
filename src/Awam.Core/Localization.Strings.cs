@@ -745,5 +745,7 @@ public static partial class Localizer
         Add("Ctrl+Alt+Esc：Windows 全局显示或隐藏主窗口　·　Ctrl/Shift+单击进程：多选与范围选择　·　Delete：结束所选进程　·　Esc：清除多选", "Ctrl+Alt+Esc: Windows global show/hide main window · Ctrl/Shift+click processes: multi-select and range select · Delete: end selected processes · Esc: clear selection", "Ctrl+Alt+Esc: Windows 전역 기본 창 표시/숨기기 · Ctrl/Shift+클릭: 다중 선택 및 범위 선택 · Delete: 선택 프로세스 종료 · Esc: 선택 해제");
         Add("为指定程序保存启动时的优先级或效率模式规则，实时采样发现该程序的新进程时自动应用一次；规则仅保存在本机 preferences.txt。", "Save launch priority or efficiency-mode rules per executable; live sampling applies them once when a new process of that program appears. Rules are stored only in local preferences.txt.", "실행 파일별 시작 우선순위 또는 효율 모드 규칙을 저장합니다. 실시간 샘플링에서 해당 프로그램의 새 프로세스가 나타나면 한 번 자동 적용되며 규칙은 로컬 preferences.txt에만 저장됩니다.");
         Add("正常", "Normal", "보통");
+        Add("窗口置顶", "Always on top", "항상 위");
+        Add("取消窗口置顶", "Disable always on top", "항상 위 해제");
     }
 }

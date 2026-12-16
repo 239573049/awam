@@ -102,6 +102,7 @@ public static class AppStyles
             border: none; border-radius: 0; background-color: transparent; color: var(--text-2); cursor: pointer;
         }
         .title-btn:hover { background-color: var(--card-2); color: var(--text); }
+        .title-btn.active { color: var(--accent); background-color: var(--accent-soft); }
         .title-btn.close:hover { background-color: #e5484d; color: #ffffff; }
 
         .resize-edge { position: absolute; z-index: 40; }

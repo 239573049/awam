@@ -340,7 +340,7 @@ public sealed class TrayCardHost : ITrayCardHost
                 Topmost = true,
                 Icon = AppIcon.WindowBitmap,
                 StartupLocation = WindowStartupLocation.Manual,
-                TextAntialiasing = TextAntialiasingMode.Grayscale,
+                TextAntialiasing = TextAntialiasingMode.Auto,
             });
             window.Content = new TrayCardWindowRoot(_store);
             _window = window;

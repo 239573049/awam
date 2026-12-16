@@ -42,10 +42,10 @@ public static class Program
         if (Has("--update"))
         {
             store.AvailableUpdate.Value = new UpdateRelease(
-                "v0.9.0", "Awam v0.9.0",
-                "- Process multi-select: Ctrl/Shift+click range selection with batch end, priority, efficiency mode and Delete/Esc shortcuts\n- Per-executable startup rules for launch priority/efficiency mode, persisted locally and managed in Settings\n- Windows global Ctrl+Alt+Esc hotkey shows or hides the main window\n- C# 15 skill and low-allocation hot paths: [with(...)] preallocation, labeled continue in PDH scanning, direct-to-array filtering\n- Commit memory column, predictable resize, horizontal scroll, close-to-tray, Bento tray hover card and header language switch",
-                "https://github.com/mrsealhh/awam/releases/tag/v0.9.0", "2026-12-16T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.9.0/Awam.exe", "Awam.exe", 14171648);
+                "v0.10.0", "Awam v0.10.0",
+                "- Always-on-top window pin button in the custom title bar\n- Tray icon fixed (native ICONINFO layout) so the custom green performance glyph is visible\n- Crisp text: ClearType subpixel mode and software rendering by default (--gpu opts into Direct3D 11)\n- Lower resident memory: non-concurrent workstation GC, no VM retention, ConserveMemory=5, lighter software path\n- Process multi-select, startup rules, global hotkey and C# 15 low-allocation optimizations",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.10.0", "2026-12-17T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.10.0/Awam.exe", "Awam.exe", 14173696);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;

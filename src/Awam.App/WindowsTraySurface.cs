@@ -135,6 +135,8 @@ public sealed class WindowsTraySurface : ITraySurface, IGlobalHotkeySurface
     struct IconInfo
     {
         public int fIcon;
+        public uint xHotspot;
+        public uint yHotspot;
         public IntPtr hbmMask;
         public IntPtr hbmColor;
     }
