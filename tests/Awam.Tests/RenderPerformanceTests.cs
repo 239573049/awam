@@ -271,6 +271,52 @@ public class RenderPerformanceTests
     }
 
     [Fact]
+    public void ChartGroups_ShareOneWindowPulse_WithoutCancellingOtherWindows()
+    {
+        var clock = new ManualUIClock();
+        var main = new UIRoot { Clock = clock };
+        var tray = new UIRoot { Clock = clock };
+        using var overview = new ChartMotionTicker();
+        using var detail = new ChartMotionTicker();
+        using var card = new ChartMotionTicker();
+        overview.Begin(main);
+        overview.TrackSparkline([30, 31], 100);
+        detail.Begin(main);
+        detail.Track();
+        Assert.Equal(1, clock.PendingCount);
+        card.Begin(tray);
+        card.Track();
+        Assert.Equal(2, clock.PendingCount);
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.Equal(2, clock.PendingCount);
+        detail.Dispose();
+        Assert.True(overview.IsAnimating);
+        Assert.Equal(2, clock.PendingCount);
+        overview.Dispose();
+        Assert.True(card.IsAnimating);
+        Assert.Equal(1, clock.PendingCount);
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.True(card.IsAnimating);
+    }
+
+    [Fact]
+    public void LiveMinute_SharesOneSampleAndDoesNotMutateOlderSnapshots()
+    {
+        var history = new HistoryStore();
+        history.Append(new HistorySample(1_000, 42, 0, 0, 0, 0));
+        var first = history.LiveMinute();
+        Assert.Same(first, history.LiveMinute());
+        history.AppendMany([new HistorySample(2_000, 81, 0, 0, 0, 0)]);
+        Assert.Equal(2_000L, history.LiveMinute().EndMs);
+        Assert.Single(first.Cpu);
+        Assert.Equal(42f, first.Cpu[0]);
+        history.Clear();
+        Assert.Empty(history.LiveMinute().Cpu);
+        history.Append(new HistorySample(1_000, 10, 0, 0, 0, 0));
+        Assert.Equal(10f, history.LiveMinute().Cpu[0]);
+    }
+
+    [Fact]
     public void ChartTicker_AdaptsToMotionWithoutStallingWhenASpikeEnds()
     {
         var clock = new ManualUIClock();

@@ -526,10 +526,12 @@ public sealed partial class HeaderMenuOverlay : Component
 /// <summary>Five overview cards with hand-drawn sparklines. Rebuilds at the sampling cadence (1 Hz by default), never per frame.</summary>
 public sealed partial class OverviewStrip : Component
 {
+    readonly ChartPreviewCache _previews = new();
     ChartMotionTicker? _ticker;
 
     protected override void OnUnmount()
     {
+        _previews.Dispose();
         _ticker?.Dispose();
         _ticker = null;
         base.OnUnmount();
@@ -582,9 +584,9 @@ public sealed partial class OverviewStrip : Component
         };
     }
 
-    static Node Card(string kind, string label, int device, AwamStore store, string value, string unit, string sub, float[] series, float yMax, string scale, AwAUI.Color color, ChartPalette palette, bool empty, ChartMotionTicker ticker, ChartScroll scroll)
+    Node Card(string kind, string label, int device, AwamStore store, string value, string unit, string sub, float[] series, float yMax, string scale, AwAUI.Color color, ChartPalette palette, bool empty, ChartMotionTicker ticker, ChartScroll scroll)
     {
-        var cache = new ChartPaintCache(); // geometry built once per sample, replayed by every scroll frame
+        var cache = _previews.ForDevice(device, !empty && ticker.Active && series.Length > 1);
         var chart = new DrawingSurface
         {
             Class = (AwAUI.UI.ClassValue)"sparkline",
@@ -597,7 +599,7 @@ public sealed partial class OverviewStrip : Component
                 yMax,
                 palette.Grid,
                 palette.GridStrong,
-                scroll.Fraction(), cache, scroll),
+                scroll.Fraction(), cache, scroll, ctx.Scale),
         };
 
         var card = new Div

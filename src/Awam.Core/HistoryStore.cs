@@ -201,6 +201,7 @@ public sealed class HistoryStore
 
     void AppendCore(in HistorySample sample)
     {
+        _liveMinute = null;
         long slot = _total % _capacity;
         int chunkIndex = (int)(slot / ChunkSize);
         int index = (int)(slot % ChunkSize);
@@ -226,6 +227,7 @@ public sealed class HistoryStore
     {
         lock (_gate)
         {
+            _liveMinute = null;
             Array.Clear(_chunks);
             _total = 0;
             _count = 0;
@@ -306,12 +308,15 @@ public sealed class HistoryStore
         }
     }
 
-    /// <summary>Timestamped minute of live data, without re-bucketing on each tick.</summary>
+    HistoryFrame? _liveMinute;
+
+    /// <summary>Shared read-only snapshot for all live charts until a sample is appended or history is cleared.</summary>
     public HistoryFrame LiveMinute()
     {
         lock (_gate)
         {
             if (_count == 0) return HistoryFrame.Empty;
+            if (_liveMinute is not null) return _liveMinute;
             long end = GetTimestampAt(_total - 1);
             long start = end - 60_000;
             long first = LowerBound(_total - _count, _total, start);
@@ -339,7 +344,7 @@ public sealed class HistoryStore
                 frame.NetRecv[i] = sample.NetRecv;
                 frame.NetSend[i] = sample.NetSend;
             }
-            return frame;
+            return _liveMinute = frame;
         }
     }
 

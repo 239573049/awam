@@ -36,12 +36,14 @@ public sealed partial class PerformancePage : Component
         int columns = (_plots.Length + rows - 1) / rows;
         if (_columns.Peek() != columns) _columns.Value = columns;
     }
+    readonly ChartPreviewCache _previews = new();
     ChartMotionTicker? _ticker;
 
     protected override void OnUnmount()
     {
         SetPlotCount(0);
         _total.Dispose();
+        _previews.Dispose();
         _ticker?.Dispose();
         _ticker = null;
         base.OnUnmount();
@@ -87,7 +89,7 @@ public sealed partial class PerformancePage : Component
 
     static string CoreGridStyle(int columns) => s_coreGridStyles[Math.Clamp(columns, 1, s_coreGridStyles.Length - 1)];
 
-    static Node BuildRail(AwamStore store, MonitorSnapshot snap, int current, HistoryFrame frame, ChartPalette palette, ChartMotionTicker ticker, ChartScroll scroll)
+    Node BuildRail(AwamStore store, MonitorSnapshot snap, int current, HistoryFrame frame, ChartPalette palette, ChartMotionTicker ticker, ChartScroll scroll)
     {
         bool empty = snap.IsEmpty;
         var hw = store.Hardware;
@@ -110,12 +112,12 @@ public sealed partial class PerformancePage : Component
             var series = item.Series;
             float max = item.Max;
             var color = item.Color;
-            var cache = new ChartPaintCache();
+            var cache = _previews.ForDevice(index, !empty && ticker.Active && series.Length > 1);
             var thumb = new DrawingSurface
             {
                 Class = (ClassValue)"rail-thumb-chart",
                 Ref = empty ? null : ticker.TrackSparkline(series, max),
-                Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, max, palette.Grid, palette.GridStrong, scroll.Fraction(), cache, scroll),
+                Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, max, palette.Grid, palette.GridStrong, scroll.Fraction(), cache, scroll, ctx.Scale),
             };
             railChildren.Add(new Button
             {

@@ -46,13 +46,25 @@ public static class Program
             // is separate from the glyph and image caches used by software rendering.
             .UseRenderCacheOptions(static cache =>
             {
-                cache.MaxGpuResourceBytes = 32L << 20;
+                cache.MaxGpuResourceBytes = 16L << 20;
                 cache.MaxRasterImageCacheBytes = 8L << 20;
                 cache.MaxGlyphCacheBytes = 4L << 20;
             })
             .UseDefaultTextEngine().ConfigureHost((host, ctx) =>
             {
                 host.UseFluentTheme();
+                host.Root.Images.MaxRetainedDecodedBytes = 4L << 20;
+                // Drop idle renderer pools after the first complete frame of a new page.
+                if (host.TopLevel == store.HostWindow)
+                {
+                    var lastPage = store.Page.Peek();
+                    host.FrameCompleted += h =>
+                    {
+                        if (!h.LastFrame.Rendered || lastPage == store.Page.Peek()) return;
+                        lastPage = store.Page.Peek();
+                        ctx.Renderer.TrimMemory(false);
+                    };
+                }
                 ArcDesign.Attach(host.Root, store);
                 store.AttachPlatform(ctx.Platform);
                 hosts.Add(host);

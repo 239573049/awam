@@ -103,15 +103,16 @@ public readonly record struct ChartScroll(long FrameEndMs, long WindowMs, long M
     }
 }
 
-/// <summary>One UI clock per chart group. Individual surfaces skip ticks when their motion is small.</summary>
+/// <summary>Groups on one UI root share a timer, so coincident updates request a single window frame.</summary>
 public sealed class ChartMotionTicker : IDisposable
 {
     static readonly List<ChartMotionTicker> s_live = [];
     readonly List<Surface> _surfaces = [with(capacity: 16)];
     readonly Func<bool>? _isActive;
-    readonly Action _tick;
     UIRoot? _root;
-    IDisposable? _timer;
+    WindowPulse? _pulse;
+    long _dueMs;
+    bool _pending;
     bool _disposed;
     long _stopAtMs;
     const int SlowHistoryMs = 250;
@@ -128,12 +129,11 @@ public sealed class ChartMotionTicker : IDisposable
     public ChartMotionTicker(Func<bool>? isActive = null)
     {
         _isActive = isActive;
-        _tick = OnTick;
         lock (s_live) s_live.Add(this);
     }
 
     public bool Active { get; set; } = true;
-    public bool IsAnimating => _timer is not null;
+    public bool IsAnimating => _pending;
     public int FrameCount { get; private set; }
 
     public static void WakeAll()
@@ -146,7 +146,12 @@ public sealed class ChartMotionTicker : IDisposable
     {
         _surfaces.Clear();
         if (_disposed) return;
-        _root = root;
+        if (!ReferenceEquals(_root, root) || !ReferenceEquals(_pulse?.Clock, root?.Clock))
+        {
+            Stop();
+            _root = root;
+            _pulse = root?.Clock is { } clock ? WindowPulse.For(root, clock) : null;
+        }
         _elapsedMs = 0;
         _intervalMs = Math.Max(1, scroll.MaxElapsedMs);
         // Once Fraction clamps, the picture cannot change until the next sample.
@@ -202,7 +207,7 @@ public sealed class ChartMotionTicker : IDisposable
     {
         _surfaces.Add(new Surface(reference, ms));
         _frameMs = Math.Min(_frameMs, ms);
-        if (_timer is not null && _scheduledMs > _frameMs) Stop();
+        if (_pending && _scheduledMs > _frameMs) Stop();
         Wake();
     }
 
@@ -210,27 +215,29 @@ public sealed class ChartMotionTicker : IDisposable
 
     void Stop()
     {
-        _timer?.Dispose();
-        _timer = null;
+        if (!_pending) return;
+        _pending = false;
+        _pulse!.Cancel(this);
     }
 
     void Wake()
     {
-        if (!_disposed && _timer is null && _surfaces.Count > 0 && ShouldAnimate()) Schedule();
+        if (!_disposed && !_pending && _surfaces.Count > 0 && ShouldAnimate()) Schedule();
     }
 
     void Schedule()
     {
-        if (_root?.Clock is not { } clock) return;
+        if (_pulse is null) return;
         // When the group slows down, a shorter tick may already be pending.
         // Finish that period instead of waiting a full extra frame.
         _scheduledMs = _frameMs - (int)(_elapsedMs % _frameMs);
-        _timer = clock.Schedule(TimeSpan.FromMilliseconds(_scheduledMs), _tick);
+        _pending = true;
+        _pulse.Schedule(this, _scheduledMs);
     }
 
     void OnTick()
     {
-        _timer = null;
+        _pending = false;
         if (_disposed || _root is null || _surfaces.Count == 0 || !ShouldAnimate()) return;
         bool last = _stopAtMs != 0 && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= _stopAtMs;
         long previous = _elapsedMs;
@@ -246,6 +253,84 @@ public sealed class ChartMotionTicker : IDisposable
             FrameCount++;
         }
         if (!last) Schedule();
+    }
+
+    // Chart groups have independent lifetimes and cadences. Use a weak key so a
+    // retired window (including the tray popup) is never kept alive by its timer.
+    sealed class WindowPulse
+    {
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIRoot, WindowPulse> s_windows = new();
+        readonly List<ChartMotionTicker> _waiting = new(3);
+        readonly Action _tick;
+        IDisposable? _timer;
+        long _next;
+        bool _dispatching;
+
+        public UIClock Clock { get; }
+        long Now => Clock.Now.Ticks / TimeSpan.TicksPerMillisecond;
+
+        WindowPulse(UIClock clock)
+        {
+            Clock = clock;
+            _tick = Dispatch;
+        }
+
+        public static WindowPulse For(UIRoot root, UIClock clock)
+        {
+            if (s_windows.TryGetValue(root, out var pulse) && pulse.Clock == clock) return pulse;
+            pulse = new(clock);
+            s_windows.AddOrUpdate(root, pulse);
+            return pulse;
+        }
+
+        public void Schedule(ChartMotionTicker ticker, int delay)
+        {
+            ticker._dueMs = Now + delay;
+            _waiting.Add(ticker);
+            if (!_dispatching && (_timer is null || ticker._dueMs < _next)) Arm();
+        }
+
+        public void Cancel(ChartMotionTicker ticker)
+        {
+            _waiting.Remove(ticker);
+            if (!_dispatching && ticker._dueMs == _next) Arm();
+        }
+
+        void Arm()
+        {
+            long earliest = long.MaxValue;
+            foreach (var item in _waiting) earliest = Math.Min(earliest, item._dueMs);
+            if (_timer is not null && earliest == _next) return;
+            _timer?.Dispose();
+            _timer = null;
+            _next = earliest;
+            if (_waiting.Count > 0)
+                _timer = Clock.Schedule(TimeSpan.FromMilliseconds(Math.Max(0, earliest - Now)), _tick);
+        }
+
+        void Dispatch()
+        {
+            _timer = null;
+            _dispatching = true;
+            // A few milliseconds of skew are still in the same display refresh.
+            // Remove each due group before it schedules its next period.
+            long cutoff = Math.Max(_next, Now) + 3;
+            try
+            {
+                for (int i = _waiting.Count - 1; i >= 0; --i)
+                {
+                    var item = _waiting[i];
+                    if (item._dueMs > cutoff) continue;
+                    _waiting.RemoveAt(i);
+                    item.OnTick();
+                }
+            }
+            finally
+            {
+                _dispatching = false;
+                Arm();
+            }
+        }
     }
 
     public void Dispose()
@@ -319,6 +404,8 @@ public sealed class SeriesGeometry
     float[]? _values;
     ChartScroll _timeline;
     public bool Timed => _timeline.SampleTimes is not null;
+    internal float[] Values => _values!;
+    internal float YMax => _yMax;
 
     public Point PointAt(float ratio, float offset)
     {
@@ -334,9 +421,19 @@ public sealed class SeriesGeometry
     float _paintTop, _paintBottom, _paintTopAlpha, _paintBottomAlpha;
     bool _hasPaint;
 
-    public VectorPath? Area { get; private set; }
-    public VectorPath? Line { get; private set; }
-    public Point LastPoint { get; private set; }
+    VectorPath? _area, _line;
+    Point _lastPoint;
+    public VectorPath? Area { get { EnsureFullPaths(); return _area; } }
+    public VectorPath? Line { get { EnsureFullPaths(); return _line; } }
+    public Point LastPoint { get { EnsureFullPaths(); return _lastPoint; } }
+
+    // Rasterized live plots usually only need the last few segments. Keep the full
+    // paths lazy for the vector fallback and for callers inspecting the geometry.
+    void EnsureFullPaths()
+    {
+        if (Timed && _hasData && _line is null)
+            (_line, _area, _lastPoint) = TimedPaths(0);
+    }
 
     /// <summary>Returns false when the series has no finite samples. Rebuilds paths only when an input changed.</summary>
     public bool Ensure(float[] values, in Rect plot, float yMax, bool smoothArea, bool smoothLine, bool extend, ChartScroll timeline = default)
@@ -351,28 +448,35 @@ public sealed class SeriesGeometry
         _smoothArea = smoothArea;
         _smoothLine = smoothLine;
         _extend = extend;
-        if (timeline.SampleTimes is { } times)
+        if (timeline.SampleTimes is not null)
         {
-            BuildTimedPaths(times, values, plot, yMax);
+            _line = _area = null;
+            _lastPoint = default;
+            _hasData = Array.FindLastIndex(values, float.IsFinite) >= 0;
             return _hasData;
         }
         // Overscan the right-edge extension by one plot width so a translate of up to 100% still reaches the edge.
         float extendToX = extend ? plot.Right + plot.Width : float.NaN;
-        Line = ChartRenderer.LinePath(values, plot, yMax, smoothLine, out int last, extendToX);
-        _hasData = Line is not null && last >= 0;
-        Area = _hasData ? ChartRenderer.AreaPath(values, plot, yMax, smoothArea, extendToX) : null;
-        LastPoint = _hasData ? ChartRenderer.Map(last, values.Length, values[last], plot, yMax) : default;
+        _line = ChartRenderer.LinePath(values, plot, yMax, smoothLine, out int last, extendToX);
+        _hasData = _line is not null && last >= 0;
+        _area = _hasData ? ChartRenderer.AreaPath(values, plot, yMax, smoothArea, extendToX) : null;
+        _lastPoint = _hasData ? ChartRenderer.Map(last, values.Length, values[last], plot, yMax) : default;
         return _hasData;
     }
 
     // Construct stroke and fill together once per sample, never in the frame timer.
-    void BuildTimedPaths(long[] times, float[] values, Rect plot, float yMax)
+    internal (VectorPath? Line, VectorPath? Area, Point Last) TimedPaths(int start)
     {
+        var times = _timeline.SampleTimes!;
+        var values = Values;
+        var plot = _plot;
+        var yMax = _yMax;
+        Point lastPoint = default;
         var line = new PathBuilder();
         var area = new PathBuilder();
         bool connected = false;
-        _hasData = false;
-        for (int i = 0; i < values.Length; i++)
+        bool hasData = false;
+        for (int i = start; i < values.Length; i++)
         {
             if (!float.IsFinite(values[i])) { connected = false; continue; }
             float x = plot.Left + plot.Width * _timeline.XRatio(times[i]);
@@ -385,14 +489,14 @@ public sealed class SeriesGeometry
             }
             else
             {
-                float dx = (x - LastPoint.X) / 3f;
-                var c1 = new Point(LastPoint.X + dx, LastPoint.Y);
+                float dx = (x - lastPoint.X) / 3f;
+                var c1 = new Point(lastPoint.X + dx, lastPoint.Y);
                 var c2 = new Point(x - dx, p.Y);
                 line.CubicTo(c1, c2, p);
                 area.CubicTo(c1, c2, p);
             }
-            LastPoint = p;
-            _hasData = connected = true;
+            lastPoint = p;
+            hasData = connected = true;
             if (i + 1 == values.Length || !float.IsFinite(values[i + 1]))
             {
                 if (i + 1 == values.Length)
@@ -406,8 +510,7 @@ public sealed class SeriesGeometry
                 area.Close();
             }
         }
-        Line = _hasData ? line.ToPathShared() : null;
-        Area = _hasData ? area.ToPathShared() : null;
+        return hasData ? (line.ToPathShared(), area.ToPathShared(), lastPoint) : default;
     }
 
     public Paint AreaPaint(in Rect plot, Color color, float topAlpha, float bottomAlpha)
@@ -801,5 +904,24 @@ public static class ChartRenderer
         double fraction = value / exponent;
         double nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
         return (float)(nice * exponent);
+    }
+}
+
+// Only one of the process overview and the performance rail is mounted at a
+// time. Keep the five small graphs under 1 MiB, including their wrap margins.
+internal sealed class ChartPreviewCache : IDisposable
+{
+    readonly ChartPaintCache?[] _devices = new ChartPaintCache?[5];
+
+    public ChartPaintCache ForDevice(int device, bool animate)
+    {
+        var cache = _devices[device - 1] ??= new ChartPaintCache((1 << 20) / _devices.Length);
+        if (!animate) cache.Raster?.ReleaseBuffer();
+        return cache;
+    }
+
+    public void Dispose()
+    {
+        foreach (var cache in _devices) cache?.Dispose();
     }
 }
