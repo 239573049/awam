@@ -17,7 +17,7 @@ Current version: **v0.8.0**
 - **Close behavior**: closing the main window minimizes to the system tray by default; Settings → Close behavior can switch to **Exit directly**. Tray → Exit always quits.
 - **Tray hover widget**: hover the tray icon for a compact **Bento-grid mini trend card** in a macOS-widget / Linear-minimal style. CPU, memory, GPU, and network tiles show 60-second realtime sparklines with soft gradient fills, plus disk read/write in the footer. Supports Simplified Chinese, English, Korean, light and dark themes.
 - **Header language switch**: a globe button (`中文` / `EN` / `한국어`) cycles languages from the main header and persists the choice.
-- **macOS & Arc**: merged upstream PR #1 with AwAUI 0.2.18 + AwA.Arc 0.1.9, Arc design controls, native macOS monitoring (Mach / libproc / clang bridge), and artifact cleanup (generated screenshots and binaries are no longer tracked).
+- **macOS & Arc**: merged upstream PR #1 with AwAUI 0.2.18 + AwA.Arc 0.1.9, Arc design controls, native macOS monitoring (Mach / libproc / clang bridge), and artifact cleanup (generated screenshots and binaries are no longer tracked); package versions are now centrally managed via `Directory.Packages.props` and upgraded to AwAUI 0.2.19.
 - **Other tools**: Performance, History (30-day local journal + CSV export), Services, Startup, Connections, Files, Settings, About, software update center, leak hints, context menus, diagnostics export, and NativeAOT publishing.
 - **.NET 11 evaluation**: managed micro-benchmarks improved ~15–25% on .NET 11, while the real native sampling path showed no stable end-to-end gain; Awam v0.8.0 stays on `net10.0-windows`.
 
@@ -128,7 +128,7 @@ scripts/              verify, perf gate, screenshot renderer, macOS packaging
 | Automated tests | **93 / 93 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, and upstream `MacAndArcTests` |
 | Localization audit | 673 used keys / 830 dictionary entries / **0 missing** |
 | `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED; **24** headless screenshots with `warnings=0, errors=0` |
-| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — version 0.8.0.0; single-file output includes merged AwAUI 0.2.18 + Arc 0.1.9 and macOS bridge code |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — version 0.8.0.0; single-file output includes merged AwAUI 0.2.19 + Arc 0.1.9 and macOS bridge code |
 | GitHub Actions | `main` and `v0.8.0` CI both green |
 
 ## Roadmap

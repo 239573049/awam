@@ -7,9 +7,9 @@
     <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="AwAUI.Headless" Version="0.2.18" />
-    <PackageReference Include="AwAUI.Imaging" Version="0.2.18" />
-    <PackageReference Include="AwAUI.Render" Version="0.2.18" />
+    <PackageReference Include="AwAUI.Headless" />
+    <PackageReference Include="AwAUI.Imaging" />
+    <PackageReference Include="AwAUI.Render" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Awam.App\Awam.App.csproj" />

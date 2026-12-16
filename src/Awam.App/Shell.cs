@@ -440,7 +440,7 @@ public sealed partial class FooterView : Component
         string duration = snap.IsEmpty ? "—" : $"{snap.SampleDurationMs:0.0} ms";
         var children = new NodeList
         {
-            new Text("Awam v0.8.0 · MIT · AwAUI 0.2.18 · Arc") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
+            new Text("Awam v0.8.0 · MIT · AwAUI 0.2.19 · Arc") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
             new Text(Loc.F("·  {0} 个进程", snap.TotalProcesses)),
             new Text(Loc.F("·  {0} 线程", Formatting.Count(snap.TotalThreads))),
             new Text(Loc.F("·  {0} 句柄", Formatting.Count(snap.TotalHandles))),

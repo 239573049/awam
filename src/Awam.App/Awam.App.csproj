@@ -20,12 +20,12 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\awam-icon.png" LogicalName="Awam.App.Assets.awam-icon.png" />
-    <PackageReference Include="AwAUI.Arc" Version="0.1.9" />
-    <PackageReference Include="AwAUI.UI" Version="0.2.18" />
-    <PackageReference Include="AwAUI.Themes.Fluent" Version="0.2.18" />
-    <PackageReference Include="AwAUI.Desktop.Windows" Version="0.2.18" Condition="'$(AwamMacOS)' != 'true'" />
-    <PackageReference Include="AwAUI.Desktop.macOS" Version="0.2.18" Condition="'$(AwamMacOS)' == 'true'" />
-    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.2.18" />
+    <PackageReference Include="AwAUI.Arc" />
+    <PackageReference Include="AwAUI.UI" />
+    <PackageReference Include="AwAUI.Themes.Fluent" />
+    <PackageReference Include="AwAUI.Desktop.Windows" Condition="'$(AwamMacOS)' != 'true'" />
+    <PackageReference Include="AwAUI.Desktop.macOS" Condition="'$(AwamMacOS)' == 'true'" />
+    <PackageReference Include="AwAUI.Icons.Lucide" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Awam.Core\Awam.Core.csproj" />

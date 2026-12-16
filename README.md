@@ -32,10 +32,10 @@ open bin/osx-arm64/Awam.app
 
 - 名称：**Awam**（Awa Task Manager 的短名，读作 “A-wam”）
 - 许可证：[MIT](LICENSE)
-- 界面框架：AwAUI 0.2.18 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记
+- 界面框架：AwAUI 0.2.19 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记 · NuGet 版本由 `Directory.Packages.props` 集中管理
 - 运行环境：Windows 10 22H2+ / Windows 11 · .NET 10（`net10.0-windows`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.8.0** —— 新增**提交内存列**（10 列排序/拖拽/调宽）；修复列伸缩手感并加入**横向滚动条**（拖拽时冻结名称列宽度、只移动被拖动边界，超宽可横向滚动）；关闭主窗口默认**最小化到托盘**，可在设置切换为**直接退出**；托盘图标鼠标移入显示 **Bento 网格迷你趋势卡**（macOS 小组件风格 + Linear 克制的视觉、微渐变填充实时 Sparkline、三语/深浅主题）；主页面顶部新增**语言切换按钮**（中文 / EN / 한국어 循环切换）；并完成 .NET 10 vs .NET 11 实测评估（采样主路径无明显收益，继续 net10.0-windows）。已合入上游 PR #1 的 **AwAUI 0.2.18 + Arc 0.1.9 + macOS 原生监控**；生成截图/构建产物改为本地生成、不再入库
+- 当前版本：**v0.8.0** —— 新增**提交内存列**（10 列排序/拖拽/调宽）；修复列伸缩手感并加入**横向滚动条**（拖拽时冻结名称列宽度、只移动被拖动边界，超宽可横向滚动）；关闭主窗口默认**最小化到托盘**，可在设置切换为**直接退出**；托盘图标鼠标移入显示 **Bento 网格迷你趋势卡**（macOS 小组件风格 + Linear 克制的视觉、微渐变填充实时 Sparkline、三语/深浅主题）；主页面顶部新增**语言切换按钮**（中文 / EN / 한국어 循环切换）；并完成 .NET 10 vs .NET 11 实测评估（采样主路径无明显收益，继续 net10.0-windows）。已合入上游 PR #1 的 **AwAUI 0.2.18 + Arc 0.1.9 + macOS 原生监控**（当前依赖已集中管理并升级至 0.2.19）；生成截图/构建产物改为本地生成、不再入库
 
 ![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png)
 
@@ -131,7 +131,7 @@ open bin/osx-arm64/Awam.app
 
 ### 4. 托盘区域鼠标移入：Bento 迷你趋势卡
 
-- **背景**：AwAUI 0.2.18 的 `TrayIcon` 仍没有 hover 事件（不能收到 `NIN_POPUPOPEN/NIN_POPUPCLOSE`）。因此 v0.8 在 Windows 上改用自研 `WindowsTraySurface`（`Shell_NotifyIconW` + `NOTIFYICON_VERSION_4` + 隐藏顶层消息窗口），保留原有动态图标/tooltip/右键菜单，并支持鼠标移入悬停通知；无头/非 Win32 仍使用 `AwAUI TrayIcon` 适配层，测试可注入 `ITraySurface` 假实现。
+- **背景**：AwAUI 0.2.19 的 `TrayIcon` 仍没有 hover 事件（不能收到 `NIN_POPUPOPEN/NIN_POPUPCLOSE`）。因此 v0.8 在 Windows 上改用自研 `WindowsTraySurface`（`Shell_NotifyIconW` + `NOTIFYICON_VERSION_4` + 隐藏顶层消息窗口），保留原有动态图标/tooltip/右键菜单，并支持鼠标移入悬停通知；无头/非 Win32 仍使用 `AwAUI TrayIcon` 适配层，测试可注入 `ITraySurface` 假实现。
 - **悬停行为**：收到 `NIN_POPUPOPEN` 后 180 ms 定时器延迟打开（快速划过不弹出），`NIN_POPUPCLOSE`、点击、右键或离开立即隐藏；通过 `Shell_NotifyIconGetRect` 取托盘图标真实矩形（失败回退鼠标位置），按屏幕 DPI 换算并夹在工作区内，显示在任务栏图标下方/上方 10px 处。
 - **卡片窗口**：`TrayCardHost` 创建一个独立无边框、`ShowInTaskbar=false`、`ShowActivated=false`、`CanActivate=false`、置顶的非激活 AwAUI 窗口（348×324 逻辑像素，不抢焦点），内容为 `TrayCardView`：
   - 视觉风格：Apple macOS 小组件 + Linear 极简 + Bento Grid；浅色 `#fdfdfe` 画布 / `#f5f6f8` 指标块，深色 `#111318` / `#181b22`；外框 18px 圆角、1px 低透明发丝线，去掉明显蓝灰描边、粗边框与廉价拟物。
@@ -151,7 +151,7 @@ open bin/osx-arm64/Awam.app
 - 用本机已安装的 .NET SDK 11.0.101 / 运行时 11.0.1 临时构建同源码 `net11.0-windows` 版本 `Awam.Bench`，与项目当前 `net10.0-windows`（运行时 10.0.16）交替运行（原始摘要：`artifacts/bench-net11-eval.txt`）：
   - **受管微基准有温和提升**：`ProcessViewLogic.BuildRows`（640 进程 List CPU 排序）中位数约 **203 µs → 157 µs（约 −23%）**（另一组 5 次样本 198 → 115 µs，波动较大）；`DemoSnapshotFactory.Create` 约 **12.6 → 10.4 µs（约 −17%）**；演示历史 17,331 点预载约 **229 → 198 ms（约 −14%）**；`HistoryStore.AppendMany`/短窗口 Query 在两版之间互有胜负（约 16–20 ns/样本、5–6.5 µs/次）。
   - **真实采样主路径无明显收益**：`WindowsSystemSampler.Sample` 整帧 NET10 13.46/15.80 ms、NET11 16.28/16.47 ms；PDH NET10 2.64/3.05 ms、NET11 3.19/3.13 ms，二者重叠，耗时由 `NtQuerySystemInformation`（6–15 ms 随系统负载波动）与 PDH 原生调用主导；分配完全一致（约 112.5 B/进程）。
-- **结论**：.NET 11 对我们纯 C# 的排序/聚合/合成快照有约 15–25% 的受管侧收益，但对真实进程采样（主要受 Win32 原生调用限制）没有稳定的端到端提升；且 AwAUI 0.2.18 + Arc 0.1.9 以 net10 为目标。v0.8.0 继续使用 `net10.0-windows`，保留 .NET 11 评估数据，后续如需追求受管热循环收益可在 AwAUI 兼容性与 NativeAOT 体积验证后再迁移。
+- **结论**：.NET 11 对我们纯 C# 的排序/聚合/合成快照有约 15–25% 的受管侧收益，但对真实进程采样（主要受 Win32 原生调用限制）没有稳定的端到端提升；且 AwAUI 0.2.19 + Arc 0.1.9 以 net10 为目标。v0.8.0 继续使用 `net10.0-windows`，保留 .NET 11 评估数据，后续如需追求受管热循环收益可在 AwAUI 兼容性与 NativeAOT 体积验证后再迁移。
 
 ### v0.8.0 验证结果
 
