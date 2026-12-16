@@ -179,6 +179,16 @@ Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU �
 - **C# 15 技能与代码优化**：仓库内置 `.agents/skills/csharp-15`（`SKILL.md` + 8 篇 references）；采用 C# 15 集合表达式参数 `[with(capacity: …)]` / `[with(comparer), …]` 预分配高频列表与集合、用带标签 `continue` 简化 PDH GPU 实例名嵌套扫描、进程过滤直接写入结果数组避免中间 `List<T>`，并启用 `<LangVersion>15</LangVersion>` 与 `.editorconfig` IDE0410 提示。
 - **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,182,400 B（13.5 MiB，−12.4%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
 
+### v0.11.0 验证结果
+
+| 项目 | 结果 |
+| --- | --- |
+| 自动化测试 | **115 / 115 通过**（Release 与 Debug；新增 `RenderPerformanceTests` 进程表窗口化虚拟化/图表几何缓存/导航指示条/空闲 ticker、后台低功耗采样与启动项偏好测试；保留 v0.10.1 全部用例） |
+| 静态词条检查 | 三语页面/更新弹窗/托盘菜单、悬停卡片、设置页与设备页均无缺失（LocalizationTests 断言 `MissingKeys` 为空） |
+| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（本次最终运行 PDH **2.55 ms / 0 B 每样本**；原生 **9.60 ms / 112.6 B 每进程**，**533 进程**）；**23 张**无头截图全部 `warnings=0, errors=0` |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` **14,330,368 字节（约 13.7 MiB）**，文件版本 **0.11.0.0**，win-x64 单文件 |
+| 多平台发行 | `Awam-macos-arm64.zip`、`Awam-macos-x64.zip`（NativeAOT `.app`）与 `Awam-linux-x64.tar.gz`（NativeAOT 单文件，ubuntu-24.04 构建并通过 Xvfb 冒烟）随 v0.11.0 Release 发布 |
+
 ### v0.10.1 验证结果
 
 | 项目 | 结果 |
@@ -490,7 +500,7 @@ Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU �
 | 桌面实测（v0.3 时同一台机器，Awam NativeAOT `Awam.exe`；体积/截图已更新到 v0.8.0） | 结果 |
 | --- | --- |
 | 首次出现窗口句柄时间（3 次，`--demo`） | **中位数 436 ms**（首次冷启动 653 ms；JIT Release 同机中位数 1185 ms） |
-| AOT 可执行文件（当前 v0.10.1） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,182,400 字节） |
+| AOT 可执行文件（当前 v0.11.0） | `artifacts/publish-aot/Awam.exe`，**约 13.7 MiB**（14,330,368 字节） |
 | 稳态 CPU（演示数据源，5 秒窗口） | **约 1.2% 单核**（62 ms CPU 时间 / 5 秒）；工作集 95.9→100.2 MB |
 | 稳态 CPU（实时数据源，5 秒窗口） | **约 3.1% 单核**（156 ms CPU 时间 / 5 秒）；工作集 123.1→125.4 MB |
 | 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1280×840 逻辑窗口，1600×1050 物理 @125%）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |
@@ -587,7 +597,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\perf-gate.ps1 -Configuration Release
 ```
 
-> 若在自动化脚本里通过 `dotnet run` 管道读取 stderr，本机 .NET 主机偶尔会输出与业务无关的噪声；直接运行构建产物 exe 可得到干净的退出码 0。GitHub Actions（`.github/workflows/ci.yml`）在 `windows-latest` 上执行同样的构建/测试/门禁/截图，并独立发布 NativeAOT `Awam.exe` artifact。
+> 若在自动化脚本里通过 `dotnet run` 管道读取 stderr，本机 .NET 主机偶尔会输出与业务无关的噪声；直接运行构建产物 exe 可得到干净的退出码 0。GitHub Actions（`.github/workflows/ci.yml`）在 `windows-latest` 上执行同样的构建/测试/门禁/截图，并独立发布 NativeAOT `Awam.exe` artifact；多平台工作流 `.github/workflows/platforms.yml` 在 Windows / Ubuntu / macOS runner 上构建 `Awam.exe`、`Awam-linux-x64.tar.gz` 与 macOS `.app` 压缩包。
 
 ### 无头预览（确定性截图）
 

@@ -90,6 +90,17 @@ open bin/osx-arm64/Awam.app
 
 The script selects the current Mac architecture; Intel outputs to `bin/osx-x64/Awam.app`. Apple Silicon is the verified target. Local signing is for personal use; public distribution still requires Developer ID signing and Apple notarization. macOS updates open the release page rather than downloading the Windows package.
 
+### Linux
+
+The `Awam-linux-x64.tar.gz` release asset is a single NativeAOT binary for x64 and needs an X11 or Wayland desktop session with OpenGL ES 3 (standard on mainstream desktops):
+
+```sh
+tar -xzf Awam-linux-x64.tar.gz
+./Awam --no-history
+```
+
+Linux live sampling reads `/proc` directly (processes, total and per-core CPU, memory, disk, network; no GPU or temperature sensors). Services, Startup, Connections and Files pages show an unsupported notice on Linux. Build with `dotnet publish src/Awam.App -c Release -r linux-x64 -p:PublishAot=true -p:SelfContained=true`.
+
 ### Build, test, and verify
 
 ```powershell
@@ -127,15 +138,16 @@ tools/Awam.Bench/     performance probe / allocation benchmarks
 scripts/              verify, perf gate, screenshot renderer, macOS packaging
 ```
 
-## Verification (v0.10.1)
+## Verification (v0.11.0)
 
 | Item | Result |
 | --- | --- |
-| Automated tests | **109 / 109 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, upstream `MacAndArcTests`, secondary-table drag/resize, compact history storage, query allocation budget, ChartScroll phase, multi-select batch bar, real Ctrl/Shift clicks, startup rules/global hotkey, topmost pin and Atom update-check tests |
-| Localization audit | 707 used keys / 867 dictionary entries / **0 missing** |
-| `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED; **24** headless screenshots with `warnings=0, errors=0` |
-| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,182,400 bytes (~13.5 MiB)**, version 0.10.1.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support, multi-select, rules, global hotkey, UI/GC fixes and Atom updater |
-| GitHub Actions | `main` and `v0.10.1` CI both green |
+| Automated tests | **115 / 115 passed** in Release and Debug, including the new `RenderPerformanceTests` (windowed process table, chart geometry cache, nav indicator, ticker idle release), background low-power sampling and startup preference tests |
+| Localization audit | **0 missing** keys across English / Korean page renders (`LocalizationTests`) |
+| `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED (PDH 2.55 ms / 0 B per sample; native 9.60 ms / 112.6 B per process, 533 processes); **23** headless screenshots with `warnings=0, errors=0` |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,330,368 bytes (~13.7 MiB)**, version 0.11.0.0 |
+| Multi-platform release | `Awam-macos-arm64.zip`, `Awam-macos-x64.zip` (NativeAOT `.app`) and `Awam-linux-x64.tar.gz` (NativeAOT single binary built on ubuntu-24.04 with an Xvfb smoke test) ship with the v0.11.0 release |
+| GitHub Actions | `main` CI green; `platforms` workflow builds all three platforms |
 
 ## Roadmap
 

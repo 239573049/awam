@@ -90,6 +90,17 @@ open bin/osx-arm64/Awam.app
 
 스크립트는 현재 Mac 아키텍처를 선택하며 Intel은 `bin/osx-x64/Awam.app`로 출력됩니다. Apple Silicon이 실기 검증 대상입니다. 로컬 서명은 개인용이며 공개 배포에는 Developer ID 서명과 Apple 공증이 필요합니다. macOS 업데이트 항목은 Windows 패키지를 내려받지 않고 릴리스 페이지를 엽니다.
 
+### Linux
+
+`Awam-linux-x64.tar.gz` 릴리스 자산은 x64용 단일 NativeAOT 바이너리이며 OpenGL ES 3를 지원하는 X11 또는 Wayland 데스크톱 세션이 필요합니다(주요 데스크톱 환경에 기본 포함):
+
+```sh
+tar -xzf Awam-linux-x64.tar.gz
+./Awam --no-history
+```
+
+Linux 실시간 샘플링은 `/proc`를 직접 읽습니다(프로세스, 전체/코어별 CPU, 메모리, 디스크, 네트워크; GPU와 온도 센서 없음). 서비스·시작 프로그램·연결·파일 페이지는 Linux에서 지원되지 않음 안내를 표시합니다. 빌드: `dotnet publish src/Awam.App -c Release -r linux-x64 -p:PublishAot=true -p:SelfContained=true`.
+
 ### 빌드, 테스트, 검증
 
 ```powershell
@@ -127,15 +138,16 @@ tools/Awam.Bench/     성능 프로브 / 할당 벤치마크
 scripts/              verify, 성능 게이트, 스크린샷 렌더러, macOS 패키징
 ```
 
-## 검증 결과(v0.10.1)
+## 검증 결과(v0.11.0)
 
 | 항목 | 결과 |
 | --- | --- |
-| 자동 테스트 | Release와 Debug 모두 **109 / 109 통과**(커밋 메모리 열/정렬, 가로 스크롤, 상단 언어 순환, 트레이 닫기 동작, 트레이 호버 surface/배치, 한국어/영어 카드 렌더링, 업스트림 `MacAndArcTests`, 보조 테이블 드래그/너비 조절, 압축 기록 저장, 쿼리 할당 예산, ChartScroll 위상, 다중 선택 바, 실제 Ctrl/Shift 클릭, 시작 규칙/전역 단축키, 최상위 고정 및 Atom 업데이트 확인 테스트 포함) |
-| 현지화 감사 | 사용된 키 707개 / 사전 867개 / 누락 **0** |
-| `scripts/verify.ps1` | 종료 코드 0; Release 빌드 경고 0 오류 0; 성능 게이트 PASSED; 무헤드 스크린샷 **24장** 모두 `warnings=0, errors=0` |
-| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,182,400바이트(약 13.5MiB)**, 버전 0.10.1.0; SizeOptimized 프로필과 `AwAUI.Arc.Primitives`로 불필요한 Arc 패키지를 제외하고 AwAUI 0.2.19 + macOS 브리지, 다중 선택, 규칙, 전역 단축키, UI/GC 수정, Atom 업데이터를 유지 |
-| GitHub Actions | `main`과 `v0.10.1` CI 모두 성공 |
+| 자동 테스트 | Release와 Debug 모두 **115 / 115 통과**(새 `RenderPerformanceTests` 창 기반 프로세스 테이블·차트 지오메트리 캐시·내비게이션 인디케이터·유휴 ticker 해제, 백그라운드 저전력 샘플링·시작 환경설정 테스트 포함) |
+| 현지화 감사 | 영어/한국어 페이지 렌더링에서 누락 키 **0**(`LocalizationTests`) |
+| `scripts/verify.ps1` | 종료 코드 0; Release 빌드 경고 0 오류 0; 성능 게이트 PASSED(PDH 2.55ms/0B 샘플, 네이티브 9.60ms/112.6B 프로세스, 533개 프로세스); 무헤드 스크린샷 **23장** 모두 `warnings=0, errors=0` |
+| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,330,368바이트(약 13.7MiB)**, 버전 0.11.0.0 |
+| 멀티 플랫폼 릴리스 | `Awam-macos-arm64.zip`, `Awam-macos-x64.zip`(NativeAOT `.app`)와 `Awam-linux-x64.tar.gz`(ubuntu-24.04에서 빌드하고 Xvfb 스모크 테스트를 통과한 NativeAOT 단일 바이너리)를 v0.11.0 릴리스와 함께 배포 |
+| GitHub Actions | `main` CI 성공; `platforms` 워크플로가 세 플랫폼을 빌드 |
 
 ## 로드맵
 
