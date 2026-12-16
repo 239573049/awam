@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Awam.App;
 using Awam.Core;
+using AwAUI.Headless;
 using AwAUI.Platform;
 
 namespace Awam.Tests;
@@ -56,6 +57,15 @@ public class LocalizationTests
                     Assert.NotNull(updateSession.FindById("update-check"));
                     Assert.NotNull(updateSession.FindById("update-allow-toggle"));
                     Assert.Equal(0, updateSession.ErrorCount);
+                }
+                using (var trayStore = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true))
+                {
+                    var trayPlatform = new HeadlessPlatform();
+                    trayStore.AttachPlatform(trayPlatform);
+                    Assert.Single(trayPlatform.TrayIcons.Icons);
+                    Assert.NotNull(trayPlatform.TrayIcons.Icons[0].ToolTip);
+                    Assert.NotNull(trayPlatform.TrayIcons.Icons[0].Menu);
+                    trayStore.Tray?.RefreshState(false);
                 }
                 Assert.Empty(Localizer.MissingKeys);
             }

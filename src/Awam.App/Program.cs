@@ -15,6 +15,8 @@ public static class Program
         bool preferGpu = Array.IndexOf(args, "--software") < 0;
         bool demo = Array.IndexOf(args, "--demo") >= 0;
         bool noHistory = Array.IndexOf(args, "--no-history") >= 0;
+        using var singleInstance = new SingleInstanceGuard("Awam.SingleInstance.v1");
+        if (!singleInstance.IsOwner) return 0;
         var preferences = UserPreferences.Load();
         if (OptionValue(args, "--lang") is { } langText && Localizer.TryParseLanguage(langText, out var language))
         {
@@ -27,12 +29,17 @@ public static class Program
         }
         var store = AwamStore.CreateDefault(demo, primeDemoSnapshot: demo, enablePersistence: !noHistory);
         store.AttachPreferences(preferences);
+        singleInstance.StartListening(() => store.ShowMainWindow());
 
         var builder = AwAppBuilder.Create()
             .UsePlatformDetect()
             .UseGpuRenderer(preferGpu)
             .UseDefaultTextEngine()
-            .ConfigureHost(host => host.UseFluentTheme());
+            .ConfigureHost((host, ctx) =>
+            {
+                host.UseFluentTheme();
+                store.AttachPlatform(ctx.Platform);
+            });
 
         return builder.RunApplication(new AwamDesktopApplication(store), args);
     }
@@ -83,5 +90,11 @@ public sealed class AwamDesktopApplication : Application
                 singleView.MainView = new AwamApp(_store, autoStart: _autoStart);
                 break;
         }
+    }
+
+    public override void OnExit(int exitCode)
+    {
+        _store.Dispose();
+        base.OnExit(exitCode);
     }
 }

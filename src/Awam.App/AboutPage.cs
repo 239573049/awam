@@ -28,7 +28,7 @@ public sealed partial class AboutPage : Component
                     [
                         new Text("Awam · Awa Task Manager") { Class = (ClassValue)"about-title" },
                         new Text(Loc.T("Awam（Awa Task Manager）是一个用 AwAUI 0.2.16 纯 C# code-first 构建的 Windows 任务管理器，也是 Argus（Rust + GPUI Kit）的独立 C# 复刻验证项目。目标是用纯 C# 组件树、标准 CSS 与原生自绘曲线验证 AwAUI 的界面表达力、运行性能与可维护性。")) { Class = (ClassValue)"about-sub" },
-                        new Div { Class = (ClassValue)"pill success", Children = [new Text(Loc.T("v0.6.0 · 真实图标 / 可拖拽列 / 自动更新 / 三语 · 体积裁剪 · MIT"))] },
+                        new Div { Class = (ClassValue)"pill success", Children = [new Text(Loc.T("v0.7.0 · 全量真实图标 / 单实例 / 托盘状态与右键菜单 / 可拖拽列 / 自动更新 · MIT"))] },
                     ],
                 },
             ],
@@ -48,11 +48,12 @@ public sealed partial class AboutPage : Component
                     Loc.T("• 历史：分块惰性环形缓冲、多时间范围查询与降采样、单击曲线回看时刻、最忙进程 Top 5 快照；真实样本按天分片写入本机日志（30 天）并可导出 CSV。"),
                     Loc.T("• 外观与体验：默认浅色主题、无系统边框自绘标题栏（拖动/缩放/最小化/最大化/关闭）、Lucide 与自绘图标、简体中文 / English / 한국어 界面、实时/演示数据源、窗口内快捷键、诊断信息导出、无头预览与真实事件级 UI 测试。"),
                     Loc.T("• 更新与仓库：顶部图标入口打开 GitHub 仓库与软件更新中心；查看发布说明、检查/下载/应用 Awam.exe 更新，支持默认自动更新与允许后续更新（预发布）开关，偏好保存到本机 preferences.txt。"),
+                    Loc.T("• 单实例与托盘：再次启动会唤醒并前置已有窗口；任务栏通知区实时显示 CPU 负载条图标与 CPU/内存/GPU/磁盘/网络 tooltip，右键菜单展示基础性能并支持显示主窗口、暂停或继续采样、打开设置与退出。"),
                 ]),
                 InfoCard(Loc.T("性能设计"), [
                     Loc.T("• 原生优先：NtQuerySystemInformation 读取进程、每核 CPU、专用工作集偏移 8、完整工作集偏移 144、私有提交偏移 200；PDH 读取磁盘、网络与 GPU；GetExtendedTcpTable 读取连接；SCM 与 Restart Manager 直接调用系统 API。"),
                     Loc.T("• 复用缓冲区与上一采样映射，不逐进程调用 WMI、不启动 sc.exe 或 netstat.exe；稳定进程的名称字符串与元数据对象直接复用。"),
-                    Loc.T("• 体积与依赖：仅引用 AwAUI.UI / Themes.Fluent / Desktop.Windows / Icons.Lucide 四个显式包；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json，NativeAOT 单文件约 13.1 MiB。"),
+                    Loc.T("• 体积与依赖：仅引用 AwAUI.UI / Themes.Fluent / Desktop.Windows / Icons.Lucide 四个显式包；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json，NativeAOT 单文件约 13.2 MiB。"),
                     Loc.T("• PDH 将高频核心计数器与 GPU 通配查询拆分，GPU 查询降频到每 4 个采样点一次；可见窗口枚举每 2 个采样点刷新一次；实例名直接从原生 UTF-16 缓冲区解析，不分配字符串，并按 PID 聚合出逐进程 GPU。"),
                     Loc.T("• 历史样本为 28 字节值类型，按 4096 点分块惰性分配；查询用二分定位窗口、单遍平均降采样。"),
                     Loc.T("• 曲线由 DrawingSurface 直接录制 DrawingContext；悬停只触发 InvalidatePaint，不修改 State、不重建组件树。"),
@@ -63,7 +64,7 @@ public sealed partial class AboutPage : Component
                     Loc.T("• CSS Flex + Grid 足以复刻 Argus 风格的顶部概览卡、可排序表格、右侧详情栏与底部状态栏。"),
                     Loc.T("• DrawingSurface 原生自绘折线与渐变面积接入成本低，悬停十字线无需每帧 VDOM 重建。"),
                     Loc.T("• 需要留意的点：DrawingSurface 在弹性布局中应使用确定高度；无手写 Props 胶水时优先通过 Context + 纯投影方法拆分组件。"),
-                    Loc.T("• 当前未覆盖：内核温度/功耗传感器、MFT 全局文件枚举、启动文件夹/计划任务、托盘/系统级全局热键、多选批量操作、安装器；这些是后续迭代项。"),
+                    Loc.T("• 当前未覆盖：内核温度/功耗传感器、MFT 全局文件枚举、启动文件夹/计划任务、系统级全局热键、多选批量操作、安装器；这些是后续迭代项。"),
                 ]),
                 InfoCard(Loc.T("Argus 复刻验证声明"), [
                     Loc.T("• Argus 是 Ray-lea 使用 Rust 与 GPUI Kit 开发的现代 Windows 任务管理器（AGPL-3.0-or-later）：https://github.com/Ray-lea/Argus"),

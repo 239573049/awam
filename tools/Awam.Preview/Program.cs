@@ -41,10 +41,10 @@ public static class Program
         if (Has("--update"))
         {
             store.AvailableUpdate.Value = new UpdateRelease(
-                "v0.6.0", "Awam v0.6.0",
-                "- App icon from the provided green pulse PNG\n- Real process icons and draggable/resizable table columns\n- Repository + update icon entries with changelog, auto-update and future-update settings\n- Optimized sampler and trimmed NativeAOT publish",
-                "https://github.com/mrsealhh/awam/releases/tag/v0.6.0", "2026-12-16T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.6.0/Awam.exe", "Awam.exe", 13000000);
+                "v0.7.0", "Awam v0.7.0",
+                "- Real executable icons resolved for all processes on a cached background worker\n- Single-instance launch restores and focuses the existing window\n- Taskbar tray status icon, tooltip and right-click performance menu\n- Cropped full-bleed app icon and draggable/resizable columns",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.7.0", "2026-12-16T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.7.0/Awam.exe", "Awam.exe", 13891584);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;

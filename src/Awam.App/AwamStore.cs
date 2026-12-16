@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Awam.Core;
 using AwAUI.Platform;
+using AwAUI.Threading;
 using AwAUI.UI;
 
 namespace Awam.App;
@@ -46,6 +47,12 @@ public sealed class AwamStore : IDisposable
     int _noticeVersion;
     bool _running;
     bool _disposed;
+    bool _platformAttached;
+    bool _pendingShowWindow;
+    bool _exitRequestedByTray;
+    int _iconRefreshQueued;
+    IDispatcher? _dispatcher;
+    TrayStatus? _tray;
     LeakFinding? _demoLeak;
 
     public AwamStore(MonitorEngine engine, HardwareInfo hardware, bool primeSnapshot = false, HistoryJournal? journal = null)
@@ -63,6 +70,101 @@ public sealed class AwamStore : IDisposable
         if (initial.IsDemo) _demoLeak = BuildDemoLeak(initial);
         Snapshot = new State<MonitorSnapshot>(initial);
         engine.SnapshotProduced += OnEngineSnapshot;
+        ProcessIcons.OnResolved = ScheduleIconRefresh;
+    }
+
+    /// <summary>Wires the desktop platform's tray icon service and UI dispatcher once the host window is ready.</summary>
+    public void AttachPlatform(PlatformBackend platform)
+    {
+        if (_platformAttached || _disposed) return;
+        _platformAttached = true;
+        _dispatcher = platform.Dispatcher;
+        try
+        {
+            if (platform.GetService<TrayIconProvider>() is { } provider)
+            {
+                _tray = new TrayStatus(this, platform);
+                _tray.Update(Snapshot.Peek());
+                _tray.RefreshState(Paused.Peek());
+            }
+        }
+        catch
+        {
+            _tray?.Dispose();
+            _tray = null;
+        }
+        if (_pendingShowWindow)
+        {
+            _pendingShowWindow = false;
+            ShowMainWindow();
+        }
+    }
+
+    public TrayStatus? Tray => _tray;
+    public int ShowWindowRequests { get; private set; }
+    public bool ExitRequestedByTray => _exitRequestedByTray;
+
+    /// <summary>Restores, activates and brings the main window to the foreground (tray click / second launch).</summary>
+    public void ShowMainWindow()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(ShowMainWindow);
+            return;
+        }
+        if (_dispatcher is null && HostWindow is not null)
+        {
+            _pendingShowWindow = true;
+            return;
+        }
+        ShowWindowRequests++;
+        try
+        {
+            if (HostWindow is { IsClosed: false } window) window.BringToFront();
+        }
+        catch
+        {
+            // Window may be in the middle of closing.
+        }
+    }
+
+    public void ShowSettingsFromTray()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(ShowSettingsFromTray);
+            return;
+        }
+        Page.Value = AwamPage.Settings;
+        ContextMenu.Value = null;
+        if (UpdateDialogOpen.Peek()) UpdateDialogOpen.Value = false;
+        ShowMainWindow();
+    }
+
+    public void ExitFromTray()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(ExitFromTray);
+            return;
+        }
+        _exitRequestedByTray = true;
+        try { Application.Current?.Lifetime?.Shutdown(0); } catch { }
+    }
+
+    void ScheduleIconRefresh()
+    {
+        if (_disposed) return;
+        if (Interlocked.Exchange(ref _iconRefreshQueued, 1) == 1) return;
+        _ = Task.Delay(110).ContinueWith(_ =>
+        {
+            Interlocked.Exchange(ref _iconRefreshQueued, 0);
+            if (_disposed) return;
+            LayoutVersion.Update(v => v + 1);
+        });
     }
 
     public HistoryJournal? Journal => _journal;
@@ -103,7 +205,7 @@ public sealed class AwamStore : IDisposable
     public State<PendingAction?> Pending { get; } = new((PendingAction?)null);
     public State<ContextMenuRequest?> ContextMenu { get; } = new((ContextMenuRequest?)null);
     public State<bool> ContextPriorityOpen { get; } = new(false);
-    public const string AppVersion = "0.6.0";
+    public const string AppVersion = "0.7.0";
     public State<bool> IsMaximized { get; } = new(false);
     public State<ProcessTableLayout> TableLayout { get; } = new(ProcessTableLayout.Default);
     public State<UpdateRelease?> AvailableUpdate { get; } = new((UpdateRelease?)null);
@@ -229,6 +331,7 @@ public sealed class AwamStore : IDisposable
         SavePreferences();
         ContextMenu.Value = null;
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
+        _tray?.RefreshState(Paused.Peek());
         Notify(Loc.F("界面语言已切换为 {0}。", Localizer.LanguageName(language)), NoticeKind.Success);
     }
 
@@ -277,6 +380,7 @@ public sealed class AwamStore : IDisposable
         }
         Snapshot.Value = snapshot;
         _journal?.Enqueue(snapshot);
+        _tray?.Update(snapshot);
     }
 
     static LeakFinding? BuildDemoLeak(MonitorSnapshot snapshot)
@@ -351,6 +455,7 @@ public sealed class AwamStore : IDisposable
     {
         Paused.Value = paused;
         Engine.IsPaused = paused;
+        _tray?.RefreshState(paused);
         Notify(paused ? Loc.T("已暂停采样，界面保留最后一帧数据。") : Loc.T("已恢复采样。"), NoticeKind.Info);
     }
 
@@ -422,6 +527,7 @@ public sealed class AwamStore : IDisposable
             }
             SelectedPid.Value = 0;
             LayoutVersion.Value = LayoutVersion.Peek() + 1;
+            _tray?.Update(Snapshot.Peek());
             if (wasRunning)
             {
                 _running = true;
@@ -634,6 +740,7 @@ public sealed class AwamStore : IDisposable
         ContextMenu.Value = null;
         TableLayout.Value = ProcessTableLayout.Default;
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
+        _tray?.RefreshState(Paused.Peek());
         Notify(Loc.T("已恢复默认界面偏好：简体中文、浅色主题、1 秒采样、按应用分组、名称升序。"), NoticeKind.Success);
     }
 
@@ -1027,6 +1134,8 @@ public sealed class AwamStore : IDisposable
             _journal?.Flush();
             Engine.Dispose();
         }
+        _tray?.Dispose();
+        _tray = null;
         _journal?.Dispose();
         _noticeTimer?.Dispose();
         _noticeTimer = null;

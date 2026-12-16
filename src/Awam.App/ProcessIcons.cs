@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Awam.Core;
 using AwAUI;
@@ -11,9 +12,10 @@ using AwAUI.UI;
 namespace Awam.App;
 
 /// <summary>
-/// Resolves process icons. Live applications use the real executable icon via SHGetFileInfo + DrawIconEx into a
-/// 32x32 DIB (cached by path); demo/background/system processes use a curated vector glyph so tables never show
-/// filename initials as fake icons.
+/// Resolves process icons the way Argus does: executable path -> cached real icon, resolved on a low-priority
+/// background worker so shell metadata lookups never block sampling or UI frames. Live rows for every category
+/// use the real exe icon (deduplicated by path); demo rows and protected/inaccessible executables fall back to
+/// curated semantic vector glyphs, never filename initials.
 /// </summary>
 public static class ProcessIcons
 {
@@ -21,6 +23,7 @@ public static class ProcessIcons
     const uint ShgfiLargeIcon = 0;
     const uint DiNormal = 0x0003;
     const int IconSize = 32;
+    const uint CoInitApartmentThreaded = 0x2;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct ShFileInfo
@@ -51,6 +54,12 @@ public static class ProcessIcons
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr SHGetFileInfoW(string pszPath, uint dwFileAttributes, out ShFileInfo psfi, uint cbFileInfo, uint uFlags);
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern int SHDefExtractIconW(string pszIconFile, int iIndex, uint uFlags, out IntPtr phiconLarge, IntPtr phiconSmall, uint nIconSize);
+
+    [DllImport("ole32.dll")]
+    static extern int CoInitializeEx(IntPtr pvReserved, uint dwCoInit);
+
     [DllImport("user32.dll")]
     static extern bool DestroyIcon(IntPtr hIcon);
 
@@ -78,12 +87,26 @@ public static class ProcessIcons
     [DllImport("gdi32.dll")]
     static extern IntPtr CreateDIBSection(IntPtr hdc, ref BitmapInfoHeader pbmi, uint usage, out IntPtr ppvBits, IntPtr hSection, uint offset);
 
+    readonly record struct IconRequest(int Pid, long CreateTime);
+
     static readonly ConcurrentDictionary<(int Pid, long CreateTime), string> s_paths = new();
     static readonly ConcurrentDictionary<string, ImageSource?> s_images = new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<(int Pid, long CreateTime), byte> s_pending = new();
+    static readonly ConcurrentQueue<IconRequest> s_queue = new();
+    static readonly SemaphoreSlim s_signal = new(0);
+    static Action? s_onResolved;
+    static int s_workerStarted;
+
+    /// <summary>Invoked (from the icon worker) after one or more live icons became available; the store coalesces a UI refresh.</summary>
+    public static Action? OnResolved
+    {
+        get => Volatile.Read(ref s_onResolved);
+        set => Volatile.Write(ref s_onResolved, value);
+    }
 
     public static Node Node(ProcessInfo process, bool demo, int box = 23, int glyph = 12)
     {
-        if (!demo && process.Category == ProcessCategory.Application && TryGetLiveImage(process, out var source))
+        if (!demo && TryGetLiveImage(process, out var source))
         {
             return new Div
             {
@@ -91,7 +114,7 @@ public static class ProcessIcons
                 Style = $"width:{box}px;height:{box}px;",
                 Children =
                 [
-                    new Image { Source = source, Width = Math.Max(12, box - 3), Height = Math.Max(12, box - 3), Alt = process.FriendlyName },
+                    new Image { Source = source, Width = box, Height = box, Alt = process.FriendlyName },
                 ],
             };
         }
@@ -104,26 +127,102 @@ public static class ProcessIcons
         };
     }
 
+    /// <summary>Returns the cached real icon for a process, or schedules background resolution and returns false.</summary>
     public static bool TryGetLiveImage(ProcessInfo process, out ImageSource source)
     {
         source = null!;
-        string path = s_paths.GetOrAdd((process.Pid, process.CreateTime100ns), static key => ProcessActions.TryGetPath(key.Pid) ?? string.Empty);
+        var key = (process.Pid, process.CreateTime100ns);
+        if (!s_paths.TryGetValue(key, out string? path))
+        {
+            RequestIcon(key);
+            return false;
+        }
         if (string.IsNullOrEmpty(path)) return false;
-        var image = s_images.GetOrAdd(path, static p => ExtractImage(p));
-        if (image is null) return false;
-        source = image;
-        return true;
+        if (s_images.TryGetValue(path, out var image) && image is not null)
+        {
+            source = image;
+            return true;
+        }
+        return false;
+    }
+
+    static void RequestIcon((int Pid, long CreateTime) key)
+    {
+        if (s_paths.ContainsKey(key)) return;
+        if (!s_pending.TryAdd(key, 0)) return;
+        // Keep the cache bounded during long sessions with heavy process churn.
+        if (s_paths.Count > 4096) s_paths.Clear();
+        s_queue.Enqueue(new IconRequest(key.Pid, key.CreateTime));
+        if (Interlocked.CompareExchange(ref s_workerStarted, 1, 0) == 0)
+        {
+            var thread = new Thread(WorkerLoop)
+            {
+                IsBackground = true,
+                Name = "Awam.ProcessIcons",
+                Priority = ThreadPriority.BelowNormal,
+            };
+            thread.Start();
+        }
+        s_signal.Release();
+    }
+
+    static void WorkerLoop()
+    {
+        try { CoInitializeEx(IntPtr.Zero, CoInitApartmentThreaded); } catch { }
+        while (true)
+        {
+            s_signal.Wait();
+            bool notify = false;
+            while (s_queue.TryDequeue(out var request))
+            {
+                var key = (request.Pid, request.CreateTime);
+                try
+                {
+                    string path = ProcessActions.TryGetPath(request.Pid) ?? string.Empty;
+                    ImageSource? image = null;
+                    if (path.Length > 0 && !s_images.TryGetValue(path, out image))
+                    {
+                        image = ExtractImage(path);
+                        s_images[path] = image;
+                    }
+                    if (string.IsNullOrEmpty(path)) image = null;
+                    s_paths[key] = path;
+                    if (image is not null) notify = true;
+                }
+                catch
+                {
+                    s_paths[key] = string.Empty;
+                }
+                finally
+                {
+                    s_pending.TryRemove(key, out _);
+                }
+            }
+            if (notify)
+            {
+                try { OnResolved?.Invoke(); } catch { }
+            }
+        }
     }
 
     static ImageSource? ExtractImage(string path)
     {
         try
         {
+            IntPtr hIcon = IntPtr.Zero;
             var info = new ShFileInfo();
             IntPtr result = SHGetFileInfoW(path, 0, out info, (uint)Marshal.SizeOf<ShFileInfo>(), ShgfiIcon | ShgfiLargeIcon);
-            if (result == IntPtr.Zero || info.hIcon == IntPtr.Zero) return null;
-            try { return IconToImageSource(info.hIcon); }
-            finally { DestroyIcon(info.hIcon); }
+            if (result != IntPtr.Zero && info.hIcon != IntPtr.Zero)
+            {
+                hIcon = info.hIcon;
+            }
+            else
+            {
+                int hr = SHDefExtractIconW(path, 0, 0, out hIcon, IntPtr.Zero, IconSize);
+                if (hr != 0 || hIcon == IntPtr.Zero) return null;
+            }
+            try { return IconToImageSource(hIcon); }
+            finally { DestroyIcon(hIcon); }
         }
         catch
         {
