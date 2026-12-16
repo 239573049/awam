@@ -27,8 +27,8 @@ public sealed partial class AboutPage : Component
                     Children =
                     [
                         new Text("Awam · Awa Task Manager") { Class = (ClassValue)"about-title" },
-                        new Text(Loc.T("Awam（Awa Task Manager）是一个用 AwAUI 0.2.16 纯 C# code-first 构建的 Windows 任务管理器，也是 Argus（Rust + GPUI Kit）的独立 C# 复刻验证项目。目标是用纯 C# 组件树、标准 CSS 与原生自绘曲线验证 AwAUI 的界面表达力、运行性能与可维护性。")) { Class = (ClassValue)"about-sub" },
-                        new Div { Class = (ClassValue)"pill success", Children = [new Text(Loc.T("v0.7.0 · 全量真实图标 / 单实例 / 托盘状态与右键菜单 / 可拖拽列 / 自动更新 · MIT"))] },
+                        new Text(Loc.T("Awam 是本机任务管理器，使用 AwAUI 和 Arc 构建。")) { Class = (ClassValue)"about-sub" },
+                        new Div { Class = (ClassValue)"pill success", Children = [new Text("v" + AwamStore.AppVersion + " · AwAUI 0.2.18 · Arc 0.1.9")] },
                     ],
                 },
             ],
@@ -37,7 +37,11 @@ public sealed partial class AboutPage : Component
         scroll.Children.Add(new Div
         {
             Class = (ClassValue)"about-grid",
-            Children =
+            Children = OperatingSystem.IsMacOS() ?
+            [
+                InfoCard("macOS · Mach / libproc", [Loc.T("实时模式采集本机进程和性能。演示模式使用合成数据，切换数据源会重置历史缓冲区。"), Loc.T("内存列采用物理内存占用量，无法读取时使用常驻内存。磁盘速率为可见进程的读写合计。"), Loc.T("当前账户可能无法读取其他用户或系统进程的全部指标。")]),
+                InfoCard(Loc.T("隐私与权限"), [Loc.T("历史记录仅保存在本机，可用 --no-history 关闭。CSV 和诊断报告由你选择保存位置。"), Loc.T("仅列出当前会话的 launchd 服务。未运行的服务可能会按需启动。"), Loc.T("显示用户和本机的 LaunchAgents 与 LaunchDaemons 配置文件。文件存在不代表已启用。")]),
+            ] :
             [
                 InfoCard(Loc.T("已实现范围"), [
                     Loc.T("• 进程：按应用聚合（父行显示所有子进程的专用工作集/提交内存合计并按真实应用大小排序，可折叠）、进程树、平铺列表；搜索、列排序（含 GPU）；真实应用图标与自绘矢量图标；可拖动表头调整列顺序、拖动右缘调整列宽；逐进程 GPU；右键菜单（结束全部、优先级、效率模式、复制、打开文件位置）；EcoQoS 效率模式。"),
@@ -60,7 +64,7 @@ public sealed partial class AboutPage : Component
                     Loc.T("• 根组件仅订阅页面、主题与弹窗等结构状态；1 Hz 采样不会重建 Shell。"),
                 ]),
                 InfoCard(Loc.T("AwAUI 验证结论"), [
-                    Loc.T("• 纯 C# Component.Build() 在 0.2.16 上可以独立完成完整桌面应用，无需 XAML 或 .awaui 标记文件。"),
+                    Loc.T("• 纯 C# Component.Build() 在 0.2.18 上可以独立完成完整桌面应用，无需 XAML 或 .awaui 标记文件。"),
                     Loc.T("• CSS Flex + Grid 足以复刻 Argus 风格的顶部概览卡、可排序表格、右侧详情栏与底部状态栏。"),
                     Loc.T("• DrawingSurface 原生自绘折线与渐变面积接入成本低，悬停十字线无需每帧 VDOM 重建。"),
                     Loc.T("• 需要留意的点：DrawingSurface 在弹性布局中应使用确定高度；无手写 Props 胶水时优先通过 Context + 纯投影方法拆分组件。"),
@@ -72,7 +76,7 @@ public sealed partial class AboutPage : Component
                     Loc.T("• Awam 不是 Argus 官方项目；“Argus”名称与链接仅用于说明复刻对象与致谢。"),
                 ]),
                 InfoCard(Loc.T("构建信息"), [
-                    Loc.T("• 界面框架：AwAUI 0.2.16 · 纯 C# code-first · 自绘 DrawingSurface"),
+                    Loc.T("• 界面框架：AwAUI 0.2.18 · 纯 C# code-first · 自绘 DrawingSurface"),
                     Loc.T("• 目标框架：.NET 10 · net10.0-windows · C# 最新语言版本"),
                     Loc.T("• 渲染：AwAUI Desktop GPU（Direct3D 11）优先，支持 --software 强制软件渲染；主窗口 WindowDecorations.None 自绘标题栏与边缘缩放"),
                     Loc.T("• 数据源：Windows 原生采样器 + 可切换的确定性演示采样器（演示泄漏标记会明确标注为模拟）"),
