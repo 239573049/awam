@@ -8,28 +8,40 @@ namespace Awam.App;
 
 public sealed partial class PerformancePage : Component
 {
-    const int ChartBuckets = 180;
     readonly State<int> _selectedCore = new(-1);
     readonly State<int> _columns = new(5);
     readonly Ref<Element> _grid = new();
-    int _count;
+    // The grid and the CPU overview are mutually exclusive. Share an 8 MiB budget.
+    const int CpuPlotBytes = 8 << 20;
+    ChartPaintCache[] _plots = [];
+    readonly ChartPaintCache _total = new(CpuPlotBytes);
+
+    void SetPlotCount(int count)
+    {
+        if (_plots.Length == count) return;
+        foreach (var plot in _plots) plot.Dispose();
+        _plots = count == 0 ? [] : new ChartPaintCache[count];
+        for (int i = 0; i < count; i++) _plots[i] = new ChartPaintCache(CpuPlotBytes / count);
+    }
     Action? _measure;
 
     void MeasureGrid()
     {
-        if (_grid.Current is not { IsAttached: true } grid || _count == 0) return;
+        if (_grid.Current is not { IsAttached: true } grid || _plots.Length == 0) return;
         var width = grid.BoundingRect.Width;
         if (width <= 0) return;
         // Balance the last row without exceeding the available tile width.
         int capacity = Math.Clamp((int)((width + 8) / 132), 1, 10);
-        int rows = (_count + capacity - 1) / capacity;
-        int columns = (_count + rows - 1) / rows;
+        int rows = (_plots.Length + capacity - 1) / capacity;
+        int columns = (_plots.Length + rows - 1) / rows;
         if (_columns.Peek() != columns) _columns.Value = columns;
     }
     ChartMotionTicker? _ticker;
 
     protected override void OnUnmount()
     {
+        SetPlotCount(0);
+        _total.Dispose();
         _ticker?.Dispose();
         _ticker = null;
         base.OnUnmount();
@@ -41,11 +53,11 @@ public sealed partial class PerformancePage : Component
         var snap = store.Snapshot.Value;
         int device = Math.Clamp(store.PerformanceDevice.Value, 1, 5);
         var palette = store.IsLight.Value ? ChartPalette.Light : ChartPalette.Dark;
-        var frame = store.History.Query(TimeSpan.FromSeconds(60), ChartBuckets);
+        var frame = store.History.LiveMinute();
         var ticker = _ticker ??= new ChartMotionTicker(() => store.IsWindowVisibleForAnimation);
-        ticker.Active = !snap.IsEmpty && !store.Paused.Peek();
-        ticker.Begin(Root);
-        var scroll = new ChartScroll(frame.EndMs, 60_000, store.IntervalMs.Peek(), ticker.Active);
+        ticker.Active = !snap.IsEmpty && !store.Paused.Value && !store.ReduceMotion.Value;
+        var scroll = new ChartScroll(frame.EndMs, 60_000, store.IntervalMs.Value, ticker.Active) { SampleTimes = frame.SampleTimes };
+        ticker.Begin(Root, scroll);
 
         return new Div
         {
@@ -102,8 +114,8 @@ public sealed partial class PerformancePage : Component
             var thumb = new DrawingSurface
             {
                 Class = (ClassValue)"rail-thumb-chart",
-                Ref = ticker.Track(),
-                Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, max, palette.Grid, palette.GridStrong, scroll.Fraction(), cache),
+                Ref = empty ? null : ticker.TrackSparkline(series, max),
+                Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, max, palette.Grid, palette.GridStrong, scroll.Fraction(), cache, scroll),
             };
             railChildren.Add(new Button
             {
@@ -133,6 +145,8 @@ public sealed partial class PerformancePage : Component
     Node BuildDetail(AwamStore store, MonitorSnapshot snap, HistoryFrame frame, int device, ChartPalette palette, ChartMotionTicker ticker, ChartScroll scroll)
     {
         bool empty = snap.IsEmpty;
+        if (empty || device != 1) SetPlotCount(0);
+        if (empty || device != 1 || store.PerformanceShowCores.Value || !ticker.Active) _total.Raster?.ReleaseBuffer();
         if (empty)
         {
             return new Div
@@ -184,9 +198,11 @@ public sealed partial class PerformancePage : Component
                         new Text(Loc.T(hardware.CpuName)) { Class = (ClassValue)"perf-model" },
                     ],
                 });
-                if (showCores && coreCount > 0 && !single)
+                if (showCores && coreCount > 0)
+                    scroll = scroll with { SampleTimes = store.CoreHistory.GetSampleTimes() };
+                SetPlotCount(showCores && !single ? coreCount : 0);
+                if (_plots.Length > 0)
                 {
-                    _count = coreCount;
                     int columns = Math.Min(coreCount, _columns.Value);
                     Root?.RequestAfterLayout(_measure ??= MeasureGrid);
                     var grid = new Div { Class = (ClassValue)"cores-grid", Ref = _grid, Style = CoreGridStyle(columns) };
@@ -194,12 +210,13 @@ public sealed partial class PerformancePage : Component
                     {
                         int coreIndex = i;
                         var series = store.CoreHistory.GetSeries(coreIndex);
-                        var coreCache = new ChartPaintCache();
+                        var plot = _plots[coreIndex];
                         var coreChart = new DrawingSurface
                         {
                             Class = (ClassValue)"core-spark",
-                            Ref = ticker.Track(),
-                            Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, series, palette.Cpu, 100f, palette.Grid, palette.GridStrong, scroll.Fraction(), coreCache),
+                            Ref = ticker.TrackSparkline(series, 100f),
+                            Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, series, palette.Cpu, 100f,
+                                palette.Grid, palette.GridStrong, scroll.Fraction(), plot, scroll, ctx.Scale),
                         };
                         grid.Children.Add(new Div
                         {
@@ -228,7 +245,8 @@ public sealed partial class PerformancePage : Component
                     card.Children.Add(new Div
                     {
                         Class = (ClassValue)"perf-chart-wrap",
-                        Children = [ChartRenderer.InteractiveChart([new ChartSeries(title, single ? store.CoreHistory.GetSeries(selected) : frame.Cpu, palette.Cpu)], 100f, palette, strokeWidth: 2f, grid: true, smooth: true, endDots: true, className: "chart-main chart-h240", ticker: ticker, scroll: scroll)],
+                        Children = [ChartRenderer.InteractiveChart([new ChartSeries(title, single ? store.CoreHistory.GetSeries(selected) : frame.Cpu, palette.Cpu)], 100f, palette, strokeWidth: 2f, grid: true, smooth: true, endDots: true, className: "chart-main chart-h240", ticker: ticker, scroll: scroll,
+                            cache: single ? null : _total)],
                     });
                 }
                 card.Children.Add(StatsBlock(

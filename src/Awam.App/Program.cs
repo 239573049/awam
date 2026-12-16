@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Awam.Core;
 using AwAUI;
 using AwAUI.Desktop;
+using AwAUI.Graphics;
 using AwAUI.Platform;
 using AwAUI.Themes.Fluent;
 using AwAUI.UI;
@@ -13,9 +14,11 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        // Software rendering is the default: it enables Windows ClearType LCD glyphs on the main window and uses
-        // substantially less resident memory than the D3D11 path for this mostly-text UI. --gpu opts into D3D11.
-        bool preferGpu = Array.IndexOf(args, "--gpu") >= 0 && Array.IndexOf(args, "--software") < 0;
+        // Apple Silicon uses Metal for animated charts. Keep ClearType and the low-memory
+        // software backend on Windows; an explicit --software wins on every platform.
+        bool appleSilicon = OperatingSystem.IsMacOS() &&
+            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
+        bool preferGpu = (appleSilicon || Array.IndexOf(args, "--gpu") >= 0) && Array.IndexOf(args, "--software") < 0;
         bool demo = Array.IndexOf(args, "--demo") >= 0;
         bool noHistory = Array.IndexOf(args, "--no-history") >= 0;
         using var singleInstance = new SingleInstanceGuard("Awam.SingleInstance.v1");
@@ -37,28 +40,42 @@ public static class Program
         var builder = AwAppBuilder.Create().UsePlatformDetect();
         if (preferGpu) builder.UseGpuRenderer(true); else builder.UseSoftwareRenderer();
         var hosts = new List<UIHost>(2);
+        RenderBackend? mainRenderer = null;
         builder
             // Bounded render caches for a long-running, mostly-text monitor (AwAUI perf guide §8): the GPU budget
-            // only applies with --gpu; glyph/raster limits keep CJK + process-icon caches from growing unbounded.
+            // is separate from the glyph and image caches used by software rendering.
             .UseRenderCacheOptions(static cache =>
             {
                 cache.MaxGpuResourceBytes = 32L << 20;
-                cache.MaxRasterImageCacheBytes = 16L << 20;
-                cache.MaxGlyphCacheBytes = 6L << 20;
+                cache.MaxRasterImageCacheBytes = 8L << 20;
+                cache.MaxGlyphCacheBytes = 4L << 20;
             })
             .UseDefaultTextEngine().ConfigureHost((host, ctx) =>
             {
                 host.UseFluentTheme();
                 ArcDesign.Attach(host.Root, store);
                 store.AttachPlatform(ctx.Platform);
-                if (store.StartHidden.Peek()) ctx.Platform.Dispatcher.Post(store.ApplyStartupVisibility);
                 hosts.Add(host);
+                host.Closed += closed => hosts.Remove(closed);
+                if (host.TopLevel is { } window && window == store.HostWindow)
+                {
+                    mainRenderer = ctx.Renderer;
+                    if (store.StartHidden.Peek()) ctx.Platform.Dispatcher.Post(store.ApplyStartupVisibility);
+                }
             });
         store.TrimRenderMemory = aggressive =>
         {
             for (int i = 0; i < hosts.Count; i++)
             {
-                try { hosts[i].TrimMemory(aggressive); } catch { /* host may be closing */ }
+                var host = hosts[i];
+                try
+                {
+                    host.TrimMemory(aggressive);
+                    if (aggressive && OperatingSystem.IsMacOS() && host.TopLevel == store.HostWindow &&
+                        mainRenderer is not null && (mainRenderer.Capabilities & BackendCapabilities.Gpu) != 0)
+                        MacMetalMemory.ReleaseSpareDrawable(host);
+                }
+                catch { /* host may be closing */ }
             }
         };
 
@@ -109,8 +126,10 @@ public sealed class AwamDesktopApplication : Application
                 _cardHost = new TrayCardHost(_store);
                 _store.AttachTrayCardHost(_cardHost);
                 _store.IsMaximized.Value = window.WindowState == WindowState.Maximized;
+                window.Opened += w => MacWindowCorners.Apply(w, MacWindowCorners.MainWindowRadius);
                 window.StateChanged += w =>
                 {
+                    MacWindowCorners.Apply(w, MacWindowCorners.MainWindowRadius);
                     _store.IsMaximized.Value = w.WindowState == WindowState.Maximized;
                     _store.SetMainWindowBackground(!w.IsVisible || w.WindowState == WindowState.Minimized);
                     // Minimized: charts stop and render caches are released; restored: chart tickers resume.

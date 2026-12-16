@@ -12,6 +12,7 @@ public sealed partial class AwamApp : Component
 {
     readonly AwamStore _store;
     readonly bool _autoStart;
+    AwamPage? _transitionPage;
     readonly Ref<Element> _rootRef = new();
 
     public AwamApp() : this(AwamStore.CreateDefault(false), autoStart: true)
@@ -48,6 +49,10 @@ public sealed partial class AwamApp : Component
     protected override Node Build()
     {
         var page = _store.Page.Value;
+        // Avoid a full-window opacity layer on first presentation. Keep transitions for navigation.
+        _transitionPage ??= page;
+        bool pageChanged = _transitionPage != page;
+        _transitionPage = page;
         bool light = _store.IsLight.Value;
         bool animate = !_store.ReduceMotion.Value && AwA.Arc.ArcThemeManager.MotionLevel == AwA.Arc.ArcMotionLevel.Full;
         bool hasModal = _store.Pending.Value is not null;
@@ -77,7 +82,7 @@ public sealed partial class AwamApp : Component
         {
             new TitleBarView(),
             new NavView(),
-            new Div { Key = page.ToString(), Class = (ClassValue)(animate ? "main page-enter" : "main"), Children = [body] },
+            new Div { Key = page.ToString(), Class = (ClassValue)(animate && pageChanged ? "main page-enter" : "main"), Children = [body] },
             new FooterView(),
             ResizeEdge(_store, "re-n", WindowResizeEdge.North),
             ResizeEdge(_store, "re-s", WindowResizeEdge.South),
@@ -521,7 +526,6 @@ public sealed partial class HeaderMenuOverlay : Component
 /// <summary>Five overview cards with hand-drawn sparklines. Rebuilds at the sampling cadence (1 Hz by default), never per frame.</summary>
 public sealed partial class OverviewStrip : Component
 {
-    const int SparkBuckets = 52;
     ChartMotionTicker? _ticker;
 
     protected override void OnUnmount()
@@ -537,13 +541,13 @@ public sealed partial class OverviewStrip : Component
         var snap = store.Snapshot.Value;
         bool light = store.IsLight.Value;
         var palette = light ? ChartPalette.Light : ChartPalette.Dark;
-        var frame = store.History.Query(TimeSpan.FromSeconds(60), SparkBuckets);
+        var frame = store.History.LiveMinute();
         var hardware = store.Hardware;
         bool empty = snap.IsEmpty;
         var ticker = _ticker ??= new ChartMotionTicker(() => store.IsWindowVisibleForAnimation);
-        ticker.Active = !empty && !store.Paused.Peek();
-        ticker.Begin(Root);
-        var scroll = new ChartScroll(frame.EndMs, 60_000, store.IntervalMs.Peek(), ticker.Active);
+        ticker.Active = !empty && !store.Paused.Value && !store.ReduceMotion.Value;
+        var scroll = new ChartScroll(frame.EndMs, 60_000, store.IntervalMs.Value, ticker.Active) { SampleTimes = frame.SampleTimes };
+        ticker.Begin(Root, scroll);
 
         Node cpu = Card("cpu", "CPU", 1, store,
             empty ? "—" : Formatting.StatPercent(snap.CpuPercent), empty ? "" : "%",
@@ -584,7 +588,7 @@ public sealed partial class OverviewStrip : Component
         var chart = new DrawingSurface
         {
             Class = (AwAUI.UI.ClassValue)"sparkline",
-            Ref = ticker.Track(),
+            Ref = empty ? null : ticker.TrackSparkline(series, yMax),
             Draw = ctx => ChartRenderer.DrawSparkline(
                 ctx.DrawingContext,
                 ctx.ContentBox,
@@ -593,8 +597,7 @@ public sealed partial class OverviewStrip : Component
                 yMax,
                 palette.Grid,
                 palette.GridStrong,
-                scroll.Fraction(),
-                cache),
+                scroll.Fraction(), cache, scroll),
         };
 
         var card = new Div
