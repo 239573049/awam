@@ -9,6 +9,23 @@ namespace Awam.App;
 public sealed partial class PerformancePage : Component
 {
     const int ChartBuckets = 180;
+    readonly State<int> _selectedCore = new(-1);
+    readonly State<int> _columns = new(5);
+    readonly Ref<Element> _grid = new();
+    int _count;
+    Action? _measure;
+
+    void MeasureGrid()
+    {
+        if (_grid.Current is not { IsAttached: true } grid || _count == 0) return;
+        var width = grid.BoundingRect.Width;
+        if (width <= 0) return;
+        // Balance the last row without exceeding the available tile width.
+        int capacity = Math.Clamp((int)((width + 8) / 132), 1, 10);
+        int rows = (_count + capacity - 1) / capacity;
+        int columns = (_count + rows - 1) / rows;
+        if (_columns.Peek() != columns) _columns.Value = columns;
+    }
     ChartMotionTicker? _ticker;
 
     protected override void OnUnmount()
@@ -113,7 +130,7 @@ public sealed partial class PerformancePage : Component
 
     static string RailKind(int index) => index switch { 1 => "cpu", 2 => "memory", 3 => "disk", 4 => "net", _ => "gpu" };
 
-    static Node BuildDetail(AwamStore store, MonitorSnapshot snap, HistoryFrame frame, int device, ChartPalette palette, ChartMotionTicker ticker, ChartScroll scroll)
+    Node BuildDetail(AwamStore store, MonitorSnapshot snap, HistoryFrame frame, int device, ChartPalette palette, ChartMotionTicker ticker, ChartScroll scroll)
     {
         bool empty = snap.IsEmpty;
         if (empty)
@@ -144,19 +161,22 @@ public sealed partial class PerformancePage : Component
             {
                 bool showCores = store.PerformanceShowCores.Value;
                 int coreCount = Math.Min(snap.CpuPerCore.Length, 64);
+                int selected = _selectedCore.Value;
+                bool single = showCores && selected >= 0 && selected < coreCount;
+                string title = single ? Loc.F("核心 {0}", selected) : "CPU";
                 var card = new Div { Class = (ClassValue)"card perf-card perf-device" };
                 card.Children.Add(new Div
                 {
                     Class = (ClassValue)"perf-title-row",
                     Children =
                     [
-                        new Text("CPU") { Class = (ClassValue)"perf-device-title" },
+                        new Text(title) { Class = (ClassValue)"perf-device-title" },
                         new Div
                         {
                             Class = (ClassValue)"seg",
                             Children =
                             [
-                                Ui.Button("perf-cpu-cores", Loc.T("每个核心"), _ => store.PerformanceShowCores.Value = true, showCores ? "seg-btn is-active" : "seg-btn"),
+                                Ui.Button("perf-cpu-cores", Loc.T("每个核心"), _ => { _selectedCore.Value = -1; store.PerformanceShowCores.Value = true; }, showCores && !single ? "seg-btn is-active" : "seg-btn"),
                                 Ui.Button("perf-cpu-total", Loc.T("总体"), _ => store.PerformanceShowCores.Value = false, showCores ? "seg-btn" : "seg-btn is-active"),
                             ],
                         },
@@ -164,10 +184,12 @@ public sealed partial class PerformancePage : Component
                         new Text(Loc.T(hardware.CpuName)) { Class = (ClassValue)"perf-model" },
                     ],
                 });
-                if (showCores && coreCount > 0)
+                if (showCores && coreCount > 0 && !single)
                 {
-                    int columns = coreCount <= 4 ? coreCount : coreCount <= 8 ? 4 : coreCount <= 16 ? 8 : 10;
-                    var grid = new Div { Class = (ClassValue)"cores-grid", Style = CoreGridStyle(columns) };
+                    _count = coreCount;
+                    int columns = Math.Min(coreCount, _columns.Value);
+                    Root?.RequestAfterLayout(_measure ??= MeasureGrid);
+                    var grid = new Div { Class = (ClassValue)"cores-grid", Ref = _grid, Style = CoreGridStyle(columns) };
                     for (int i = 0; i < coreCount; i++)
                     {
                         int coreIndex = i;
@@ -181,6 +203,8 @@ public sealed partial class PerformancePage : Component
                         };
                         grid.Children.Add(new Div
                         {
+                            Id = "perf-core-" + coreIndex,
+                            OnClick = _ => _selectedCore.Value = coreIndex,
                             Class = (ClassValue)"core-tile",
                             Children =
                             [
@@ -204,12 +228,12 @@ public sealed partial class PerformancePage : Component
                     card.Children.Add(new Div
                     {
                         Class = (ClassValue)"perf-chart-wrap",
-                        Children = [ChartRenderer.InteractiveChart([new ChartSeries("CPU", frame.Cpu, palette.Cpu)], 100f, palette, strokeWidth: 2f, grid: true, smooth: true, endDots: true, className: "chart-main chart-h240", ticker: ticker, scroll: scroll)],
+                        Children = [ChartRenderer.InteractiveChart([new ChartSeries(title, single ? store.CoreHistory.GetSeries(selected) : frame.Cpu, palette.Cpu)], 100f, palette, strokeWidth: 2f, grid: true, smooth: true, endDots: true, className: "chart-main chart-h240", ticker: ticker, scroll: scroll)],
                     });
                 }
                 card.Children.Add(StatsBlock(
                     [
-                        (Loc.T("利用率"), Formatting.StatPercent(snap.CpuPercent), "%"),
+                        (Loc.T("利用率"), Formatting.StatPercent(single ? snap.CpuPerCore[selected] : snap.CpuPercent), "%"),
                         (Loc.T("基准速度"), snap.CpuFrequencyMHz <= 0 ? "—" : $"{snap.CpuFrequencyMHz / 1000.0:0.00}", snap.CpuFrequencyMHz <= 0 ? "" : "GHz"),
                         (Loc.T("进程"), Formatting.Count(snap.TotalProcesses), ""),
                         (Loc.T("线程"), Formatting.Count(snap.TotalThreads), ""),

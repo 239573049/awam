@@ -198,7 +198,7 @@ public sealed partial class TitleBarView : Component
                 Ui.IconButton("title-minimize", UiIcons.Minus, Loc.T("最小化"), _ => window?.Minimize(), "title-btn", size: "14px"),
                 Ui.IconButton("title-maximize", maximized ? UiIcons.Restore : UiIcons.Maximize, maximized ? Loc.T("还原") : Loc.T("最大化"),
                     _ => window?.ToggleMaximize(), "title-btn", size: "13px"),
-                Ui.IconButton("title-close", UiIcons.Close, Loc.T("关闭"), _ => window?.Close(), "title-btn close", size: "15px"),
+                Ui.IconButton("title-close", UiIcons.Close, Loc.T("关闭"), _ => { if (!store.TryBackgroundOnClose()) window?.Close(); }, "title-btn close", size: "15px"),
             ],
         };
         var rightDrag = new Div { Class = (AwAUI.UI.ClassValue)"title-drag title-drag-right", OnPointerDown = Drag };
@@ -459,6 +459,8 @@ public sealed partial class HeaderMenuOverlay : Component
                 hint: update is null ? "v" + AwamStore.AppVersion : Loc.F("{0} 可用", update.Tag), hintClass: update is null ? null : "ctx-hint new"));
             items.Add(Item("open-repo", Loc.T("GitHub 仓库"), UiIcons.Github, () => { _ = OpenRepositoryAsync(); store.CloseMenu(); }));
             items.Add(Item("nav-about", Loc.T("关于 Awam"), UiIcons.Info, () => store.Navigate(AwamPage.About)));
+            items.Add(new Div { Class = (ClassValue)"ctx-sep" });
+            items.Add(Item("exit-awam", Loc.T("退出 Awam"), UiIcons.Close, () => { store.CloseMenu(); store.ExitFromTray(); }));
             style = "right:12px;top:94px;width:232px;";
         }
 

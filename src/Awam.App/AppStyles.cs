@@ -696,9 +696,9 @@ public static class AppStyles
         .page { gap: 10px; padding-bottom: 10px; }
         .card { border-color: var(--border-soft); }
 
-        .overview { gap: 1px; height: 136px; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background-color: var(--border-soft); }
-        .stat-card { height: 134px; border: none; border-radius: 0; background-color: var(--card); padding: 12px 10px 10px 16px; align-items: stretch; }
-        .stat-card.clickable:hover { background-color: var(--card-2); border-color: transparent; }
+        .overview { gap: 6px; height: 136px; }
+        .stat-card { min-width: 0; height: 136px; border: 1px solid var(--border-soft); border-radius: 10px; background-color: var(--card); padding: 12px 10px 10px 16px; align-items: stretch; }
+        .stat-card.clickable:hover { background-color: var(--card-2); border-color: var(--border-strong); }
         .stat-left { width: 46%; min-width: 120px; justify-content: flex-start; }
         .stat-head { font-size: 12.5px; gap: 7px; }
         .stat-value-row { margin-top: 10px; height: 42px; }
@@ -816,8 +816,9 @@ public static class AppStyles
         .perf-model { color: var(--text-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .perf-chart-wrap { height: 250px; padding: 0; }
         .perf-legend { padding: 0 0 8px 0; }
-        .cores-grid { gap: 12px 8px; padding: 0 0 4px 0; }
-        .core-tile { height: auto; gap: 4px; padding: 0; border: none; background-color: transparent; }
+        .core-tile:hover .core-box { border-color: var(--accent); background-color: var(--accent-soft); }
+        .cores-grid { gap: 8px; padding: 0 0 4px 0; }
+        .core-tile { cursor: pointer; min-width: 0; height: auto; gap: 4px; padding: 0; border: none; background-color: transparent; }
         .core-head { font-size: 11.5px; }
         .core-box { height: 76px; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
         .core-spark { width: 100%; height: 100%; }

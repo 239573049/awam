@@ -94,7 +94,9 @@ public sealed class AwamStore : IDisposable
             }
             else if (platform.GetService<TrayIconProvider>() is { } provider)
             {
-                surface = new AwAuiTraySurface(provider.Create());
+                surface = new AwAuiTraySurface(provider.Create(),
+                    HostWindow is not null && _trayCardHost is not null
+                        ? action => platform.Dispatcher.Post(action) : null);
             }
             if (surface is not null) AttachTraySurface(surface);
         }
@@ -143,7 +145,13 @@ public sealed class AwamStore : IDisposable
             return;
         }
         TrayCardVisible.Value = true;
-        try { _trayCardHost?.ShowAt(anchor); } catch { }
+        try { _trayCardHost?.ShowAt(anchor); }
+        catch
+        {
+            HideTrayCard();
+            return;
+        }
+        UpdateRunningInterval();
         ChartMotionTicker.WakeAll();
     }
 
@@ -155,13 +163,37 @@ public sealed class AwamStore : IDisposable
             _dispatcher.Post(HideTrayCard);
             return;
         }
+        if (!TrayCardVisible.Peek()) return;
         TrayCardVisible.Value = false;
         try { _trayCardHost?.Hide(); } catch { }
+        UpdateRunningInterval();
     }
 
     public TrayStatus? Tray => _tray;
     public int ShowWindowRequests { get; private set; }
     public bool ExitRequestedByTray => _exitRequestedByTray;
+
+    // Custom caption buttons can bypass the native UserClosing event.
+    public bool TryBackgroundOnClose()
+    {
+        if (_disposed || _exitRequestedByTray || !CloseToTray.Peek() ||
+            HostWindow is not { IsClosed: false } window) return false;
+
+        HideTrayCard();
+        if (_tray is null)
+        {
+            // Keep a visible restore target when no tray provider is available.
+            window.Minimize();
+        }
+        else
+        {
+            window.Hide();
+            if (_tray is not null) MacDock.SetMenuBarOnly(true);
+            SetMainWindowBackground(true);
+            TrimRenderMemory?.Invoke(true);
+        }
+        return true;
+    }
 
     /// <summary>Restores, activates and brings the main window to the foreground (tray click / second launch).</summary>
     public void ShowMainWindow()
@@ -177,10 +209,16 @@ public sealed class AwamStore : IDisposable
             _pendingShowWindow = true;
             return;
         }
+        if (TrayCardVisible.Peek()) HideTrayCard();
         ShowWindowRequests++;
         try
         {
-            if (HostWindow is { IsClosed: false } window) window.BringToFront();
+            if (HostWindow is { IsClosed: false } window)
+            {
+                MacDock.SetMenuBarOnly(false);
+                window.BringToFront();
+                SetMainWindowBackground(false);
+            }
             ChartMotionTicker.WakeAll();
         }
         catch
@@ -204,6 +242,8 @@ public sealed class AwamStore : IDisposable
             {
                 HideTrayCard();
                 window.Hide();
+                if (_tray is not null) MacDock.SetMenuBarOnly(true);
+                SetMainWindowBackground(true);
                 TrimRenderMemory?.Invoke(true);
             }
             else
@@ -371,6 +411,9 @@ public sealed class AwamStore : IDisposable
     public State<string?> UpdateStatus { get; } = new((string?)null);
     public State<bool> UpdateAutoUpdate { get; } = new(true);
     public State<bool> UpdateAllowPrerelease { get; } = new(true);
+    public State<bool> BackgroundLowPower { get; } = new(true);
+    public State<bool> StartHidden { get; } = new(false);
+    public State<bool> StartAtLogin { get; } = new(false);
     public State<bool> CloseToTray { get; } = new(true);
     UserPreferences? _preferences;
     int _updateCheckingFlag;
@@ -498,6 +541,10 @@ public sealed class AwamStore : IDisposable
         UpdateAutoUpdate.Value = preferences.AutoUpdate;
         UpdateAllowPrerelease.Value = preferences.AllowPrerelease;
         CloseToTray.Value = preferences.CloseToTray;
+        StartHidden.Value = preferences.StartHidden;
+        BackgroundLowPower.Value = preferences.BackgroundLowPower;
+        try { StartAtLogin.Value = LoginStartup.IsEnabled(); }
+        catch (Exception ex) { Notify(Loc.F("读取登录项失败：{0}", ex.Message), NoticeKind.Error); }
         _rules.Clear();
         _rules.AddRange(preferences.Rules);
         _ruleApplied.Clear();
@@ -513,6 +560,8 @@ public sealed class AwamStore : IDisposable
         _preferences.AutoUpdate = UpdateAutoUpdate.Peek();
         _preferences.AllowPrerelease = UpdateAllowPrerelease.Peek();
         _preferences.CloseToTray = CloseToTray.Peek();
+        _preferences.StartHidden = StartHidden.Peek();
+        _preferences.BackgroundLowPower = BackgroundLowPower.Peek();
         _preferences.Rules.Clear();
         _preferences.Rules.AddRange(_rules);
         _preferences.Save();
@@ -538,6 +587,70 @@ public sealed class AwamStore : IDisposable
             _ => AppLanguage.ZhHans,
         };
         SetLanguage(next);
+    }
+
+    bool _mainWindowInBackground;
+
+    public void SetMainWindowBackground(bool background)
+    {
+        if (_mainWindowInBackground == background) return;
+        _mainWindowInBackground = background;
+        UpdateRunningInterval();
+    }
+
+    public void SetBackgroundLowPower(bool enabled)
+    {
+        BackgroundLowPower.Value = enabled;
+        UpdateRunningInterval();
+        SavePreferences();
+    }
+
+    void UpdateRunningInterval()
+    {
+        lock (_engineGate)
+        {
+            var previous = Engine.Interval;
+            ApplySamplingInterval();
+            if (!_running || previous == Engine.Interval) return;
+            Engine.Stop();
+            Engine.IsPaused = Paused.Peek();
+            Engine.Start();
+        }
+    }
+
+    void ApplySamplingInterval()
+    {
+        int requested = IntervalMs.Peek();
+        int effective = _mainWindowInBackground && !TrayCardVisible.Peek() && BackgroundLowPower.Peek()
+            ? Math.Max(5000, requested) : requested;
+        Engine.Interval = TimeSpan.FromMilliseconds(effective);
+    }
+
+    public void SetStartHidden(bool enabled)
+    {
+        StartHidden.Value = enabled;
+        SavePreferences();
+    }
+
+    public void SetStartAtLogin(bool enabled)
+    {
+        if (_preferences is null || enabled == StartAtLogin.Peek()) return;
+        try
+        {
+            LoginStartup.SetEnabled(enabled);
+            StartAtLogin.Value = enabled;
+        }
+        catch (Exception ex) { Notify(Loc.F("更新登录项失败：{0}", ex.Message), NoticeKind.Error); }
+    }
+
+    public void ApplyStartupVisibility()
+    {
+        if (!StartHidden.Peek() || _tray is null || ShowWindowRequests != 0) return;
+        if (HostWindow is not { IsClosed: false } window) return;
+        window.Hide();
+        if (_tray is not null) MacDock.SetMenuBarOnly(true);
+        SetMainWindowBackground(true);
+        TrimRenderMemory?.Invoke(true);
     }
 
     public void SetCloseToTray(bool enabled)
@@ -690,16 +803,7 @@ public sealed class AwamStore : IDisposable
     {
         if (Array.IndexOf(IntervalOptions, intervalMs) < 0) return;
         IntervalMs.Value = intervalMs;
-        lock (_engineGate)
-        {
-            Engine.Interval = TimeSpan.FromMilliseconds(intervalMs);
-            if (_running)
-            {
-                Engine.Stop();
-                Engine.IsPaused = Paused.Peek();
-                Engine.Start();
-            }
-        }
+        UpdateRunningInterval();
         Notify(Loc.F("采样间隔已设为 {0}。", FormatInterval(intervalMs)), NoticeKind.Info);
     }
 
@@ -736,7 +840,7 @@ public sealed class AwamStore : IDisposable
                 Engine = liveEngine;
                 Hardware = SystemSamplerFactory.GetHardware(false, native);
             }
-            Engine.Interval = TimeSpan.FromMilliseconds(IntervalMs.Peek());
+            ApplySamplingInterval();
             Engine.IsPaused = Paused.Peek();
             Engine.SnapshotProduced += OnEngineSnapshot;
             IsDemo.Value = demo;
@@ -1223,6 +1327,10 @@ public sealed class AwamStore : IDisposable
         UpdateAutoUpdate.Value = true;
         UpdateAllowPrerelease.Value = true;
         CloseToTray.Value = true;
+        StartHidden.Value = false;
+        BackgroundLowPower.Value = true;
+        UpdateRunningInterval();
+        if (_preferences is not null && StartAtLogin.Peek()) SetStartAtLogin(false);
         SavePreferences();
         if (Paused.Peek()) SetPaused(false);
         if (IntervalMs.Peek() != 1000) SetInterval(1000);

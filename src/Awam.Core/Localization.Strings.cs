@@ -686,6 +686,8 @@ public static partial class Localizer
         Add("内存 —", "Memory —", "메모리 —");
         Add("内存 {0} ({1} / {2})", "Memory {0} ({1} / {2})", "메모리 {0} ({1} / {2})");
         Add("设置...", "Settings...", "설정...");
+        Add("显示趋势图", "Show trends", "추세 그래프 보기");
+        Add("点击收起", "Click to hide", "클릭하여 닫기");
         Add("退出 Awam", "Exit Awam", "Awam 종료");
         Add("网络 —", "Network —", "네트워크 —");
         Add("网络  ↓ {0} · ↑ {1}", "Network  ↓ {0} · ↑ {1}", "네트워크  ↓ {0} · ↑ {1}");
@@ -700,6 +702,16 @@ public static partial class Localizer
         Add("磁盘 ↓ {0} · ↑ {1}", "Disk ↓ {0} · ↑ {1}", "디스크 ↓ {0} · ↑ {1}");
         Add("↓ {0} · ↑ {1}", "↓ {0} · ↑ {1}", "↓ {0} · ↑ {1}");
         Add("当前 v{0}", "Current v{0}", "현재 v{0}");
+        Add("后台运行", "Background activity", "백그라운드 실행");
+        Add("继续后台运行（默认）", "Keep running (default)", "계속 실행(기본값)");
+        Add("开机自动启动", "Start at login", "로그인 시 자동 시작");
+        Add("启动时隐藏主窗口", "Hide main window at startup", "시작 시 기본 창 숨기기");
+        Add("自动启动在登录系统后生效。隐藏窗口后，可从系统托盘或菜单栏重新打开 Awam。", "Automatic startup takes effect at login. Reopen the hidden window from the system tray or menu bar.", "로그인 시 자동으로 시작합니다. 시스템 트레이 또는 메뉴 막대에서 숨긴 창을 다시 열 수 있습니다.");
+        Add("读取登录项失败：{0}", "Could not read login item: {0}", "로그인 항목 읽기 실패: {0}");
+        Add("更新登录项失败：{0}", "Could not update login item: {0}", "로그인 항목 업데이트 실패: {0}");
+        Add("后台低功耗模式", "Background low power mode", "백그라운드 저전력 모드");
+        Add("隐藏或最小化时每 5 秒采样一次。", "Sample every 5 seconds when hidden or minimized.", "창이 숨겨지거나 최소화되면 5초마다 샘플링합니다.");
+        Add("核心 {0}", "Core {0}", "코어 {0}");
         Add("关闭行为", "Close behavior", "닫기 동작");
         Add("关闭主窗口时", "When closing the main window", "기본 창을 닫을 때");
         Add("关闭主窗口时将直接退出 Awam。", "Closing the main window exits Awam immediately.", "기본 창을 닫으면 Awam이 즉시 종료됩니다.");

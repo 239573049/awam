@@ -14,6 +14,27 @@ namespace Awam.Tests;
 public class TrayAndInstanceTests
 {
     [Fact]
+    public void BackgroundSampling_RestoresUserIntervalAndHonorsOptOut()
+    {
+        using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        store.SetInterval(500);
+        store.SetMainWindowBackground(true);
+        Assert.Equal(5000d, store.Engine.Interval.TotalMilliseconds);
+        Assert.Equal(500, store.IntervalMs.Peek());
+        store.ShowTrayCard(default);
+        Assert.Equal(500d, store.Engine.Interval.TotalMilliseconds);
+        store.HideTrayCard();
+        Assert.Equal(5000d, store.Engine.Interval.TotalMilliseconds);
+        store.SetBackgroundLowPower(false);
+        Assert.Equal(500d, store.Engine.Interval.TotalMilliseconds);
+        store.SetBackgroundLowPower(true);
+        store.SetInterval(2000);
+        Assert.Equal(5000d, store.Engine.Interval.TotalMilliseconds);
+        store.SetMainWindowBackground(false);
+        Assert.Equal(2000d, store.Engine.Interval.TotalMilliseconds);
+    }
+
+    [Fact]
     public void SingleInstanceGuard_SecondInstanceSignalsOwner_AndReleaseAllowsNextOwner()
     {
         string id = "Awam.Tests.Instance." + Guid.NewGuid().ToString("N");

@@ -47,11 +47,24 @@ public sealed partial class SettingsPage : Component
             ]));
 
         scroll.Children.Add(Card(
-            Loc.T("关闭行为"),
-            Loc.T("选择点击主窗口关闭按钮时的行为：默认隐藏到系统托盘并继续采样，也可改为直接退出。托盘右键菜单中的“退出 Awam”始终会真正退出。"),
+            Loc.T("后台运行"),
+            Loc.T("自动启动在登录系统后生效。隐藏窗口后，可从系统托盘或菜单栏重新打开 Awam。"),
             [
+                Row(Loc.T("开机自动启动"), [new AwA.Arc.Switch
+                {
+                    Id = "settings-start-login", Checked = store.StartAtLogin.Value, CheckedChanged = store.SetStartAtLogin,
+                }]),
+                Row(Loc.T("启动时隐藏主窗口"), [new AwA.Arc.Switch
+                {
+                    Id = "settings-start-hidden", Checked = store.StartHidden.Value, CheckedChanged = store.SetStartHidden,
+                }]),
+                Row(Loc.T("后台低功耗模式"), [new AwA.Arc.Switch
+                {
+                    Id = "settings-background-low-power", Checked = store.BackgroundLowPower.Value,
+                    CheckedChanged = store.SetBackgroundLowPower,
+                }, new Text(Loc.T("隐藏或最小化时每 5 秒采样一次。")) { Class = (ClassValue)"settings-desc" }]),
                 Row(Loc.T("关闭主窗口时"), [
-                    OptionButton("settings-close-tray", Loc.T("最小化到托盘（默认）"), closeToTray, () => store.SetCloseToTray(true)),
+                    OptionButton("settings-close-tray", Loc.T("继续后台运行（默认）"), closeToTray, () => store.SetCloseToTray(true)),
                     OptionButton("settings-close-exit", Loc.T("直接退出"), !closeToTray, () => store.SetCloseToTray(false)),
                 ]),
             ]));

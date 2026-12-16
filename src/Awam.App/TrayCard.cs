@@ -195,7 +195,7 @@ public sealed partial class TrayCardView : Component
             Children =
             [
                 new Text(empty ? Loc.T("正在等待采样数据…") : Loc.F("磁盘 ↓ {0} · ↑ {1}", Formatting.Rate(s.DiskReadBytesPerSec), Formatting.Rate(s.DiskWriteBytesPerSec))) { Class = (ClassValue)"tray-card-foot-text" },
-                new Text(Loc.T("右键查看更多")) { Class = (ClassValue)"tray-card-foot-hint" },
+                new Text(OperatingSystem.IsMacOS() ? Loc.T("点击收起") : Loc.T("右键查看更多")) { Class = (ClassValue)"tray-card-foot-hint" },
             ],
         };
 
@@ -250,6 +250,7 @@ public sealed partial class TrayCardWindowRoot : Component
 
     protected override Node Build()
     {
+        if (!_store.TrayCardVisible.Value) return new Div();
         bool light = _store.IsLight.Value;
         return Provide(_store, new Div
         {
@@ -343,10 +344,19 @@ public sealed class TrayCardHost : ITrayCardHost
                 StartupLocation = WindowStartupLocation.Manual,
                 TextAntialiasing = TextAntialiasingMode.Auto,
             });
-            window.Content = new TrayCardWindowRoot(_store);
+            window.Content = OperatingSystem.IsMacOS()
+                ? new Div
+                {
+                    Style = "width:100%;height:100%;",
+                    OnClick = _ => _store.HideTrayCard(),
+                    Children = [new TrayCardWindowRoot(_store)],
+                }
+                : new TrayCardWindowRoot(_store);
             _window = window;
         }
-        var placement = ComputePlacement(anchor, GetWorkArea(), GetDpiScale(), CardWidth, CardHeight);
+        var placement = OperatingSystem.IsMacOS()
+            ? (anchor == default ? MacPlacement() : MacTrayHover.Position(anchor))
+            : ComputePlacement(anchor, GetWorkArea(), GetDpiScale(), CardWidth, CardHeight);
         var point = new Point((float)placement.X, (float)placement.Y);
         if (!_shown)
         {
@@ -387,6 +397,19 @@ public sealed class TrayCardHost : ITrayCardHost
         if (_shown && _window is not null && !_window.IsClosed)
             _window.Close();
         _shown = false;
+    }
+
+    const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    [DllImport(CoreGraphics)] static extern uint CGMainDisplayID();
+    [DllImport(CoreGraphics)] static extern nuint CGDisplayPixelsWide(uint display);
+    [DllImport(CoreGraphics)] static extern nuint CGDisplayPixelsHigh(uint display);
+
+    static TrayCardPosition MacPlacement()
+    {
+        // Native menu actions don't supply a status-item frame. Anchor below the menu bar.
+        var display = CGMainDisplayID();
+        var bounds = new Rect { Right = (int)CGDisplayPixelsWide(display), Bottom = (int)CGDisplayPixelsHigh(display) };
+        return ComputePlacement(new TrayAnchor(bounds.Right, 0, bounds.Right, 32), bounds, 1, CardWidth, CardHeight);
     }
 
     static double GetDpiScale()

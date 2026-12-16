@@ -51,6 +51,7 @@ public static class Program
                 host.UseFluentTheme();
                 ArcDesign.Attach(host.Root, store);
                 store.AttachPlatform(ctx.Platform);
+                if (store.StartHidden.Peek()) ctx.Platform.Dispatcher.Post(store.ApplyStartupVisibility);
                 hosts.Add(host);
             });
         store.TrimRenderMemory = aggressive =>
@@ -111,19 +112,22 @@ public sealed class AwamDesktopApplication : Application
                 window.StateChanged += w =>
                 {
                     _store.IsMaximized.Value = w.WindowState == WindowState.Maximized;
+                    _store.SetMainWindowBackground(!w.IsVisible || w.WindowState == WindowState.Minimized);
                     // Minimized: charts stop and render caches are released; restored: chart tickers resume.
                     if (w.WindowState == WindowState.Minimized) _store.TrimRenderMemory?.Invoke(true);
                     else ChartMotionTicker.WakeAll();
                 };
-                window.Activated += _ => ChartMotionTicker.WakeAll();
+                window.Activated += _ =>
+                {
+                    if (window.IsVisible) MacDock.SetMenuBarOnly(false);
+                    _store.SetMainWindowBackground(false);
+                    ChartMotionTicker.WakeAll();
+                };
                 window.ClosingRequested += e =>
                 {
-                    if (e.Reason == WindowCloseReason.UserClosing && _store.CloseToTray.Peek() && !_store.ExitRequestedByTray && _store.Tray is not null)
+                    if (e.Reason == WindowCloseReason.UserClosing && _store.TryBackgroundOnClose())
                     {
                         e.Cancel = true;
-                        _store.HideTrayCard();
-                        window.Hide();
-                        _store.TrimRenderMemory?.Invoke(true);
                         return;
                     }
                     _store.HideTrayCard();

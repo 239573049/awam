@@ -39,10 +39,14 @@ public sealed class AwAuiTraySurface : ITraySurface
     readonly TrayIcon _icon;
     readonly NativeMenu _menu = new();
 
-    public AwAuiTraySurface(TrayIcon icon)
+    readonly MacTrayHover? _hover;
+
+    public AwAuiTraySurface(TrayIcon icon, Action<Action>? post = null)
     {
         _icon = icon ?? throw new ArgumentNullException(nameof(icon));
         _icon.Menu = _menu;
+        if (OperatingSystem.IsMacOS() && post != null)
+            _hover = new MacTrayHover(post, anchor => HoverOpen?.Invoke(anchor), () => HoverClose?.Invoke());
         _icon.Clicked += OnClicked;
         _icon.DoubleClicked += OnDoubleClicked;
     }
@@ -51,7 +55,11 @@ public sealed class AwAuiTraySurface : ITraySurface
 
     public void SetIcon(Bitmap? icon) => _icon.Icon = icon;
 
-    public void SetToolTip(string? toolTip) => _icon.ToolTip = toolTip;
+    public void SetToolTip(string? toolTip)
+    {
+        // AppKit's native tooltip obscures the live chart on hover.
+        if (_hover is null) _icon.ToolTip = toolTip;
+    }
 
     public void SetMenu(IReadOnlyList<TrayMenuItemModel> items)
     {
@@ -76,13 +84,12 @@ public sealed class AwAuiTraySurface : ITraySurface
 
     public event Action? Clicked;
     public event Action? DoubleClicked;
-#pragma warning disable CS0067 // AwAUI TrayIcon 0.2.16 has no hover callbacks; headless/fake surfaces raise these.
     public event Action<TrayAnchor>? HoverOpen;
     public event Action? HoverClose;
-#pragma warning restore CS0067
 
     public void Dispose()
     {
+        _hover?.Dispose();
         _icon.Clicked -= OnClicked;
         _icon.DoubleClicked -= OnDoubleClicked;
         _icon.Menu = null;
