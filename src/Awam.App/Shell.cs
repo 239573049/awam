@@ -48,6 +48,7 @@ public sealed partial class AwamApp : Component
     {
         var page = _store.Page.Value;
         bool light = _store.IsLight.Value;
+        bool animate = !_store.ReduceMotion.Value && AwA.Arc.ArcThemeManager.MotionLevel == AwA.Arc.ArcMotionLevel.Full;
         bool hasModal = _store.Pending.Value is not null;
         bool hasNotice = _store.NoticeText.Value is not null;
         bool hasContextMenu = _store.ContextMenu.Value is not null;
@@ -75,7 +76,7 @@ public sealed partial class AwamApp : Component
             new TitleBarView(),
             new HeaderView(),
             new NavView(),
-            new Div { Class = (AwAUI.UI.ClassValue)"main", Children = [body] },
+            new Div { Key = page.ToString(), Class = (ClassValue)(animate ? "main page-enter" : "main"), Children = [body] },
             new FooterView(),
             ResizeEdge(_store, "re-n", WindowResizeEdge.North),
             ResizeEdge(_store, "re-s", WindowResizeEdge.South),
@@ -110,7 +111,7 @@ public sealed partial class AwamApp : Component
                 _store.EndHeaderDrag();
                 _store.EndColumnResize();
             },
-            Class = (AwAUI.UI.ClassValue)(light ? "app theme-light" : "app"),
+            Class = (AwAUI.UI.ClassValue)((light ? "app theme-light" : "app") + (animate ? " motion" : "")),
             Children = rootChildren,
         });
     }
@@ -329,7 +330,7 @@ public sealed partial class OverviewStrip : Component
 
         Node cpu = Card("cpu", "CPU", 1, store,
             empty ? "—" : Formatting.StatPercent(snap.CpuPercent), empty ? "" : "%",
-            empty ? Loc.T("等待第一个采样…") : Loc.F("{0} 线程 · {1:0.00} GHz 基准", snap.CpuPerCore.Length, snap.CpuFrequencyMHz / 1000.0),
+            empty ? Loc.T("等待第一个采样…") : snap.CpuFrequencyMHz <= 0 ? hardware.CpuName : Loc.F("{0} 线程 · {1:0.00} GHz 基准", snap.CpuPerCore.Length, snap.CpuFrequencyMHz / 1000.0),
             frame.Cpu, 100f, "100%", palette.Cpu, palette, empty);
 
         Node memory = Card("memory", Loc.T("内存"), 2, store,
@@ -431,7 +432,7 @@ public sealed partial class FooterView : Component
         string duration = snap.IsEmpty ? "—" : $"{snap.SampleDurationMs:0.0} ms";
         var children = new NodeList
         {
-            new Text("Awam v0.7.0 · MIT · AwAUI 0.2.16") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
+            new Text("Awam v0.7.0 · MIT · AwAUI 0.2.18 · Arc") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
             new Text(Loc.F("·  {0} 个进程", snap.TotalProcesses)),
             new Text(Loc.F("·  {0} 线程", Formatting.Count(snap.TotalThreads))),
             new Text(Loc.F("·  {0} 句柄", Formatting.Count(snap.TotalHandles))),
@@ -473,7 +474,7 @@ public sealed partial class ModalView : Component
             [
                 new Div
                 {
-                    Class = (AwAUI.UI.ClassValue)"modal",
+                    Class = (ClassValue)ArcDesign.Enter("modal"),
                     Children =
                     [
                         new Text(pending.Title) { Class = (AwAUI.UI.ClassValue)"modal-title" },
@@ -510,7 +511,7 @@ public sealed partial class ToastView : Component
         bool light = store.IsLight.Value;
         return new Div
         {
-            Class = (AwAUI.UI.ClassValue)(light ? kindClass + " app-scope theme-light" : kindClass + " app-scope"),
+            Class = (ClassValue)ArcDesign.Enter(light ? kindClass + " app-scope theme-light" : kindClass + " app-scope"),
             Children =
             [
                 new Div { Class = (AwAUI.UI.ClassValue)"toast-mark" },

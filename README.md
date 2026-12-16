@@ -1,6 +1,32 @@
 # Awam · Awa Task Manager
 
-> **用 AwAUI（纯 C# code-first）复刻 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 的 Windows 任务管理器实验项目**——验证新 UI 框架的界面表达力、运行性能与工程可维护性，并用可复现的基准对比优化前后的实际效果。
+> 基于 AwAUI 和 [AwA.Arc](https://awaui.com/arc/llms.txt) 的桌面任务管理器。界面用 C# 编写，参考 [Argus](https://github.com/Ray-lea/Argus)。
+
+## macOS 快速启动
+
+安装 .NET 10 SDK 与 Xcode Command Line Tools（`xcode-select --install`）。在项目根目录执行：
+
+```sh
+dotnet run --project src/Awam.App -c Release -- --no-history
+# 或构建包含运行时、本地临时签名的 .app
+./scripts/package-macos.sh
+open bin/osx-arm64/Awam.app
+```
+
+脚本选择当前 Mac 的架构。Intel 输出路径为 `bin/osx-x64/Awam.app`；目前实机验证的是 Apple Silicon。本地签名用于自用，公开分发还需 Developer ID 签名和 Apple 公证。默认实时采样；`--demo` 查看演示数据，`--software` 切换软件渲染。`--no-history` 关闭本地历史写入。macOS 更新入口打开发布页面，不会下载安装 Windows 包。
+
+### 数据流与组件
+
+- `Directory.Build.props` 根据构建主机选择目标框架，`Awam.App` 加载对应的 AwAUI 桌面后端。`Awam.Core/MacOS/Native.m` 在 Mac 上由 clang 编译为 `libawam.dylib` 并随应用复制，封装 Mach、libproc、网络接口与图标读取。
+- `SystemSamplerFactory` 选择 `MacSystemSampler`、`WindowsSystemSampler` 或演示采样器。`MonitorEngine` 将不可变 `MonitorSnapshot` 写入内存历史，`AwamStore` 分发 UI 状态并管理日志、泄漏趋势与动作确认。高频采样不启动外部命令。
+- `ArcDesign` 为桌面、无头预览和测试统一主题、密度、按钮及动效。设置里的“减少动态效果”会关闭 Arc 动效与页面、弹窗过渡；页面按路由切换，普通采样不重播入场动画。进程表保留原有虚拟化和列拖动。
+- 服务、启动配置、连接与文件查询通过各自的 Catalog 按需执行。Mac 列出当前会话 `launchctl list`、本机和用户 LaunchAgents 与本机 LaunchDaemons 配置，以及当前权限可见的 `lsof` 结果。配置存在不等于已启用。服务、启动配置和网络连接只读；不提供 Windows 优先级、EcoQoS 或自动安装功能。
+- Mac 系统内存使用量估算为物理内存减空闲页和文件页。进程内存用 physical footprint，不可用时回退 RSS；占用量与 Windows 的 private commit 不能横向比较。CPU 百分比按全机容量归一化；磁盘读写是可读取进程的 I/O 合计，不等于物理盘吞吐。网络排除回环和点对点接口。GPU 使用率、磁盘活动率和基准频率缺少可靠来源时显示不可用。
+
+验证：`dotnet test Awam.slnx -c Release`；实时探测：`dotnet run --project tools/Awam.Bench -c Release -- live`；界面预览：`dotnet run --project tools/Awam.Preview -c Release -- --page settings --dark --frames 24 --out /tmp/awam-settings.png`。
+
+## Windows 版本与历史验证记录
+
 
 - 名称：**Awam**（Awa Task Manager 的短名，读作 “A-wam”）
 - 许可证：[MIT](LICENSE)
