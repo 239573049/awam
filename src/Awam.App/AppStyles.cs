@@ -740,7 +740,8 @@ public static class AppStyles
         .leak-header-pill { height: 19px; padding: 0 7px; gap: 3px; }
 
         .table-card .trow { height: 34px; border-bottom: 1px solid transparent; padding: 0 10px 0 14px; }
-        .table-card .trow.group { height: 38px; background-color: transparent; }
+        /* Group rows share the exact RowPitch: the windowed table spacers and pixel->row math assume one uniform pitch. */
+        .table-card .trow.group { height: 34px; background-color: transparent; }
         .table-card .trow.group:hover { background-color: var(--row-hover); }
         .table-card .trow.app-parent { background-color: transparent; }
         .table-card .trow.app-parent .pfriendly { font-weight: 500; }

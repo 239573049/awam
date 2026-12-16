@@ -51,7 +51,7 @@ Headless previews are rendered by `tools/Awam.Preview` (1600×1000, `HeadlessPla
 | --- | --- |
 | ![Korean settings](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/settings-ko.png) | ![Update center](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/update-center.png) |
 
-More headless previews (24 PNGs across Simplified Chinese, English, and Korean) are generated locally by `scripts/render-screenshots.ps1` under `artifacts/`.
+More headless previews (23 PNGs across Simplified Chinese, English, and Korean) are generated locally by `scripts/render-screenshots.ps1` under `artifacts/`.
 
 ## Quick start
 
@@ -94,10 +94,10 @@ The script selects the current Mac architecture; Intel outputs to `bin/osx-x64/A
 ```powershell
 dotnet build Awam.slnx -c Release
 
-# Release tests (93 cases)
+# Release tests (115 cases)
 dotnet test tests/Awam.Tests/Awam.Tests.csproj -c Release
 
-# One-shot verification: Release build → tests → perf gate → 24 headless screenshots
+# One-shot verification: Release build → tests → perf gate → 23 headless screenshots
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
 
 # NativeAOT single-file publish (win-x64)
