@@ -236,8 +236,9 @@ public static class AppStyles
         .side-card { width: 324px; flex-shrink: 0; }
         .card-toolbar {
             height: 46px; flex-shrink: 0; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 14px;
-            border-bottom: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft); overflow: hidden;
         }
+        .card-toolbar > .card-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .card-title { color: var(--text); font-size: 14px; font-weight: 700; white-space: nowrap; }
         .card-sub { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
         .spacer { flex: 1; }
