@@ -2,7 +2,7 @@
 
 > 对标对象：[Ray-lea/Argus](https://github.com/Ray-lea/Argus)（Rust + GPUI Kit，AGPL-3.0-or-later）。
 > Awam 是独立的 C# / AwAUI 复刻验证项目（MIT），非 Argus 官方，未复制 Argus 的源码、图标或图片资源。
-> 更新时间：2026-12-16；对应 Awam v0.10.0 当前工作树。
+> 更新时间：2026-12-16；对应 Awam v0.10.1 当前工作树。
 
 ## 1. 逐项功能对比
 
@@ -93,10 +93,10 @@
 
 - 依赖收敛：`AwAUI.Arc` 伞包（会带入 `AwAUI.Arc.Charts` / `Tables` / `Extras`）替换为实际使用的 `AwAUI.Arc.Primitives`（传递引入 Core/Primitives，仍保留 Arc 按钮/开关/进度/分段控件与主题能力）；没有引入 Arc Charts/Tables 等大体积包（自带轻量 `ChartRenderer` / `DataTableWidget`）。
 - 发布启用 AwAUI AOT `SizeOptimized=true`（`PublishAot=true` 时生效）：去符号、关闭堆栈跟踪/指标/启动钩子、折叠相同方法体、关闭诊断/HotReload/DesignMode 运行时开关，同时保持 `OptimizationPreference=Speed` 不牺牲曲线渲染性能。
-- 实测 NativeAOT win-x64 单文件（本机 .NET 11 SDK 编译 `net10.0-windows`，含多选/规则/全局热键、C# 15 与 v0.10 UI/GC 修复后的最终体积）：
+- 实测 NativeAOT win-x64 单文件（本机 .NET 11 SDK 编译 `net10.0-windows`，含多选/规则/全局热键、C# 15、v0.10 UI/GC 与 v0.10.1 Atom 更新解析后的最终体积）：
   - 优化前：`16,185,344` 字节（约 15.4 MiB）；
-  - 优化后：`14,173,696` 字节（约 13.5 MiB）；
-  - 减少 **2,011,648 字节（−12.4%）**；相对 14,115,840 B 的 SizeOptimized 基线共增加约 56.5 KB。
+  - 优化后：`14,182,400` 字节（约 13.5 MiB）；
+  - 减少 **2,002,944 字节（−12.4%）**；相对 14,115,840 B 的 SizeOptimized 基线共增加约 65 KB。
 
 ### 3.6 后续可选优化路线（未强制启用，避免破坏兼容/性能）
 
@@ -122,3 +122,8 @@
 - **托盘图标**：修正 `WindowsTraySurface.IconInfo` 缺失 `xHotspot`/`yHotspot` 的 P/Invoke 布局（x64 `ICONINFO` 32 字节），`CreateIconIndirect` 返回有效 HICON，自定义绿色性能条图标正常显示。
 - **清晰文本根因**：AwAUI 0.2.19 仅软件后端通过 `ISoftwareLcdTextSurface` 使用 ClearType 亚像素字形；D3D11 GPU 后端为灰度 Alpha mask。主窗口/托盘卡改用 `TextAntialiasingMode.Auto`，默认软件渲染（`--gpu` 可选 D3D11）。
 - **GC 与常驻内存**：工作站 GC、禁用并发 GC、`RetainVM=false`、`ConserveMemory=5`（ILC `--runtimeknob` 验证）；NativeAOT demo 软件路径 WorkingSet ~92–102 MB / Private ~65–74 MB，对比 D3D11 路径 ~137–147 MB / ~128–137 MB（修复前基线 136.9 MB / 132.5 MB）。
+
+### 3.9 v0.10.1 自动更新 403 修复
+
+- 根因：更新检查默认调用未认证 GitHub REST API `https://api.github.com/repos/mrsealhh/awam/releases?per_page=10`；共享公网 IP 的 60 次/小时限额耗尽后返回 `HTTP 403`（`X-RateLimit-Remaining: 0`）。
+- 修复：`UpdateService` 默认改用不限该配额的 `https://github.com/mrsealhh/awam/releases.atom`，新增 `ParseLatestAtomRelease` / XML+HTML 实体与标签剥离解析；从 Atom entry 提取 tag、标题、纯文本更新日志、更新时间并构造确定性下载地址 `https://github.com/mrsealhh/awam/releases/download/{tag}/Awam.exe`。REST API 仅保留为 Atom 失败时回退；`WinHttp.Get` 对 `.atom` 请求发送 Atom/xml Accept 头。已本地实测 0.9.0→v0.10.0 检查成功且不再出现 403。

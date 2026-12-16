@@ -42,10 +42,10 @@ public static class Program
         if (Has("--update"))
         {
             store.AvailableUpdate.Value = new UpdateRelease(
-                "v0.10.0", "Awam v0.10.0",
-                "- Always-on-top window pin button in the custom title bar\n- Tray icon fixed (native ICONINFO layout) so the custom green performance glyph is visible\n- Crisp text: ClearType subpixel mode and software rendering by default (--gpu opts into Direct3D 11)\n- Lower resident memory: non-concurrent workstation GC, no VM retention, ConserveMemory=5, lighter software path\n- Process multi-select, startup rules, global hotkey and C# 15 low-allocation optimizations",
-                "https://github.com/mrsealhh/awam/releases/tag/v0.10.0", "2026-12-17T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.10.0/Awam.exe", "Awam.exe", 14173696);
+                "v0.10.1", "Awam v0.10.1",
+                "- Auto-update now reads the GitHub releases Atom feed by default, avoiding the unauthenticated REST API 60 requests/hour limit and HTTP 403 on shared IPs; REST API kept only as fallback\n- Atom feed parser extracts release tag, title, plain-text notes and deterministic Awam.exe download URL\n- Keeps v0.10.0 fixes: always-on-top pin, tray icon, ClearType software rendering and GC memory tuning",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.10.1", "2026-12-17T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.10.1/Awam.exe", "Awam.exe", 14182400);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;
