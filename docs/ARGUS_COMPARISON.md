@@ -2,7 +2,7 @@
 
 > 对标对象：[Ray-lea/Argus](https://github.com/Ray-lea/Argus)（Rust + GPUI Kit，AGPL-3.0-or-later）。
 > Awam 是独立的 C# / AwAUI 复刻验证项目（MIT），非 Argus 官方，未复制 Argus 的源码、图标或图片资源。
-> 更新时间：2026-12-16；对应 Awam v0.8.0 当前工作树。
+> 更新时间：2026-12-16；对应 Awam v0.9.0 当前工作树。
 
 ## 1. 逐项功能对比
 
@@ -95,8 +95,8 @@
 - 发布启用 AwAUI AOT `SizeOptimized=true`（`PublishAot=true` 时生效）：去符号、关闭堆栈跟踪/指标/启动钩子、折叠相同方法体、关闭诊断/HotReload/DesignMode 运行时开关，同时保持 `OptimizationPreference=Speed` 不牺牲曲线渲染性能。
 - 实测 NativeAOT win-x64 单文件（本机 .NET 10 SDK，含多选/规则/全局热键后的最终体积）：
   - 优化前：`16,185,344` 字节（约 15.4 MiB）；
-  - 优化后：`14,172,160` 字节（约 13.5 MiB）；
-  - 减少 **2,013,184 字节（−12.4%）**；新增多选/规则/全局热键仅增加约 56 KB（相对 14,115,840 B 的 SizeOptimized 构建）。
+  - 优化后：`14,171,648` 字节（约 13.5 MiB）；
+  - 减少 **2,013,696 字节（−12.4%）**；新增多选/规则/全局热键仅增加约 55 KB（相对 14,115,840 B 的 SizeOptimized 构建）。
 
 ### 3.6 后续可选优化路线（未强制启用，避免破坏兼容/性能）
 

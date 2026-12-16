@@ -4,13 +4,13 @@
 
 > AwAUI와 [AwA.Arc](https://awaui.com/arc/llms.txt)로 만든 데스크톱 작업 관리자입니다. UI는 순수 C# code-first로 작성했으며 [Argus](https://github.com/Ray-lea/Argus)에서 영감을 받았습니다.
 
-![기본 밝은 테마의 Awam 프로세스 페이지 — 앱 아이콘과 커밋 메모리 열](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png)
+![기본 밝은 테마의 Awam 프로세스 페이지 — 앱 아이콘과 커밋 메모리 열](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png)
 
 ## 개요
 
 **Awam(Awa Task Manager)**은 [Argus](https://github.com/Ray-lea/Argus)의 독립적인 **C# / AwAUI 복제 검증 프로젝트**입니다. Argus 공식 제품이 아니며 Argus 또는 AwAUI 팀과 제휴하거나 보증받지 않았습니다. **MIT** 라이선스로 배포됩니다. Argus의 Rust 소스 코드, 아이콘, 이미지 리소스를 복사하지 않았습니다. 앱 아이콘은 프로젝트에서 제공한 독창적인 그린 펄스 PNG를 사용하고, UI 아이콘은 `AwAUI.Icons.Lucide`와 프로젝트 자체 SVG를 사용하며, 실시간 프로세스 아이콘은 Windows Shell / 네이티브 API를 통해 로컬 실행 파일에서 추출합니다.
 
-현재 버전: **v0.8.0**
+현재 버전: **v0.9.0**
 
 - **프로세스 페이지**: 앱 그룹화 및 상위/그룹 집계, 실제 exe 프로세스 아이콘, **커밋 메모리**를 포함한 10개 열, 정렬, 헤더 드래그 순서 변경, 오른쪽 가장자리 너비 조절, 열이 뷰포트를 넘을 때 가로 스크롤바를 지원합니다.
 - **예측 가능한 너비 조절**: 너비 조절을 시작할 때 유연한 이름 열의 현재 렌더링 너비를 고정해 끄는 경계선만 이동하도록 했습니다. 포인터 캡처로 헤더 밖으로 드래그해도 자연스럽게 이어집니다.
@@ -35,15 +35,15 @@
 
 | 프로세스 페이지(기본 라이트 · 앱 아이콘 + 커밋 메모리) | 프로세스 페이지(앱 컨텍스트 메뉴) |
 | --- | --- |
-| ![프로세스 페이지 라이트](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png) | ![앱 컨텍스트 메뉴](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![프로세스 페이지 라이트](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png) | ![앱 컨텍스트 메뉴](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | 트레이 호버 미니 트렌드 카드(Bento Grid 미리보기) | 실제 데스크톱 · 트레이 호버 카드(NativeAOT 창) |
 | --- | --- |
-| ![트레이 호버 카드](https://github.com/mrsealhh/awam/releases/download/v0.8.0/tray-card.png) | ![데스크톱 트레이 호버 카드](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-tray-card.png) |
+| ![트레이 호버 카드](https://github.com/mrsealhh/awam/releases/download/v0.9.0/tray-card.png) | ![데스크톱 트레이 호버 카드](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-tray-card.png) |
 
 | 실제 데스크톱 · 좁은 창 가로 스크롤바 | 실제 데스크톱 · 데모 창 |
 | --- | --- |
-| ![가로 스크롤바](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-table-scroll.png) | ![데스크톱 데모](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-demo.png) |
+| ![가로 스크롤바](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-table-scroll.png) | ![데스크톱 데모](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-demo.png) |
 
 | 한국어 설정 | 소프트웨어 업데이트 센터 |
 | --- | --- |
@@ -124,15 +124,15 @@ tools/Awam.Bench/     성능 프로브 / 할당 벤치마크
 scripts/              verify, 성능 게이트, 스크린샷 렌더러, macOS 패키징
 ```
 
-## 검증 결과(v0.8.0)
+## 검증 결과(v0.9.0)
 
 | 항목 | 결과 |
 | --- | --- |
 | 자동 테스트 | Release와 Debug 모두 **107 / 107 통과**(커밋 메모리 열/정렬, 가로 스크롤, 상단 언어 순환, 트레이 닫기 동작, 트레이 호버 surface/배치, 한국어/영어 카드 렌더링, 업스트림 `MacAndArcTests`, 보조 테이블 드래그/너비 조절, 압축 기록 저장, 쿼리 할당 예산, ChartScroll 위상, 다중 선택 바, 실제 Ctrl/Shift 클릭, 시작 규칙 저장/메뉴/설정, 전역 단축키 테스트 포함) |
 | 현지화 감사 | 사용된 키 705개 / 사전 865개 / 누락 **0** |
 | `scripts/verify.ps1` | 종료 코드 0; Release 빌드 경고 0 오류 0; 성능 게이트 PASSED; 무헤드 스크린샷 **24장** 모두 `warnings=0, errors=0` |
-| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,172,160바이트(약 13.5MiB)**, 버전 0.8.0.0; SizeOptimized 프로필과 `AwAUI.Arc.Primitives`로 불필요한 Arc 패키지를 제외하고 AwAUI 0.2.19 + macOS 브리지, 다중 선택, 규칙, 전역 단축키를 유지 |
-| GitHub Actions | `main`과 `v0.8.0` CI 모두 성공 |
+| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,171,648바이트(약 13.5MiB)**, 버전 0.9.0.0; SizeOptimized 프로필과 `AwAUI.Arc.Primitives`로 불필요한 Arc 패키지를 제외하고 AwAUI 0.2.19 + macOS 브리지, 다중 선택, 규칙, 전역 단축키를 유지 |
+| GitHub Actions | `main`과 `v0.9.0` CI 모두 성공 |
 
 ## 로드맵
 

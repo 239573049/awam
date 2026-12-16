@@ -42,10 +42,10 @@ public static class Program
         if (Has("--update"))
         {
             store.AvailableUpdate.Value = new UpdateRelease(
-                "v0.8.0", "Awam v0.8.0",
-                "- Added commit memory column with 10-column sorting, drag reorder and predictable edge resizing\n- Process table now scrolls horizontally when columns exceed the viewport\n- Close button behavior: minimize to tray (default) or exit directly\n- Tray hover performance card, live CPU icon, tooltip and right-click menu\n- Main-header language switch for Chinese / English / Korean",
-                "https://github.com/mrsealhh/awam/releases/tag/v0.8.0", "2026-12-16T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.8.0/Awam.exe", "Awam.exe", 14172160);
+                "v0.9.0", "Awam v0.9.0",
+                "- Process multi-select: Ctrl/Shift+click range selection with batch end, priority, efficiency mode and Delete/Esc shortcuts\n- Per-executable startup rules for launch priority/efficiency mode, persisted locally and managed in Settings\n- Windows global Ctrl+Alt+Esc hotkey shows or hides the main window\n- C# 15 skill and low-allocation hot paths: [with(...)] preallocation, labeled continue in PDH scanning, direct-to-array filtering\n- Commit memory column, predictable resize, horizontal scroll, close-to-tray, Bento tray hover card and header language switch",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.9.0", "2026-12-16T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.9.0/Awam.exe", "Awam.exe", 14171648);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;

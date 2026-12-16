@@ -4,13 +4,13 @@
 
 > A desktop task manager built with AwAUI and [AwA.Arc](https://awaui.com/arc/llms.txt). Written in C# with a pure code-first UI and inspired by [Argus](https://github.com/Ray-lea/Argus).
 
-![Awam process page in the default light theme, showing the app icon and commit memory column](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png)
+![Awam process page in the default light theme, showing the app icon and commit memory column](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png)
 
 ## Overview
 
 **Awam (Awa Task Manager)** is an independent **C# / AwAUI replica-validation project** of [Argus](https://github.com/Ray-lea/Argus). It is not Argus, and is not affiliated with or endorsed by Argus or the AwAUI team. Awam is released under the **MIT** license. It does not copy Argus source code, icons, or image assets: the app icon comes from the project's original green pulse PNG, UI icons come from `AwAUI.Icons.Lucide` and project-drawn SVG, and live process icons are extracted from local executable files through the Windows Shell / native APIs.
 
-Current version: **v0.8.0**
+Current version: **v0.9.0**
 
 - **Process page**: app grouping with parent/group aggregation, real exe process icons, 10 columns including **Commit memory**, sorting, drag-to-reorder, right-edge resizing, and a horizontal scrollbar when columns exceed the viewport.
 - **Predictable resize**: beginning a resize freezes the flexible Name column at its measured rendered width so only the dragged boundary moves; pointer capture keeps dragging smooth outside the header.
@@ -35,15 +35,15 @@ Headless previews are rendered by `tools/Awam.Preview` (1600×1000, `HeadlessPla
 
 | Process page (default light · app icon + commit memory) | Process page (app context menu) |
 | --- | --- |
-| ![Process page light](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png) | ![App context menu](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![Process page light](https://github.com/mrsealhh/awam/releases/download/v0.9.0/processes-light.png) | ![App context menu](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | Tray hover mini trend card (Bento Grid preview) | Real desktop · tray hover card (NativeAOT window) |
 | --- | --- |
-| ![Tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.8.0/tray-card.png) | ![Desktop tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-tray-card.png) |
+| ![Tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.9.0/tray-card.png) | ![Desktop tray hover card](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-tray-card.png) |
 
 | Real desktop · narrow window horizontal scrollbar | Real desktop · demo window |
 | --- | --- |
-| ![Horizontal scrollbar](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-table-scroll.png) | ![Desktop demo](https://github.com/mrsealhh/awam/releases/download/v0.8.0/desktop-demo.png) |
+| ![Horizontal scrollbar](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-table-scroll.png) | ![Desktop demo](https://github.com/mrsealhh/awam/releases/download/v0.9.0/desktop-demo.png) |
 
 | Korean settings | Software update center |
 | --- | --- |
@@ -124,15 +124,15 @@ tools/Awam.Bench/     performance probe / allocation benchmarks
 scripts/              verify, perf gate, screenshot renderer, macOS packaging
 ```
 
-## Verification (v0.8.0)
+## Verification (v0.9.0)
 
 | Item | Result |
 | --- | --- |
 | Automated tests | **107 / 107 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, upstream `MacAndArcTests`, secondary-table drag/resize, compact history storage, query allocation budget, ChartScroll phase, multi-select batch bar, real Ctrl/Shift clicks, startup rule persistence/menu/settings and global hotkey tests |
 | Localization audit | 705 used keys / 865 dictionary entries / **0 missing** |
 | `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED; **24** headless screenshots with `warnings=0, errors=0` |
-| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,172,160 bytes (~13.5 MiB)**, version 0.8.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support, multi-select, rules and global hotkey |
-| GitHub Actions | `main` and `v0.8.0` CI both green |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,171,648 bytes (~13.5 MiB)**, version 0.9.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support, multi-select, rules and global hotkey |
+| GitHub Actions | `main` and `v0.9.0` CI both green |
 
 ## Roadmap
 
