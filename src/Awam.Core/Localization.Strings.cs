@@ -747,5 +747,38 @@ public static partial class Localizer
         Add("正常", "Normal", "보통");
         Add("窗口置顶", "Always on top", "항상 위");
         Add("取消窗口置顶", "Disable always on top", "항상 위 해제");
+        // Redesign A: title bar, nav, header menus, footer, detail panel and performance rail.
+        Add("GitHub 仓库", "GitHub repository", "GitHub 저장소");
+        Add("{0} · {1} 个进程", "{0} · {1} processes", "{0} · 프로세스 {1}개");
+        Add("{0} 可用", "{0} available", "{0} 사용 가능");
+        Add("信息", "Info", "정보");
+        Add("关于 Awam", "About Awam", "Awam 정보");
+        Add("关闭详情", "Close details", "세부 정보 닫기");
+        Add("受保护的进程", "Protected process", "보호된 프로세스");
+        Add("右键单击进程可调整优先级、效率模式或结束进程树。", "Right-click a process to change priority, efficiency mode or end the process tree.", "프로세스를 마우스 오른쪽 버튼으로 클릭해 우선순위, 효율 모드를 바꾸거나 프로세스 트리를 종료할 수 있습니다.");
+        Add("在访达中显示", "Show in Finder", "Finder에서 보기");
+        Add("外观", "Appearance", "모양");
+        Add("已暂停刷新", "Refresh paused", "새로 고침 일시 중지됨");
+        Add("已运行", "Up", "실행 시간");
+        Add("平铺列表", "Flat list", "단순 목록");
+        Add("应用内存合计", "App memory total", "앱 메모리 합계");
+        Add("总体", "Overall", "전체");
+        Add("恢复默认列", "Restore default columns", "기본 열 복원");
+        Add("打开位置", "Open location", "위치 열기");
+        Add("按应用分组", "Group by app", "앱별 그룹");
+        Add("显示的列", "Visible columns", "표시할 열");
+        Add("更多", "More", "더 보기");
+        Add("更多 · 有可用更新", "More · update available", "더 보기 · 업데이트 있음");
+        Add("正常运行时间", "Up time", "작동 시간");
+        Add("每个核心", "Per core", "코어별");
+        Add("浅色", "Light", "밝게");
+        Add("磁盘 ({0})", "Disk ({0})", "디스크 ({0})");
+        Add("磁盘读 / 写", "Disk read / write", "디스크 읽기 / 쓰기");
+        Add("立即刷新", "Refresh now", "지금 새로 고침");
+        Add("筛选「{0}」", "Filter \"{0}\"", "필터 \"{0}\"");
+        Add("语言", "Language", "언어");
+        Add("资源", "Resources", "리소스");
+        Add("进程树", "Process tree", "프로세스 트리");
+        Add("选择显示的列", "Choose visible columns", "표시할 열 선택");
     }
 }

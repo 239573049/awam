@@ -31,7 +31,10 @@ public class MacAndArcTests
         using var session = HeadlessSession.Start(store, AwamPage.Settings, light: true, frames: 6);
         session.Click(session.FindById("settings-reduce-motion")!);
         Assert.True(store.ReduceMotion.Peek());
-        session.Click(session.FindById("toggle-theme")!);
+        session.Click(session.FindById("more-menu")!);
+        session.Click(session.FindById("toggle-theme")!); // theme toggle keeps the ⋯ menu open
+        store.CloseMenu();
+        session.Settle(2);
         session.Click(session.FindById("nav-history")!);
         Assert.Equal(AwamPage.History, store.Page.Peek());
         Assert.Equal(AwA.Arc.ArcMotionLevel.Off, AwA.Arc.ArcThemeManager.MotionLevel);

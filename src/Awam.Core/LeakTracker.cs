@@ -47,6 +47,7 @@ public sealed class LeakTracker
 
     readonly object _gate = new();
     readonly Dictionary<int, Instance> _instances = new();
+    readonly HashSet<int> _live = [];
     readonly Dictionary<(int Pid, long Created), LeakFinding> _findings = new();
     LeakFinding[] _snapshot = [];
     long _lastRecordedMs = long.MinValue;
@@ -116,7 +117,9 @@ public sealed class LeakTracker
             }
             _lastRecordedMs = now;
 
-            var live = new HashSet<int>(snapshot.Processes.Length);
+            var live = _live; // reused across samples
+            live.Clear();
+            live.EnsureCapacity(snapshot.Processes.Length);
             for (int i = 0; i < snapshot.Processes.Length; i++)
             {
                 var p = snapshot.Processes[i];
@@ -140,12 +143,14 @@ public sealed class LeakTracker
                     foreach (int pid in dead) _instances.Remove(pid);
             }
 
+            // O(n): walk the snapshot once and look instances up by PID (was O(n²) via FindProcess per instance).
             _findings.Clear();
-            foreach (var pair in _instances)
+            var processes = snapshot.Processes;
+            for (int i = 0; i < processes.Length; i++)
             {
-                var p = snapshot.FindProcess(pair.Key);
-                if (p is not { } process) continue;
-                var finding = Evaluate(pair.Value, process);
+                ref readonly var process = ref processes[i];
+                if (!_instances.TryGetValue(process.Pid, out var instance)) continue;
+                var finding = Evaluate(instance, process);
                 if (finding is not null) _findings[(finding.Pid, finding.CreateTime100ns)] = finding;
             }
             _snapshot = BuildSnapshot();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Awam.Core;
 using AwAUI.UI;
 using AwAUI.Platform;
@@ -53,6 +54,7 @@ public sealed partial class AwamApp : Component
         bool hasNotice = _store.NoticeText.Value is not null;
         bool hasContextMenu = _store.ContextMenu.Value is not null;
         bool hasUpdateDialog = _store.UpdateDialogOpen.Value;
+        bool hasHeaderMenu = _store.OpenMenu.Value is not null;
 
         Node body = page switch
         {
@@ -74,7 +76,6 @@ public sealed partial class AwamApp : Component
         var rootChildren = new NodeList
         {
             new TitleBarView(),
-            new HeaderView(),
             new NavView(),
             new Div { Key = page.ToString(), Class = (ClassValue)(animate ? "main page-enter" : "main"), Children = [body] },
             new FooterView(),
@@ -89,6 +90,8 @@ public sealed partial class AwamApp : Component
         };
         if (hasContextMenu)
             rootChildren.Add(new Portal { Children = [new ContextMenuOverlay()] });
+        if (hasHeaderMenu)
+            rootChildren.Add(new Portal { Children = [new HeaderMenuOverlay()] });
         if (hasUpdateDialog)
             rootChildren.Add(new Portal { Children = [new UpdateDialogView()] });
         if (hasModal)
@@ -128,7 +131,7 @@ public sealed partial class AwamApp : Component
     };
 }
 
-/// <summary>Frameless title bar: brand, drag region, and caption buttons (minimize / maximize / close).</summary>
+/// <summary>Frameless title bar: brand, global search centred between two drag regions, and caption buttons.</summary>
 public sealed partial class TitleBarView : Component
 {
     protected override Node Build()
@@ -137,31 +140,51 @@ public sealed partial class TitleBarView : Component
         var window = store.HostWindow;
         bool maximized = store.IsMaximized.Value;
         bool topmost = store.IsTopmost.Value;
-        bool demo = store.IsDemo.Value;
+        string query = store.Query.Value;
 
-        var drag = new Div
+        void Drag(PointerEvent e)
+        {
+            if (e.Button == PointerButtons.Left) window?.BeginDragMove();
+        }
+
+        var brand = new Div
         {
             Id = "title-drag",
             Class = (AwAUI.UI.ClassValue)"title-drag",
-            OnPointerDown = e =>
-            {
-                if (e.Button == PointerButtons.Left) window?.BeginDragMove();
-            },
+            OnPointerDown = Drag,
             Children =
             [
                 new Div
                 {
                     Class = (AwAUI.UI.ClassValue)"title-logo",
-                    Children = [new Image { Source = AppIcon.Source, Width = 22, Height = 22, Alt = "Awam" }],
+                    Children = [new Image { Source = AppIcon.Source, Width = 24, Height = 24, Alt = "Awam" }],
                 },
                 new Text("Awam") { Class = (AwAUI.UI.ClassValue)"title-name" },
-                new Text("Awa Task Manager") { Class = (AwAUI.UI.ClassValue)"title-tagline" },
-                new Div { Class = (AwAUI.UI.ClassValue)"spacer" },
-                new Div
+            ],
+        };
+
+        var search = new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"search-wrap",
+            Children =
+            [
+                new Icon(UiIcons.Search) { Size = "15px", Class = (AwAUI.UI.ClassValue)"search-icon" },
+                new Input
                 {
-                    Class = (AwAUI.UI.ClassValue)(demo ? "title-chip warn" : "title-chip"),
-                    Children = [new Text(demo ? Loc.T("演示数据源") : Loc.T("实时系统监视"))],
+                    Id = "global-search",
+                    Ref = store.SearchInputRef,
+                    Class = (AwAUI.UI.ClassValue)"search-input",
+                    Value = query,
+                    Placeholder = Loc.T("搜索名称、PID 或路径…"),
+                    OnInput = e =>
+                    {
+                        store.SetQuery(e.Value);
+                        if (store.Page.Peek() != AwamPage.Processes) store.Navigate(AwamPage.Processes);
+                    },
                 },
+                string.IsNullOrEmpty(query)
+                    ? new Div { Class = (AwAUI.UI.ClassValue)"search-kbd", Children = [new Text(OperatingSystem.IsMacOS() ? "⌘ F" : "Ctrl F")] }
+                    : Ui.IconButton("clear-search", UiIcons.Close, Loc.T("清除搜索"), _ => store.SetQuery(string.Empty), "btn sm ghost icon-btn", size: "12px"),
             ],
         };
 
@@ -178,75 +201,289 @@ public sealed partial class TitleBarView : Component
                 Ui.IconButton("title-close", UiIcons.Close, Loc.T("关闭"), _ => window?.Close(), "title-btn close", size: "15px"),
             ],
         };
-        return new Div { Id = "titlebar", Class = (AwAUI.UI.ClassValue)"titlebar", Children = [drag, controls] };
+        var rightDrag = new Div { Class = (AwAUI.UI.ClassValue)"title-drag title-drag-right", OnPointerDown = Drag };
+        return new Div { Id = "titlebar", Class = (AwAUI.UI.ClassValue)"titlebar", Children = [brand, search, rightDrag, controls] };
     }
 }
 
-public sealed partial class HeaderView : Component
+/// <summary>Text-only page tabs. Page-specific view tools and the overflow (⋯) menu sit on the right.</summary>
+public sealed partial class NavView : Component
 {
+    static readonly (AwamPage Page, string Label)[] s_tabs =
+    [
+        (AwamPage.Processes, "进程"),
+        (AwamPage.Performance, "性能"),
+        (AwamPage.Services, "服务"),
+        (AwamPage.Startup, "启动"),
+        (AwamPage.Connections, "连接"),
+        (AwamPage.History, "历史"),
+        (AwamPage.Files, "文件"),
+    ];
+
     protected override Node Build()
     {
         var store = Use<AwamStore>();
-        string query = store.Query.Value;
-        bool paused = store.Paused.Value;
-        bool light = store.IsLight.Value;
-        var availableUpdate = store.AvailableUpdate.Value;
-        string languageShort = Loc.Current switch
-        {
-            AppLanguage.English => "EN",
-            AppLanguage.Korean => "한국어",
-            _ => "中文",
-        };
+        var current = store.Page.Value;
+        var openMenu = store.OpenMenu.Value;
+        bool hasUpdate = store.AvailableUpdate.Value is not null;
 
-        var searchChildren = new NodeList
+        var tabs = new NodeList(s_tabs.Length + 1);
+        foreach (var tab in s_tabs)
         {
-            new Icon(UiIcons.Search) { Size = "14px", Class = (AwAUI.UI.ClassValue)"search-icon" },
-            new Input
+            var page = tab.Page;
+            tabs.Add(Ui.Button(TabId(page), Loc.T(tab.Label), _ => store.Navigate(page),
+                current == page ? "nav-item is-active" : "nav-item"));
+        }
+        // One shared underline that slides between tabs (instead of a per-tab border that jumps).
+        tabs.Add(new Div { Key = "nav-indicator", Id = "nav-indicator", Class = (AwAUI.UI.ClassValue)"nav-indicator", Ref = _indicatorRef });
+        _activeTabId = TabId(current);
+        _store = store;
+        Root?.RequestAfterLayout(_placeIndicator ??= PlaceIndicator);
+
+        var children = new NodeList();
+        children.Add(new Div { Class = (AwAUI.UI.ClassValue)"nav-tabs", Ref = _tabsRef, Children = tabs });
+        children.Add(new Div { Class = (AwAUI.UI.ClassValue)"nav-spacer" });
+
+        if (current == AwamPage.Processes)
+        {
+            var mode = store.ViewMode.Value;
+            children.Add(new Div
             {
-                Id = "global-search",
-                Ref = store.SearchInputRef,
-                Class = (AwAUI.UI.ClassValue)"search-input",
-                Value = query,
-                Placeholder = Loc.T("搜索名称、PID 或路径…"),
-                OnInput = e =>
-                {
-                    store.SetQuery(e.Value);
-                    if (store.Page.Peek() != AwamPage.Processes) store.Navigate(AwamPage.Processes);
-                },
-            },
-            string.IsNullOrEmpty(query)
-                ? new Div { Class = (AwAUI.UI.ClassValue)"search-kbd", Children = [new Text("Ctrl F")] }
-                : Ui.IconButton("clear-search", UiIcons.Close, Loc.T("清除搜索"), _ => store.SetQuery(string.Empty), "btn sm ghost icon-btn", size: "12px"),
-        };
+                Class = (AwAUI.UI.ClassValue)"seg nav-seg",
+                Children =
+                [
+                    ViewModeButton(store, ProcessViewMode.Applications, Loc.T("按应用分组"), UiIcons.Layout, mode),
+                    ViewModeButton(store, ProcessViewMode.Tree, Loc.T("进程树"), UiIcons.Tree, mode),
+                    ViewModeButton(store, ProcessViewMode.List, Loc.T("平铺列表"), UiIcons.List, mode),
+                ],
+            });
+            children.Add(Ui.IconButton("open-columns", UiIcons.Window, Loc.T("选择显示的列"), _ => store.ToggleMenu(AwamStore.ColumnsMenuId),
+                openMenu == AwamStore.ColumnsMenuId ? "nav-icon is-active" : "nav-icon", size: "15px"));
+        }
+        children.Add(Ui.IconButton("more-menu", UiIcons.Ellipsis, hasUpdate ? Loc.T("更多 · 有可用更新") : Loc.T("更多"), _ => store.ToggleMenu(AwamStore.MoreMenuId),
+            (openMenu == AwamStore.MoreMenuId ? "nav-icon is-active" : "nav-icon") + (hasUpdate ? " has-badge" : ""), size: "16px"));
+
+        return new Div { Class = (AwAUI.UI.ClassValue)"nav", Children = children };
+    }
+
+    // ---- Sliding tab indicator -----------------------------------------------------------------------------------
+    // AwAUI perf guide §1/§4: the 60 Hz motion never writes State<T> (zero NavView rebuilds while it moves). A
+    // critically damped spring drives translate/width through SetStyleOverrides with a preallocated buffer and a
+    // cached tick delegate; the timer stops once settled and on unmount. Reduced motion jumps straight to the target.
+
+    static readonly TimeSpan s_frame = TimeSpan.FromMilliseconds(16);
+    const double Omega = 24.0; // ~0.25 s settle
+
+    readonly Ref<Element> _tabsRef = new();
+    readonly Ref<Element> _indicatorRef = new();
+    readonly KeyValuePair<string, string>[] _indicatorStyle = new KeyValuePair<string, string>[2];
+    string _activeTabId = "";
+    AwamStore? _store;
+    Action? _placeIndicator;
+    Action? _tick;
+    IDisposable? _timer;
+    TimeSpan _lastTick;
+    bool _placed;
+    double _x, _w, _vx, _vw, _targetX, _targetW;
+
+    /// <summary>True while the indicator spring is running (headless tests assert it settles and stops).</summary>
+    public bool IsAnimating => _timer is not null;
+
+    static string TabId(AwamPage page) => page switch
+    {
+        AwamPage.Processes => "nav-processes",
+        AwamPage.Performance => "nav-performance",
+        AwamPage.Services => "nav-services",
+        AwamPage.Startup => "nav-startup",
+        AwamPage.Connections => "nav-connections",
+        AwamPage.History => "nav-history",
+        AwamPage.Files => "nav-files",
+        _ => "nav-" + page.ToString().ToLowerInvariant(),
+    };
+
+    void PlaceIndicator()
+    {
+        if (_tabsRef.Current is not { } tabs || _indicatorRef.Current is not { IsAttached: true }) return;
+        Element? active = null;
+        for (int i = 0; i < tabs.Children.Count; i++)
+        {
+            if (tabs.Children[i].Id == _activeTabId) { active = tabs.Children[i]; break; }
+        }
+        if (active is null)
+        {
+            // Settings/About are not tabs: hide the underline.
+            _placed = false;
+            StopSpring();
+            ApplyIndicator(0, 0);
+            return;
+        }
+        _targetX = active.BoundingRect.Left - tabs.BoundingRect.Left;
+        _targetW = active.BoundingRect.Width;
+        bool reduce = _store?.ReduceMotion.Peek() == true || AwA.Arc.ArcThemeManager.MotionLevel != AwA.Arc.ArcMotionLevel.Full;
+        if (!_placed || reduce || Root?.Clock is null)
+        {
+            _placed = true;
+            StopSpring();
+            _x = _targetX;
+            _w = _targetW;
+            _vx = _vw = 0;
+            ApplyIndicator(_x, _w);
+            return;
+        }
+        if (_timer is null && Math.Abs(_targetX - _x) < 0.5 && Math.Abs(_targetW - _w) < 0.5)
+        {
+            ApplyIndicator(_x, _w); // resting: re-assert after a rebuild
+            return;
+        }
+        if (_timer is null)
+        {
+            _lastTick = Root!.Clock.Now;
+            _timer = Root.Clock.Schedule(s_frame, _tick ??= OnTick);
+        }
+    }
+
+    void OnTick()
+    {
+        _timer = null;
+        if (!IsMounted || Root?.Clock is not { } clock || _indicatorRef.Current is not { IsAttached: true }) return;
+        var now = clock.Now;
+        double dt = Math.Clamp((now - _lastTick).TotalSeconds, 0.001, 0.05);
+        _lastTick = now;
+        Step(ref _x, ref _vx, _targetX, dt);
+        Step(ref _w, ref _vw, _targetW, dt);
+        // Adaptive stop thresholds scale with the travel distance (guide §4), so long hops do not idle on sub-pixels.
+        double span = Math.Max(Math.Abs(_targetX - _x), 1);
+        double posEps = Math.Max(0.05, span * 0.0005);
+        if (Math.Abs(_targetX - _x) < posEps && Math.Abs(_vx) < 1.0 && Math.Abs(_targetW - _w) < 0.25 && Math.Abs(_vw) < 1.0)
+        {
+            _x = _targetX;
+            _w = _targetW;
+            _vx = _vw = 0;
+            ApplyIndicator(_x, _w);
+            return; // settled: no timer left running
+        }
+        ApplyIndicator(_x, _w);
+        _timer = clock.Schedule(s_frame, _tick!);
+    }
+
+    static void Step(ref double value, ref double velocity, double target, double dt)
+    {
+        // Critically damped spring: a = ω²(target - x) - 2ω·v
+        double accel = Omega * Omega * (target - value) - 2 * Omega * velocity;
+        velocity += accel * dt;
+        value += velocity * dt;
+    }
+
+    void ApplyIndicator(double x, double w)
+    {
+        if (_indicatorRef.Current is not { } el) return;
+        _indicatorStyle[0] = new("transform", FormattableString.Invariant($"translate3d({x:0.##}px, 0, 0)"));
+        _indicatorStyle[1] = new("width", FormattableString.Invariant($"{Math.Max(0, w):0.##}px"));
+        el.SetStyleOverrides(_indicatorStyle);
+    }
+
+    void StopSpring()
+    {
+        _timer?.Dispose();
+        _timer = null;
+    }
+
+    protected override void OnUnmount()
+    {
+        StopSpring();
+        _tick = null;
+        base.OnUnmount();
+    }
+
+    static Node ViewModeButton(AwamStore store, ProcessViewMode value, string label, AwAUI.Svg.SvgDocument icon, ProcessViewMode current) =>
+        Ui.IconButton("view-" + value.ToString().ToLowerInvariant(), icon, label, _ => store.SetViewMode(value),
+            current == value ? "seg-btn is-active" : "seg-btn", size: "14px");
+}
+
+/// <summary>Dropdowns anchored under the tab row: the overflow menu (settings, language, theme, updates…) and the column picker.</summary>
+public sealed partial class HeaderMenuOverlay : Component
+{
+    static readonly (ProcessSortColumn Column, string Id, string Label)[] s_columns =
+    [
+        (ProcessSortColumn.Pid, "pid", "PID"),
+        (ProcessSortColumn.Cpu, "cpu", "CPU"),
+        (ProcessSortColumn.Memory, "memory", "内存"),
+        (ProcessSortColumn.Commit, "commit", "提交内存"),
+        (ProcessSortColumn.DiskRead, "read", "磁盘读取"),
+        (ProcessSortColumn.DiskWrite, "write", "磁盘写入"),
+        (ProcessSortColumn.Gpu, "gpu", "GPU"),
+        (ProcessSortColumn.Threads, "threads", "线程"),
+        (ProcessSortColumn.Priority, "priority", "优先级"),
+    ];
+
+    protected override Node Build()
+    {
+        var store = Use<AwamStore>();
+        string? menu = store.OpenMenu.Value;
+        if (menu is null) return new Div();
+        bool light = store.IsLight.Value;
+        var items = new NodeList();
+        string style;
+
+        if (menu == AwamStore.ColumnsMenuId)
+        {
+            var layout = store.TableLayout.Value;
+            items.Add(new Text(Loc.T("显示的列")) { Class = (ClassValue)"ctx-section" });
+            foreach (var col in s_columns)
+            {
+                var column = col.Column;
+                bool visible = layout.IsVisible(column);
+                items.Add(Item("col-toggle-" + col.Id, Loc.T(col.Label), visible ? UiIcons.Check : null,
+                    () => store.SetColumnVisible(column, !store.TableLayout.Peek().IsVisible(column))));
+            }
+            items.Add(new Div { Class = (ClassValue)"ctx-sep" });
+            items.Add(Item("col-reset", Loc.T("恢复默认列"), UiIcons.Refresh, () => { store.ResetTableLayout(); store.CloseMenu(); }));
+            style = "right:52px;top:94px;width:200px;";
+        }
+        else
+        {
+            var update = store.AvailableUpdate.Value;
+            string language = Loc.Current switch
+            {
+                AppLanguage.English => "English",
+                AppLanguage.Korean => "한국어",
+                _ => "简体中文",
+            };
+            items.Add(Item("open-settings", Loc.T("设置"), UiIcons.Settings, () => store.Navigate(AwamPage.Settings)));
+            items.Add(Item("lang-switch", Loc.T("语言"), UiIcons.Globe, () => store.CycleLanguage(), hint: language));
+            items.Add(Item("toggle-theme", Loc.T("外观"), store.IsLight.Value ? UiIcons.Sun : UiIcons.Moon, () => store.ToggleTheme(),
+                hint: store.IsLight.Value ? Loc.T("浅色") : Loc.T("深色")));
+            items.Add(Item("refresh-now", Loc.T("立即刷新"), UiIcons.Refresh, () => { store.RefreshNow(); store.CloseMenu(); }, hint: "F5"));
+            items.Add(new Div { Class = (ClassValue)"ctx-sep" });
+            items.Add(Item("open-updates", Loc.T("检查更新"), UiIcons.Download, () => { store.CloseMenu(); store.OpenUpdateDialog(); },
+                hint: update is null ? "v" + AwamStore.AppVersion : Loc.F("{0} 可用", update.Tag), hintClass: update is null ? null : "ctx-hint new"));
+            items.Add(Item("open-repo", Loc.T("GitHub 仓库"), UiIcons.Github, () => { _ = OpenRepositoryAsync(); store.CloseMenu(); }));
+            items.Add(Item("nav-about", Loc.T("关于 Awam"), UiIcons.Info, () => store.Navigate(AwamPage.About)));
+            style = "right:12px;top:94px;width:232px;";
+        }
 
         return new Div
         {
-            Class = (AwAUI.UI.ClassValue)"header",
+            Id = "header-menu-backdrop",
+            Class = (ClassValue)(light ? "ctx-backdrop app-scope theme-light" : "ctx-backdrop app-scope"),
+            OnPointerDown = e =>
+            {
+                if (e.Button == PointerButtons.Left)
+                {
+                    e.PreventDefault();
+                    store.CloseMenu();
+                }
+            },
             Children =
             [
                 new Div
                 {
-                    Class = (AwAUI.UI.ClassValue)"search-wrap",
-                    Children = searchChildren,
-                },
-                new Div
-                {
-                    Class = (AwAUI.UI.ClassValue)"header-actions",
-                    Children =
-                    [
-                        Ui.IconTextButton("lang-switch", UiIcons.Globe, languageShort, _ => store.CycleLanguage(), "btn ghost lang-btn",
-                            tooltip: Loc.F("切换界面语言（当前：{0}）", Localizer.LanguageName(Loc.Current)), iconSize: "13px"),
-                        Ui.IconButton("open-repo", UiIcons.Github, Loc.T("打开 GitHub 仓库"), async _ => await OpenRepositoryAsync(), "btn ghost icon-btn"),
-                        Ui.IconButton("open-updates", UiIcons.Download,
-                            availableUpdate is null ? Loc.F("检查更新（当前 v{0}）", AwamStore.AppVersion) : Loc.F("有可用更新 {0}", availableUpdate.Tag),
-                            _ => store.OpenUpdateDialog(), availableUpdate is null ? "btn ghost icon-btn" : "btn icon-btn update-available"),
-                        Ui.IconButton("refresh-now", UiIcons.Refresh, Loc.T("立即采样 (F5)"), _ => store.RefreshNow(), "btn ghost icon-btn"),
-                        Ui.IconButton("toggle-pause", paused ? UiIcons.Play : UiIcons.Pause, paused ? Loc.T("继续采样 (Ctrl+P)") : Loc.T("暂停采样 (Ctrl+P)"),
-                            _ => store.SetPaused(!store.Paused.Peek()), paused ? "btn active icon-btn" : "btn icon-btn", size: "13px"),
-                        Ui.IconButton("toggle-theme", light ? UiIcons.Moon : UiIcons.Sun, light ? Loc.T("切换到深色主题 (Ctrl+L)") : Loc.T("切换到浅色主题 (Ctrl+L)"),
-                            _ => store.ToggleTheme(), "btn ghost icon-btn"),
-                        Ui.IconButton("open-settings", UiIcons.Settings, Loc.T("设置"), _ => store.Navigate(AwamPage.Settings), "btn icon-btn"),
-                    ],
+                    Id = "header-menu",
+                    Class = (ClassValue)ArcDesign.Enter("ctx-menu header-menu"),
+                    Style = style,
+                    OnPointerDown = e => e.StopPropagation(),
+                    OnClick = e => e.StopPropagation(),
+                    Children = items,
                 },
             ],
         };
@@ -264,65 +501,18 @@ public sealed partial class HeaderView : Component
             // Optional external link.
         }
     }
-}
 
-public sealed partial class NavView : Component
-{
-    static readonly (AwamPage Page, string Label, AwAUI.Svg.SvgDocument Icon)[] s_tabs =
-    [
-        (AwamPage.Processes, "进程", UiIcons.Layout),
-        (AwamPage.Performance, "性能", UiIcons.Activity),
-        (AwamPage.Services, "服务", UiIcons.Server),
-        (AwamPage.Startup, "启动", UiIcons.Power),
-        (AwamPage.Connections, "连接", UiIcons.Network),
-        (AwamPage.History, "历史", UiIcons.Clock),
-        (AwamPage.Files, "文件", UiIcons.Folder),
-        (AwamPage.Settings, "设置", UiIcons.Settings),
-        (AwamPage.About, "关于", UiIcons.Info),
-    ];
-
-    protected override Node Build()
+    static Node Item(string id, string label, AwAUI.Svg.SvgDocument? icon, Action onClick, string? hint = null, string? hintClass = null)
     {
-        var store = Use<AwamStore>();
-        var current = store.Page.Value;
-        bool demo = store.IsDemo.Value;
-        bool paused = store.Paused.Value;
-
         var children = new NodeList
         {
-            new Div
-            {
-                Class = (AwAUI.UI.ClassValue)"brand",
-                Children = [new Text(Loc.T("本机监视工作台")) { Class = (AwAUI.UI.ClassValue)"card-sub" }],
-            },
+            icon is null ? new Div { Class = (ClassValue)"ctx-icon" } : new Icon(icon) { Size = "14px", Class = (ClassValue)"ctx-icon" },
+            new Text(label) { Class = (ClassValue)"ctx-label" },
         };
-        foreach (var tab in s_tabs)
-        {
-            var page = tab.Page;
-            children.Add(Ui.IconTextButton(
-                "nav-" + page.ToString().ToLowerInvariant(),
-                tab.Icon,
-                Loc.T(tab.Label),
-                _ => store.Navigate(page),
-                current == page ? "nav-item is-active" : "nav-item",
-                iconSize: "14px"));
-        }
-        children.Add(new Div { Class = (AwAUI.UI.ClassValue)"nav-spacer" });
-        children.Add(new Div
-        {
-            Class = (AwAUI.UI.ClassValue)"nav-meta",
-            Children =
-            [
-                new Text(paused ? Loc.T("采样已暂停") : Loc.F("每 {0} 采样", AwamStore.FormatInterval(store.IntervalMs.Value))),
-                new Div
-                {
-                    Class = (AwAUI.UI.ClassValue)(demo ? "pill warn" : "pill success"),
-                    Children = [new Text(demo ? Loc.T("演示数据") : Loc.T("实时数据"))],
-                },
-            ],
-        });
-
-        return new Div { Class = (AwAUI.UI.ClassValue)"nav", Children = children };
+        if (hint is not null) children.Add(new Text(hint) { Class = (ClassValue)(hintClass ?? "ctx-hint") });
+        var item = new Div { Id = id, Class = (ClassValue)"ctx-item", OnClick = _ => onClick(), Children = children };
+        item.Attributes["role"] = "menuitem";
+        return item;
     }
 }
 
@@ -388,6 +578,7 @@ public sealed partial class OverviewStrip : Component
 
     static Node Card(string kind, string label, int device, AwamStore store, string value, string unit, string sub, float[] series, float yMax, string scale, AwAUI.Color color, ChartPalette palette, bool empty, ChartMotionTicker ticker, ChartScroll scroll)
     {
+        var cache = new ChartPaintCache(); // geometry built once per sample, replayed by every scroll frame
         var chart = new DrawingSurface
         {
             Class = (AwAUI.UI.ClassValue)"sparkline",
@@ -400,7 +591,8 @@ public sealed partial class OverviewStrip : Component
                 yMax,
                 palette.Grid,
                 palette.GridStrong,
-                scroll.Fraction()),
+                scroll.Fraction(),
+                cache),
         };
 
         var card = new Div
@@ -456,31 +648,39 @@ public sealed partial class FooterView : Component
         var snap = store.Snapshot.Value;
         bool paused = store.Paused.Value;
         bool demo = store.IsDemo.Value;
-        string duration = snap.IsEmpty ? "—" : $"{snap.SampleDurationMs:0.0} ms";
+        string interval = AwamStore.FormatInterval(store.IntervalMs.Value);
+
+        static Node Stat(string label, string value) => new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"footer-stat",
+            Children = [new Text(label), new Text(value) { Class = (AwAUI.UI.ClassValue)"footer-strong" }],
+        };
+
         var children = new NodeList
         {
-            new Text("Awam v" + AwamStore.AppVersion + " · MIT · AwAUI 0.2.19 · Arc") { Class = (AwAUI.UI.ClassValue)"footer-strong" },
-            new Text(Loc.F("·  {0} 个进程", snap.TotalProcesses)),
-            new Text(Loc.F("·  {0} 线程", Formatting.Count(snap.TotalThreads))),
-            new Text(Loc.F("·  {0} 句柄", Formatting.Count(snap.TotalHandles))),
-            new Text(Loc.F("·  采样 {0}", duration)),
-            new Text(Loc.F("·  历史 {0} 点", Formatting.Count(store.History.Count))),
-            new Div { Class = (AwAUI.UI.ClassValue)"spacer" },
-            new Div { Class = (AwAUI.UI.ClassValue)(paused ? "footer-dot paused" : "footer-dot") },
-            new Text(paused ? Loc.T("已暂停") : demo ? Loc.T("演示采样中") : Loc.T("实时采样中")),
-            new ButtonNode
-            {
-                Class = (AwAUI.UI.ClassValue)"pill",
-                OnClick = _ => store.Navigate(AwamPage.Settings),
-                Children = [new Text(Loc.F("每 {0} 刷新", AwamStore.FormatInterval(store.IntervalMs.Value)))],
-            },
-            new ButtonNode
-            {
-                Class = (AwAUI.UI.ClassValue)"pill",
-                OnClick = _ => store.SetPaused(!store.Paused.Peek()),
-                Children = [new Text(paused ? Loc.T("恢复采样") : Loc.T("暂停采样"))],
-            },
+            new Div { Class = (AwAUI.UI.ClassValue)"pill footer-ver", Children = [new Text("v" + AwamStore.AppVersion)] },
+            Stat(Loc.T("进程"), snap.IsEmpty ? "—" : Formatting.Count(snap.TotalProcesses)),
+            Stat(Loc.T("线程"), snap.IsEmpty ? "—" : Formatting.Count(snap.TotalThreads)),
+            Stat(Loc.T("已运行"), Formatting.Uptime(TimeSpan.FromMilliseconds(Environment.TickCount64))),
         };
+        if (demo) children.Add(new Div { Class = (AwAUI.UI.ClassValue)"pill warn", Children = [new Text(Loc.T("演示数据"))] });
+        children.Add(new Div { Class = (AwAUI.UI.ClassValue)"spacer" });
+        var live = new ButtonNode
+        {
+            Id = "toggle-pause",
+            Class = (AwAUI.UI.ClassValue)(paused ? "pill live paused" : "pill live"),
+            OnClick = _ => store.SetPaused(!store.Paused.Peek()),
+            Children =
+            [
+                new Div { Class = (AwAUI.UI.ClassValue)(paused ? "footer-dot paused" : "footer-dot") },
+                new Text(paused ? Loc.T("已暂停刷新") : Loc.F("每 {0} 刷新", interval)),
+                new Icon(paused ? UiIcons.Play : UiIcons.Pause) { Size = "11px" },
+            ],
+        };
+        live.Attributes["title"] = paused ? Loc.T("继续采样 (Ctrl+P)") : Loc.T("暂停采样 (Ctrl+P)");
+        children.Add(live);
+        if (store.Hardware.IsAdministrator)
+            children.Add(new Div { Class = (AwAUI.UI.ClassValue)"pill", Children = [new Text(Loc.T("管理员"))] });
         return new Div { Class = (AwAUI.UI.ClassValue)"footer", Children = children };
     }
 }

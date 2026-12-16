@@ -144,6 +144,7 @@ public sealed class AwamStore : IDisposable
         }
         TrayCardVisible.Value = true;
         try { _trayCardHost?.ShowAt(anchor); } catch { }
+        ChartMotionTicker.WakeAll();
     }
 
     public void HideTrayCard()
@@ -180,6 +181,7 @@ public sealed class AwamStore : IDisposable
         try
         {
             if (HostWindow is { IsClosed: false } window) window.BringToFront();
+            ChartMotionTicker.WakeAll();
         }
         catch
         {
@@ -202,6 +204,7 @@ public sealed class AwamStore : IDisposable
             {
                 HideTrayCard();
                 window.Hide();
+                TrimRenderMemory?.Invoke(true);
             }
             else
             {
@@ -288,7 +291,9 @@ public sealed class AwamStore : IDisposable
     public int SelectedCount => _selectedPids.Count;
     public bool IsProcessSelected(int pid) => _selectedPids.Contains(pid);
     public State<int> LayoutVersion { get; } = new(0);
-    public State<int> PerformanceDevice { get; } = new(0);
+    public State<int> PerformanceDevice { get; } = new(1);
+    /// <summary>CPU device page: per-core small multiples (true) or the single total-utilisation chart (false).</summary>
+    public State<bool> PerformanceShowCores { get; } = new(true);
     public State<bool> ReduceMotion { get; } = new(false);
     public State<bool> IsLight { get; } = new(true);
     public State<bool> Paused { get; } = new(false);
@@ -451,11 +456,35 @@ public sealed class AwamStore : IDisposable
         _resizeColumn = null;
     }
 
-    public void ResetTableLayout()
+    /// <summary>Shows or hides an optional process-table column (column picker).</summary>
+    public void SetColumnVisible(ProcessSortColumn column, bool visible)
+    {
+        var next = TableLayout.Peek().WithVisible(column, visible);
+        if (ReferenceEquals(next, TableLayout.Peek())) return;
+        Reactive.Batch(() =>
+        {
+            TableLayout.Value = next;
+            LayoutVersion.Value = LayoutVersion.Peek() + 1;
+        });
+    }
+
+    /// <summary>Which header dropdown is open: <see cref="MoreMenuId"/>, <see cref="ColumnsMenuId"/> or null.</summary>
+    public State<string?> OpenMenu { get; } = new((string?)null);
+    public const string MoreMenuId = "more";
+    public const string ColumnsMenuId = "columns";
+
+    public void ToggleMenu(string id) => OpenMenu.Value = OpenMenu.Peek() == id ? null : id;
+
+    public void CloseMenu()
+    {
+        if (OpenMenu.Peek() is not null) OpenMenu.Value = null;
+    }
+
+    public void ResetTableLayout() => Reactive.Batch(() =>
     {
         TableLayout.Value = ProcessTableLayout.Default;
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
-    }
+    });
 
     public ChartPalette Palette => IsLight.Value ? ChartPalette.Light : ChartPalette.Dark;
     public AppLanguage Language => Loc.Current;
@@ -562,11 +591,23 @@ public sealed class AwamStore : IDisposable
             _demoLeak = null;
             _leakTracker.Observe(snapshot);
         }
-        Snapshot.Value = snapshot;
-        PruneSelection(snapshot);
+        // One reactive transaction per sample: the snapshot and any pruned selection notify subscribers once.
+        _publishing = snapshot;
+        Reactive.Batch(_publishSnapshot ??= PublishSnapshot);
+        _publishing = null;
         ApplyProcessRules(snapshot);
         _journal?.Enqueue(snapshot);
         _tray?.Update(snapshot);
+    }
+
+    MonitorSnapshot? _publishing;
+    Action? _publishSnapshot; // cached delegate: no per-sample closure allocation
+
+    void PublishSnapshot()
+    {
+        if (_publishing is not { } snapshot) return;
+        Snapshot.Value = snapshot;
+        PruneSelection(snapshot);
     }
 
     static LeakFinding? BuildDemoLeak(MonitorSnapshot snapshot)
@@ -598,7 +639,7 @@ public sealed class AwamStore : IDisposable
         {
             if (_running || _disposed) return;
             _running = true;
-            Engine.IsPaused = Paused.Value;
+            Engine.IsPaused = Paused.Peek();
             Engine.Start();
         }
         if (OperatingSystem.IsWindows() && _preferences is not null && UpdateAutoUpdate.Peek())
@@ -655,7 +696,7 @@ public sealed class AwamStore : IDisposable
             if (_running)
             {
                 Engine.Stop();
-                Engine.IsPaused = Paused.Value;
+                Engine.IsPaused = Paused.Peek();
                 Engine.Start();
             }
         }
@@ -746,7 +787,21 @@ public sealed class AwamStore : IDisposable
         SavePreferences();
     }
 
-    public void Navigate(AwamPage page) => Page.Value = page;
+    public void Navigate(AwamPage page)
+    {
+        var previous = Page.Peek();
+        Reactive.Batch(() =>
+        {
+            CloseMenu();
+            Page.Value = page;
+        });
+        // Leaving a chart-heavy page releases its retained layers / cached textures (AwAUI perf guide §8).
+        if (previous != page && previous is AwamPage.Performance or AwamPage.History)
+            TrimRenderMemory?.Invoke(false);
+    }
+
+    /// <summary>Host render-cache trim hook (UIHost.TrimMemory), wired by Program. aggressive=true when hidden.</summary>
+    public Action<bool>? TrimRenderMemory { get; set; }
 
     public void CyclePage(int delta)
     {
@@ -770,6 +825,7 @@ public sealed class AwamStore : IDisposable
         if (string.IsNullOrEmpty(key)) return false;
         if (key.Equals("Escape", StringComparison.OrdinalIgnoreCase))
         {
+            if (OpenMenu.Peek() is not null) { CloseMenu(); return true; }
             if (ContextMenu.Peek() is not null) { CloseRowContextMenu(); return true; }
             if (Pending.Peek() is not null) { DismissPending(); return true; }
             if (_selectedPids.Count > 1) { ClearSelection(); return true; }
@@ -827,20 +883,26 @@ public sealed class AwamStore : IDisposable
 
     public void SetViewMode(ProcessViewMode mode)
     {
-        if (ViewMode.Value == mode) return;
-        ViewMode.Value = mode;
-        LayoutVersion.Value = LayoutVersion.Peek() + 1;
+        if (ViewMode.Peek() == mode) return;
+        Reactive.Batch(() =>
+        {
+            ViewMode.Value = mode;
+            LayoutVersion.Value = LayoutVersion.Peek() + 1;
+        });
     }
 
     public void SetSort(ProcessSortColumn column)
     {
-        if (SortColumn.Value == column)
-            SortDescending.Value = !SortDescending.Peek();
-        else
+        Reactive.Batch(() =>
         {
-            SortColumn.Value = column;
-            SortDescending.Value = column != ProcessSortColumn.Name;
-        }
+            if (SortColumn.Peek() == column)
+                SortDescending.Value = !SortDescending.Peek();
+            else
+            {
+                SortColumn.Value = column;
+                SortDescending.Value = column != ProcessSortColumn.Name;
+            }
+        });
     }
 
     public bool IsCollapsed(string groupKey) => _collapsedGroups.Contains(groupKey);
@@ -851,7 +913,9 @@ public sealed class AwamStore : IDisposable
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
     }
 
-    public void SelectProcess(int pid)
+    public void SelectProcess(int pid) => Reactive.Batch(() => SelectProcessCore(pid));
+
+    void SelectProcessCore(int pid)
     {
         if (SelectedPid.Peek() == pid && _selectedPids.Count <= 1)
         {
@@ -868,7 +932,9 @@ public sealed class AwamStore : IDisposable
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
-    public void SelectProcessExplicit(int pid)
+    public void SelectProcessExplicit(int pid) => Reactive.Batch(() => SelectProcessExplicitCore(pid));
+
+    void SelectProcessExplicitCore(int pid)
     {
         _selectedPids.Clear();
         if (pid != 0) _selectedPids.Add(pid);
@@ -877,7 +943,9 @@ public sealed class AwamStore : IDisposable
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
-    public void ToggleMultiSelection(int pid)
+    public void ToggleMultiSelection(int pid) => Reactive.Batch(() => ToggleMultiSelectionCore(pid));
+
+    void ToggleMultiSelectionCore(int pid)
     {
         if (pid == 0) return;
         if (!_selectedPids.Add(pid))
@@ -898,7 +966,9 @@ public sealed class AwamStore : IDisposable
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
-    public void SelectProcessRange(IReadOnlyList<ProcessRow> rows, int targetIndex, int pid)
+    public void SelectProcessRange(IReadOnlyList<ProcessRow> rows, int targetIndex, int pid) => Reactive.Batch(() => SelectProcessRangeCore(rows, targetIndex, pid));
+
+    void SelectProcessRangeCore(IReadOnlyList<ProcessRow> rows, int targetIndex, int pid)
     {
         int anchor = _selectionAnchorPid != 0 ? _selectionAnchorPid : SelectedPid.Peek();
         int anchorIndex = -1;
@@ -923,7 +993,9 @@ public sealed class AwamStore : IDisposable
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
-    public void ClearSelection()
+    public void ClearSelection() => Reactive.Batch(() => ClearSelectionCore());
+
+    void ClearSelectionCore()
     {
         _selectedPids.Clear();
         _selectionAnchorPid = 0;
@@ -931,15 +1003,19 @@ public sealed class AwamStore : IDisposable
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
+    readonly List<int> _staleSelection = [with(capacity: 8)];
+
     void PruneSelection(MonitorSnapshot snapshot)
     {
         if (_selectedPids.Count == 0 || snapshot.IsEmpty) return;
         int removed = 0;
-        List<int> stale = [with(capacity: _selectedPids.Count)];
+        var stale = _staleSelection; // reused scratch list: no per-sample allocation
+        stale.Clear();
         foreach (int pid in _selectedPids)
             if (snapshot.FindProcess(pid) is null) stale.Add(pid);
         for (int i = 0; i < stale.Count; i++)
             if (_selectedPids.Remove(stale[i])) removed++;
+        stale.Clear();
         if (removed == 0) return;
         if (snapshot.FindProcess(SelectedPid.Peek()) is null)
         {
@@ -1166,7 +1242,9 @@ public sealed class AwamStore : IDisposable
         Notify(Loc.T("已恢复默认界面偏好：简体中文、浅色主题、1 秒采样、按应用分组、名称升序。"), NoticeKind.Success);
     }
 
-    public void OpenRowContextMenu(ProcessRow row, double x, double y)
+    public void OpenRowContextMenu(ProcessRow row, double x, double y) => Reactive.Batch(() => OpenRowContextMenuCore(row, x, y));
+
+    void OpenRowContextMenuCore(ProcessRow row, double x, double y)
     {
         if (row.Kind == ProcessRowKind.Process && !_selectedPids.Contains(row.Process.Pid))
             SelectProcessExplicit(row.Process.Pid);
@@ -1175,7 +1253,11 @@ public sealed class AwamStore : IDisposable
         ContextMenu.Value = new ContextMenuRequest(Math.Max(0, x), Math.Max(0, y), row);
     }
 
-    public void CloseRowContextMenu()
+    public void CloseRowContextMenu() => Reactive.Batch(_closeRowContextMenu ??= CloseRowContextMenuCore);
+
+    Action? _closeRowContextMenu;
+
+    void CloseRowContextMenuCore()
     {
         ContextPriorityOpen.Value = false;
         ContextRulePriorityOpen.Value = false;

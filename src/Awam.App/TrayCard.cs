@@ -208,11 +208,12 @@ public sealed partial class TrayCardView : Component
 
     static Div Tile(string label, string value, string unit, string sub, string colorClass, AwAUI.Color color, float[] series, float yMax, bool empty, ChartMotionTicker ticker, ChartScroll scroll)
     {
+        var cache = new ChartPaintCache();
         var spark = new DrawingSurface
         {
             Class = (ClassValue)"tray-tile-spark",
             Ref = ticker.Track(),
-            Draw = ctx => ChartRenderer.DrawWidgetSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, yMax, scroll.Fraction()),
+            Draw = ctx => ChartRenderer.DrawWidgetSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, yMax, scroll.Fraction(), cache),
         };
         NodeList valueChildren = [new Text(value) { Class = (ClassValue)"tray-tile-value" }];
         if (!string.IsNullOrEmpty(unit)) valueChildren.Add(new Text(unit) { Class = (ClassValue)"tray-tile-unit" });
