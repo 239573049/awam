@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
 using Awam.Core;
 using AwAUI.Platform;
 using AwAUI.UI;
@@ -679,43 +680,66 @@ public sealed partial class ProcessDetailPanel : Component
         };
 
         var scroll = new Div { Class = (AwAUI.UI.ClassValue)"side-scroll" };
-        scroll.Children.Add(tiles);
-        if (leak is not null)
+        int detailTab = store.DetailTab.Value;
+        if (detailTab == AwamStore.DetailTabHandles)
         {
-            scroll.Children.Add(new Div
+            AddHandlesTab(store, scroll);
+        }
+        else if (detailTab == AwamStore.DetailTabFingerprint)
+        {
+            AddFingerprintTab(store, scroll);
+        }
+        else
+        {
+            scroll.Children.Add(tiles);
+            if (leak is not null)
             {
-                Class = (AwAUI.UI.ClassValue)"leak-reason side-leak",
-                Children =
-                [
-                    new Icon(UiIcons.Alert) { Size = "13px" },
-                    new Text(ProcessPage.LeakTooltip(leak)) { Class = (AwAUI.UI.ClassValue)"detail-text" },
-                ],
-            });
+                scroll.Children.Add(new Div
+                {
+                    Class = (AwAUI.UI.ClassValue)"leak-reason side-leak",
+                    Children =
+                    [
+                        new Icon(UiIcons.Alert) { Size = "13px" },
+                        new Text(ProcessPage.LeakTooltip(leak)) { Class = (AwAUI.UI.ClassValue)"detail-text" },
+                    ],
+                });
+            }
+
+            var resources = new NodeList
+            {
+                Ui.KV(macLive ? Loc.T("内存") : Loc.T("内存（专用工作集）"), Formatting.Bytes(p.EffectivePrivateWorkingSetBytes)),
+                macLive ? null : Ui.KV(Loc.T("提交内存"), Formatting.Bytes(p.CommitBytes)),
+                Ui.KV(Loc.T("完整工作集（含共享页）"), Formatting.Bytes(p.WorkingSetBytes)),
+                Ui.KV(Loc.T("磁盘读 / 写"), $"{Formatting.Rate(p.DiskReadBytesPerSec)} / {Formatting.Rate(p.DiskWriteBytesPerSec)}"),
+                snap.GpuAvailable ? Ui.KV("GPU", Formatting.Percent(p.GpuPercent)) : null,
+                Ui.KV(Loc.T("线程 / 句柄"), $"{p.Threads.ToString(CultureInfo.InvariantCulture)} / {p.Handles.ToString(CultureInfo.InvariantCulture)}"),
+            };
+            if (hasCluster)
+            {
+                resources.Add(Ui.KV(Loc.T("应用内存合计"), Formatting.Bytes(aggregate.PrivateWorkingSetBytes)));
+                resources.Add(Ui.KV(Loc.T("磁盘读 / 写合计"), $"{Formatting.Rate(aggregate.DiskRead)} / {Formatting.Rate(aggregate.DiskWrite)}"));
+            }
+            scroll.Children.Add(Section(Loc.T("资源"), resources));
+            scroll.Children.Add(Section(Loc.T("信息"), [
+                Ui.KV("PID", p.Pid.ToString(CultureInfo.InvariantCulture)),
+                Ui.KV(Loc.T("父进程"), $"{parentName} ({p.ParentPid})"),
+                Ui.KV(Loc.T("启动时间"), Formatting.StartedAt(p.CreateTime100ns)),
+                string.IsNullOrWhiteSpace(p.Meta.Description) ? null : Ui.KV(Loc.T("说明"), p.Meta.Description),
+                new Text(path ?? Loc.T("无法读取完整路径（可能需要更高权限或进程已退出）。")) { Class = (AwAUI.UI.ClassValue)"detail-text side-path" },
+            ]));
+            scroll.Children.Add(new Text(Loc.T("右键单击进程可调整优先级、效率模式或结束进程树。")) { Class = (AwAUI.UI.ClassValue)"tip-line side-hint" });
         }
 
-        var resources = new NodeList
+        var tabs = new Div
         {
-            Ui.KV(macLive ? Loc.T("内存") : Loc.T("内存（专用工作集）"), Formatting.Bytes(p.EffectivePrivateWorkingSetBytes)),
-            macLive ? null : Ui.KV(Loc.T("提交内存"), Formatting.Bytes(p.CommitBytes)),
-            Ui.KV(Loc.T("完整工作集（含共享页）"), Formatting.Bytes(p.WorkingSetBytes)),
-            Ui.KV(Loc.T("磁盘读 / 写"), $"{Formatting.Rate(p.DiskReadBytesPerSec)} / {Formatting.Rate(p.DiskWriteBytesPerSec)}"),
-            snap.GpuAvailable ? Ui.KV("GPU", Formatting.Percent(p.GpuPercent)) : null,
-            Ui.KV(Loc.T("线程 / 句柄"), $"{p.Threads.ToString(CultureInfo.InvariantCulture)} / {p.Handles.ToString(CultureInfo.InvariantCulture)}"),
+            Class = (AwAUI.UI.ClassValue)"detail-tabs",
+            Children =
+            [
+                DetailTabButton(store, AwamStore.DetailTabOverview, "detail-tab-overview", Loc.T("概览")),
+                DetailTabButton(store, AwamStore.DetailTabHandles, "detail-tab-handles", Loc.T("句柄")),
+                DetailTabButton(store, AwamStore.DetailTabFingerprint, "detail-tab-fingerprint", Loc.T("指纹")),
+            ],
         };
-        if (hasCluster)
-        {
-            resources.Add(Ui.KV(Loc.T("应用内存合计"), Formatting.Bytes(aggregate.PrivateWorkingSetBytes)));
-            resources.Add(Ui.KV(Loc.T("磁盘读 / 写合计"), $"{Formatting.Rate(aggregate.DiskRead)} / {Formatting.Rate(aggregate.DiskWrite)}"));
-        }
-        scroll.Children.Add(Section(Loc.T("资源"), resources));
-        scroll.Children.Add(Section(Loc.T("信息"), [
-            Ui.KV("PID", p.Pid.ToString(CultureInfo.InvariantCulture)),
-            Ui.KV(Loc.T("父进程"), $"{parentName} ({p.ParentPid})"),
-            Ui.KV(Loc.T("启动时间"), Formatting.StartedAt(p.CreateTime100ns)),
-            string.IsNullOrWhiteSpace(p.Meta.Description) ? null : Ui.KV(Loc.T("说明"), p.Meta.Description),
-            new Text(path ?? Loc.T("无法读取完整路径（可能需要更高权限或进程已退出）。")) { Class = (AwAUI.UI.ClassValue)"detail-text side-path" },
-        ]));
-        scroll.Children.Add(new Text(Loc.T("右键单击进程可调整优先级、效率模式或结束进程树。")) { Class = (AwAUI.UI.ClassValue)"tip-line side-hint" });
 
         var row = new ProcessRow { Kind = ProcessRowKind.Process, Key = "pid:" + p.Pid.ToString(CultureInfo.InvariantCulture), Title = p.FriendlyName, Process = p, Members = [p] };
         var actions = new Div
@@ -733,9 +757,184 @@ public sealed partial class ProcessDetailPanel : Component
         return new Div
         {
             Class = (AwAUI.UI.ClassValue)"card side-card",
-            Children = [head, scroll, actions],
+            Children = [head, tabs, scroll, actions],
         };
     }
+
+    static Node DetailTabButton(AwamStore store, int tab, string id, string label)
+    {
+        var button = new ButtonNode
+        {
+            Id = id,
+            Class = (AwAUI.UI.ClassValue)("detail-tab" + (store.DetailTab.Peek() == tab ? " is-active" : "")),
+            OnClick = _ => store.SelectDetailTab(tab),
+            Children = [new Text(label)],
+        };
+        button.Attributes["data-detail-tab"] = tab.ToString(CultureInfo.InvariantCulture);
+        return button;
+    }
+
+    static void AddRetryMessage(AwamStore store, Div scroll, string message, string retryId)
+    {
+        scroll.Children.Add(new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"side-section",
+            Children =
+            [
+                new Text(message) { Class = (AwAUI.UI.ClassValue)"detail-text" },
+                Ui.Button(retryId, Loc.T("重试"), _ => store.RefreshDetailInspection(), "btn sm"),
+            ],
+        });
+    }
+
+    static void AddHandlesTab(AwamStore store, Div scroll)
+    {
+        var state = store.DetailHandles.Value;
+        if (state.Loading)
+        {
+            scroll.Children.Add(new Text(Loc.T("正在读取句柄…")) { Class = (AwAUI.UI.ClassValue)"detail-text" });
+            return;
+        }
+        if (state.Error is { Length: > 0 } error)
+        {
+            AddRetryMessage(store, scroll, error, "detail-handles-retry");
+            return;
+        }
+        if (state.Result is not { Success: true } result)
+        {
+            AddRetryMessage(store, scroll, Loc.T("读取句柄失败。"), "detail-handles-retry");
+            return;
+        }
+
+        scroll.Children.Add(new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"handle-toolbar",
+            Children =
+            [
+                new Text(Loc.F("共 {0} 个句柄", result.TotalCount)) { Class = (AwAUI.UI.ClassValue)"section-label" },
+                Ui.IconButton("detail-handles-refresh", UiIcons.Refresh, Loc.T("刷新"), _ => store.RefreshDetailInspection(), "btn sm ghost icon-btn", size: "12px"),
+            ],
+        });
+        if (result.Truncated)
+            scroll.Children.Add(new Text(Loc.F("仅解析前 {0} 个句柄。", result.Handles.Length)) { Class = (AwAUI.UI.ClassValue)"detail-text" });
+        if (result.Handles.Length == 0)
+        {
+            scroll.Children.Add(new Text(Loc.T("未找到可解析的句柄。")) { Class = (AwAUI.UI.ClassValue)"detail-text" });
+            return;
+        }
+        const int maxRendered = 160;
+        int shown = Math.Min(result.Handles.Length, maxRendered);
+        if (result.Handles.Length > shown)
+            scroll.Children.Add(new Text(Loc.F("仅显示前 {0} 个（共 {1} 个）。", shown, result.TotalCount)) { Class = (AwAUI.UI.ClassValue)"detail-text" });
+
+        var list = new Div { Id = "detail-handles-list", Class = (AwAUI.UI.ClassValue)"handle-list" };
+        list.Attributes["data-handle-count"] = result.Handles.Length.ToString(CultureInfo.InvariantCulture);
+        for (int i = 0; i < shown; i++)
+        {
+            var h = result.Handles[i];
+            string name = string.IsNullOrEmpty(h.Name) ? "—" : h.Name;
+            var row = new Div
+            {
+                Class = (AwAUI.UI.ClassValue)"handle-row",
+                Children =
+                [
+                    new Div
+                    {
+                        Class = (AwAUI.UI.ClassValue)"handle-top",
+                        Children =
+                        [
+                            new Text(h.TypeName) { Class = (AwAUI.UI.ClassValue)"handle-type" },
+                            new Text("0x" + h.HandleValue.ToString("X", CultureInfo.InvariantCulture)) { Class = (AwAUI.UI.ClassValue)"handle-value mono" },
+                        ],
+                    },
+                    new Text(name) { Class = (AwAUI.UI.ClassValue)"handle-name mono" },
+                ],
+            };
+            row.Attributes["title"] = $"0x{h.HandleValue.ToString("X", CultureInfo.InvariantCulture)} · {h.TypeName}\n{name}\nAccess: 0x{h.GrantedAccess.ToString("X", CultureInfo.InvariantCulture)}";
+            list.Children.Add(row);
+        }
+        scroll.Children.Add(list);
+    }
+
+    void AddFingerprintTab(AwamStore store, Div scroll)
+    {
+        var state = store.DetailFingerprint.Value;
+        if (state.Loading)
+        {
+            scroll.Children.Add(new Text(Loc.T("正在计算文件指纹与数字签名…")) { Class = (AwAUI.UI.ClassValue)"detail-text" });
+            return;
+        }
+        if (state.Error is { Length: > 0 } error)
+        {
+            AddRetryMessage(store, scroll, error, "detail-fingerprint-retry");
+            return;
+        }
+        if (state.Result is not { } f)
+        {
+            AddRetryMessage(store, scroll, Loc.F("计算文件指纹失败：{0}", Loc.T("未知")), "detail-fingerprint-retry");
+            return;
+        }
+
+        var fileSection = new Div { Class = (AwAUI.UI.ClassValue)"side-section" };
+        fileSection.Children.Add(new Text(Loc.T("文件指纹")) { Class = (AwAUI.UI.ClassValue)"section-label" });
+        var hash = new Text(f.Sha256) { Class = (AwAUI.UI.ClassValue)"fp-hash mono" };
+        hash.Attributes["data-sha256"] = f.Sha256;
+        fileSection.Children.Add(hash);
+        fileSection.Children.Add(Ui.KV(Loc.T("文件大小"), Formatting.Bytes(f.SizeBytes)));
+        fileSection.Children.Add(Ui.KV(Loc.T("修改时间"), f.LastWriteTimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
+        scroll.Children.Add(fileSection);
+
+        var sigSection = new Div { Class = (AwAUI.UI.ClassValue)"side-section" };
+        sigSection.Children.Add(new Text(Loc.T("数字签名")) { Class = (AwAUI.UI.ClassValue)"section-label" });
+        sigSection.Children.Add(Ui.KV(Loc.T("签名状态"), SignatureStatusLabel(f.SignatureStatus), strong: true));
+        if (!string.IsNullOrWhiteSpace(f.Signer)) sigSection.Children.Add(Ui.KV(Loc.T("签名者"), f.Signer));
+        if (!string.IsNullOrWhiteSpace(f.Issuer)) sigSection.Children.Add(Ui.KV(Loc.T("颁发者"), f.Issuer));
+        if (!string.IsNullOrWhiteSpace(f.CertificateSha256)) sigSection.Children.Add(Ui.KV(Loc.T("证书 SHA-256 指纹"), f.CertificateSha256));
+        if (f.NotBefore is { } notBefore && f.NotAfter is { } notAfter)
+            sigSection.Children.Add(Ui.KV(Loc.T("有效期"), $"{notBefore.ToLocalTime():yyyy-MM-dd} – {notAfter.ToLocalTime():yyyy-MM-dd}"));
+        if (f.SignatureStatus != SignatureStatus.Verified && f.VerifyError is { } verifyError)
+            sigSection.Children.Add(Ui.KV(Loc.T("校验代码"), "0x" + verifyError.ToString("X8", CultureInfo.InvariantCulture)));
+        scroll.Children.Add(sigSection);
+
+        scroll.Children.Add(new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"handle-toolbar",
+            Children =
+            [
+                Ui.IconTextButton("detail-copy-fingerprint", UiIcons.Copy, Loc.T("复制 SHA-256"), _ => CopyFingerprint(store, f.Sha256, "SHA-256"), "btn sm"),
+                Ui.IconButton("detail-fingerprint-refresh", UiIcons.Refresh, Loc.T("刷新"), _ => store.RefreshDetailInspection(), "btn sm ghost icon-btn", size: "12px"),
+            ],
+        });
+    }
+
+    void CopyFingerprint(AwamStore store, string text, string label)
+    {
+        var clipboard = Root?.Input.Clipboard;
+        _ = CopyFingerprintAsync(store, clipboard, text, label);
+    }
+
+    static async Task CopyFingerprintAsync(AwamStore store, Clipboard? clipboard, string text, string label)
+    {
+        bool ok = false;
+        try
+        {
+            if (clipboard is not null) ok = await clipboard.SetTextAsync(text).ConfigureAwait(true);
+        }
+        catch
+        {
+            ok = false;
+        }
+        store.Notify(ok ? Loc.F("已复制{0}。", label) : Loc.T("复制失败：当前平台不支持剪贴板。"), ok ? NoticeKind.Success : NoticeKind.Error);
+    }
+
+    static string SignatureStatusLabel(SignatureStatus status) => status switch
+    {
+        SignatureStatus.Verified => Loc.T("有效（受信任）"),
+        SignatureStatus.NotSigned => Loc.T("未嵌入签名"),
+        SignatureStatus.Untrusted => Loc.T("签名有效但证书不受信任"),
+        SignatureStatus.Invalid => Loc.T("签名无效或文件已被修改"),
+        _ => Loc.T("当前平台不可用"),
+    };
 
     static Div Tile(string kind, string label, string value) => new()
     {

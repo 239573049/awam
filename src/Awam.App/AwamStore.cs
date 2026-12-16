@@ -29,6 +29,18 @@ public sealed record PendingAction(
 /// <summary>Open context-menu request anchored at pointer coordinates in the logical client area.</summary>
 public sealed record ContextMenuRequest(double X, double Y, ProcessRow Row);
 
+/// <summary>On-demand handle inspection state for the selected process (never populated by periodic sampling).</summary>
+public sealed record ProcessHandlesInspection(bool Loading, ProcessHandleSnapshot? Result, string? Error)
+{
+    public static readonly ProcessHandlesInspection Idle = new(false, null, null);
+}
+
+/// <summary>On-demand SHA-256/Authenticode fingerprint state for the selected process.</summary>
+public sealed record ProcessFingerprintInspection(bool Loading, ProcessFingerprint? Result, string? Error)
+{
+    public static readonly ProcessFingerprintInspection Idle = new(false, null, null);
+}
+
 /// <summary>
 /// UI-facing application state. Discrete structural state lives in AwAUI <see cref="State{T}"/>; monitoring goes through
 /// a single immutable <see cref="MonitorSnapshot"/> state so every component that reads it updates once per sample.
@@ -326,6 +338,14 @@ public sealed class AwamStore : IDisposable
     public State<bool> SortDescending { get; } = new(false);
     public State<int> SelectedPid { get; } = new(0);
     public State<int> SelectionVersion { get; } = new(0);
+    public const int DetailTabOverview = 0;
+    public const int DetailTabHandles = 1;
+    public const int DetailTabFingerprint = 2;
+    /// <summary>Detail-pane tab: 0 overview, 1 handles, 2 fingerprint. Resets whenever selection changes.</summary>
+    public State<int> DetailTab { get; } = new(DetailTabOverview);
+    public State<ProcessHandlesInspection> DetailHandles { get; } = new(ProcessHandlesInspection.Idle);
+    public State<ProcessFingerprintInspection> DetailFingerprint { get; } = new(ProcessFingerprintInspection.Idle);
+    int _detailRequestVersion;
     public State<int> RulesVersion { get; } = new(0);
     public IReadOnlyList<ProcessRule> Rules => _rules;
     public int SelectedCount => _selectedPids.Count;
@@ -860,6 +880,7 @@ public sealed class AwamStore : IDisposable
             _selectionAnchorPid = 0;
             _ruleApplied.Clear();
             SelectedPid.Value = 0;
+            ResetDetailInspection();
             SelectionVersion.Value = SelectionVersion.Peek() + 1;
             LayoutVersion.Value = LayoutVersion.Peek() + 1;
             _tray?.Update(Snapshot.Peek());
@@ -1033,6 +1054,7 @@ public sealed class AwamStore : IDisposable
             SelectedPid.Value = pid;
         }
         _selectionAnchorPid = pid;
+        ResetDetailInspection();
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
@@ -1044,6 +1066,7 @@ public sealed class AwamStore : IDisposable
         if (pid != 0) _selectedPids.Add(pid);
         _selectionAnchorPid = pid;
         SelectedPid.Value = pid;
+        ResetDetailInspection();
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
@@ -1067,6 +1090,7 @@ public sealed class AwamStore : IDisposable
             SelectedPid.Value = pid;
         }
         _selectionAnchorPid = pid;
+        ResetDetailInspection();
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
@@ -1094,6 +1118,7 @@ public sealed class AwamStore : IDisposable
         }
         if (_selectedPids.Count == 0) _selectedPids.Add(pid);
         SelectedPid.Value = pid;
+        ResetDetailInspection();
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
@@ -1104,7 +1129,16 @@ public sealed class AwamStore : IDisposable
         _selectedPids.Clear();
         _selectionAnchorPid = 0;
         SelectedPid.Value = 0;
+        ResetDetailInspection();
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
+    }
+
+    void ResetDetailInspection()
+    {
+        Interlocked.Increment(ref _detailRequestVersion);
+        if (DetailTab.Peek() != DetailTabOverview) DetailTab.Value = DetailTabOverview;
+        if (!ReferenceEquals(DetailHandles.Peek(), ProcessHandlesInspection.Idle)) DetailHandles.Value = ProcessHandlesInspection.Idle;
+        if (!ReferenceEquals(DetailFingerprint.Peek(), ProcessFingerprintInspection.Idle)) DetailFingerprint.Value = ProcessFingerprintInspection.Idle;
     }
 
     readonly List<int> _staleSelection = [with(capacity: 8)];
@@ -1127,6 +1161,7 @@ public sealed class AwamStore : IDisposable
             foreach (int remaining in _selectedPids) { next = remaining; break; }
             SelectedPid.Value = next;
         }
+        ResetDetailInspection();
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
     }
 
@@ -1341,6 +1376,7 @@ public sealed class AwamStore : IDisposable
         _selectedPids.Clear();
         _selectionAnchorPid = 0;
         SelectedPid.Value = 0;
+        ResetDetailInspection();
         SelectionVersion.Value = SelectionVersion.Peek() + 1;
         ContextMenu.Value = null;
         TableLayout.Value = ProcessTableLayout.Default;
@@ -1615,6 +1651,111 @@ public sealed class AwamStore : IDisposable
     public void RequestOpenFileLocation(ProcessRow row)
     {
         _ = OpenRowLocationAsync(row);
+    }
+
+    /// <summary>Switches the detail pane tab. Handles/fingerprint are loaded lazily only when their tab is opened.</summary>
+    public void SelectDetailTab(int tab)
+    {
+        if (_disposed || tab < DetailTabOverview || tab > DetailTabFingerprint) return;
+        if (DetailTab.Peek() == tab) return;
+        DetailTab.Value = tab;
+        if (tab == DetailTabHandles) StartHandlesInspection();
+        else if (tab == DetailTabFingerprint) StartFingerprintInspection();
+    }
+
+    public void RefreshDetailInspection()
+    {
+        if (_disposed) return;
+        int tab = DetailTab.Peek();
+        if (tab == DetailTabHandles) StartHandlesInspection();
+        else if (tab == DetailTabFingerprint) StartFingerprintInspection();
+    }
+
+    void StartHandlesInspection()
+    {
+        int version = Interlocked.Increment(ref _detailRequestVersion);
+        int pid = SelectedPid.Peek();
+        if (pid == 0 || Snapshot.Peek().FindProcess(pid) is null)
+        {
+            DetailHandles.Value = new ProcessHandlesInspection(false, null, Loc.T("请选择一个进程。"));
+            return;
+        }
+        if (IsDemo.Peek())
+        {
+            DetailHandles.Value = new ProcessHandlesInspection(false, null, Loc.T("演示模式不读取真实句柄。"));
+            return;
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            DetailHandles.Value = new ProcessHandlesInspection(false, null, Loc.T("当前平台不支持查看进程句柄。"));
+            return;
+        }
+        DetailHandles.Value = new ProcessHandlesInspection(true, null, null);
+        _ = LoadHandlesAsync(version, pid);
+    }
+
+    async Task LoadHandlesAsync(int version, int pid)
+    {
+        ProcessHandleSnapshot result;
+        try
+        {
+            result = await Task.Run(() => ProcessHandleService.Load(pid)).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            result = new ProcessHandleSnapshot(false, Localizer.F("读取进程句柄失败：{0}", ex.Message), [], 0, false);
+        }
+        if (_disposed || version != Volatile.Read(ref _detailRequestVersion)) return;
+        DetailHandles.Value = new ProcessHandlesInspection(false, result, result.Success ? null : result.Error ?? Loc.T("读取句柄失败。"));
+    }
+
+    void StartFingerprintInspection()
+    {
+        int version = Interlocked.Increment(ref _detailRequestVersion);
+        int pid = SelectedPid.Peek();
+        if (pid == 0 || Snapshot.Peek().FindProcess(pid) is null)
+        {
+            DetailFingerprint.Value = new ProcessFingerprintInspection(false, null, Loc.T("请选择一个进程。"));
+            return;
+        }
+        if (IsDemo.Peek())
+        {
+            DetailFingerprint.Value = new ProcessFingerprintInspection(false, null, Loc.T("演示模式没有真实可执行文件指纹。"));
+            return;
+        }
+        DetailFingerprint.Value = new ProcessFingerprintInspection(true, null, null);
+        _ = LoadFingerprintAsync(version, pid);
+    }
+
+    async Task LoadFingerprintAsync(int version, int pid)
+    {
+        ProcessFingerprint? result = null;
+        string? error = null;
+        try
+        {
+            (result, error) = await Task.Run(() =>
+            {
+                string? path = ProcessActions.TryGetPath(pid);
+                if (string.IsNullOrEmpty(path))
+                    return ((ProcessFingerprint?)null, (string?)Localizer.T("无法读取进程的可执行文件路径（可能需要更高权限或进程已退出）。"));
+                if (!File.Exists(path))
+                    return (null, Localizer.F("可执行文件已不存在：{0}", path));
+                try
+                {
+                    return (ProcessFingerprintService.Compute(path), null);
+                }
+                catch (Exception ex)
+                {
+                    return (null, Localizer.F("计算文件指纹失败：{0}", ex.Message));
+                }
+            }).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            error = Localizer.F("计算文件指纹失败：{0}", ex.Message);
+        }
+        if (_disposed || version != Volatile.Read(ref _detailRequestVersion)) return;
+        DetailFingerprint.Value = new ProcessFingerprintInspection(false, result, error);
     }
 
     async Task OpenRowLocationAsync(ProcessRow row)

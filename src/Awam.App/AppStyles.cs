@@ -373,6 +373,22 @@ public static class AppStyles
         .tip-title { color: var(--text); font-size: 11px; font-weight: 600; }
         .tip-line { color: var(--muted); font-size: 10px; line-height: 16px; white-space: normal; }
         .detail-text { color: var(--text-2); font-size: 10.5px; line-height: 16px; white-space: normal; word-break: break-all; }
+        .detail-tabs { flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 7px 12px 0 12px; border-bottom: 1px solid var(--border-soft); }
+        .detail-tab {
+            height: 27px; padding: 0 11px; display: flex; align-items: center; justify-content: center;
+            border: 1px solid transparent; border-bottom: none; border-radius: 7px 7px 0 0;
+            background-color: transparent; color: var(--text-2); font-size: 11px; cursor: pointer;
+        }
+        .detail-tab:hover { color: var(--text); background-color: var(--card-2); }
+        .detail-tab.is-active { background-color: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); font-weight: 600; }
+        .handle-toolbar { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .handle-list { flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+        .handle-row { flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border: 1px solid var(--border-soft); border-radius: 7px; background-color: var(--card-2); }
+        .handle-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .handle-type { color: var(--accent); font-size: 10px; font-weight: 600; white-space: nowrap; }
+        .handle-value { color: var(--muted); font-size: 9.5px; white-space: nowrap; }
+        .handle-name { color: var(--text-2); font-size: 10px; line-height: 15px; white-space: normal; word-break: break-all; }
+        .fp-hash { color: var(--text); font-size: 10px; line-height: 16px; word-break: break-all; }
         .hw-row { flex-shrink: 0; display: flex; align-items: center; gap: 9px; padding: 8px 9px; border: 1px solid var(--border-soft); border-radius: 8px; background-color: var(--card-2); }
         .hw-icon {
             width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;

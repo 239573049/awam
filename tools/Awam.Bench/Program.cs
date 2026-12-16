@@ -18,7 +18,78 @@ public static class Program
         if (mode is "live" or "all") LiveProbe();
         if (mode is "bench" or "all") RunBenchmarks();
         if (mode is "profile" or "all") RunProfile();
+        if (mode is "inspector" or "all") RunInspectorProfile();
         return 0;
+    }
+
+    static void RunInspectorProfile()
+    {
+        Console.WriteLine("=== Process inspector benchmark (on-demand handles / fingerprint) ===");
+        if (OperatingSystem.IsWindows())
+        {
+            _ = ProcessHandleService.Load(Environment.ProcessId); // warm code paths
+            long allocBefore = GC.GetAllocatedBytesForCurrentThread();
+            var swHint = Stopwatch.StartNew();
+            ProcessHandleSnapshot last = null!;
+            const int handleRounds = 10;
+            for (int i = 0; i < handleRounds; i++)
+                last = ProcessHandleService.Load(Environment.ProcessId);
+            swHint.Stop();
+            long handleAlloc = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+            Console.WriteLine($"ProcessHandleService.Load(self: total={last.TotalCount}, resolved={last.Handles.Length}, truncated={last.Truncated}): {swHint.Elapsed.TotalMilliseconds / handleRounds:0.00} ms/call, {handleAlloc / handleRounds:N0} B/call allocated");
+
+            try
+            {
+                var candidates = Process.GetProcesses()
+                    .Select(p => (Process: p, Handles: SafeHandleCount(p)))
+                    .Where(x => x.Process.Id != Environment.ProcessId && x.Handles >= 0)
+                    .OrderByDescending(x => x.Handles)
+                    .Take(6);
+                foreach (var (candidate, handleCount) in candidates)
+                {
+                    using (candidate)
+                    {
+                        var probe = ProcessHandleService.Load(candidate.Id);
+                        if (!probe.Success) continue;
+                        var swHeavy = Stopwatch.StartNew();
+                        var heavy = ProcessHandleService.Load(candidate.Id);
+                        swHeavy.Stop();
+                        Console.WriteLine($"ProcessHandleService.Load({candidate.ProcessName}[{candidate.Id}]: total={heavy.TotalCount} ~= {handleCount}, resolved={heavy.Handles.Length}, truncated={heavy.Truncated}): {swHeavy.Elapsed.TotalMilliseconds:0.00} ms/call");
+                        break;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        string self = Environment.ProcessPath!;
+        _ = ProcessFingerprintService.Compute(self, useCache: false); // warm code paths / JIT
+        ProcessFingerprintService.ClearCache();
+        var sw = Stopwatch.StartNew();
+        var cold = ProcessFingerprintService.Compute(self);
+        sw.Stop();
+        double coldMs = sw.Elapsed.TotalMilliseconds;
+        const int warmRounds = 1000;
+        sw.Restart();
+        ProcessFingerprint warm = cold;
+        for (int i = 0; i < warmRounds; i++) warm = ProcessFingerprintService.Compute(self);
+        sw.Stop();
+        Console.WriteLine($"ProcessFingerprintService.Compute(self: {cold.SizeBytes / 1024.0:N1} KiB, status={cold.SignatureStatus}, signer={cold.Signer ?? "none"}): cold {coldMs:0.0} ms, cached {sw.Elapsed.TotalMilliseconds * 1e6 / warmRounds:0} ns/call, sameInstance={ReferenceEquals(cold, warm)}");
+
+        string tempFile = Path.Combine(Path.GetTempPath(), "awam-fp-bench-" + Guid.NewGuid().ToString("N") + ".bin");
+        try
+        {
+            using (var stream = File.Create(tempFile)) stream.SetLength(32L << 20);
+            sw.Restart();
+            var large = ProcessFingerprintService.Compute(tempFile, useCache: false);
+            sw.Stop();
+            double seconds = Math.Max(0.0001, sw.Elapsed.TotalSeconds);
+            Console.WriteLine($"ProcessFingerprintService.Compute(32 MiB temp file, cold): {sw.Elapsed.TotalMilliseconds:0.0} ms ({32.0 / seconds:0} MiB/s), sha256={large.Sha256[..12]}…");
+        }
+        finally
+        {
+            try { File.Delete(tempFile); } catch { }
+        }
     }
 
     static void RunProfile()
@@ -93,6 +164,11 @@ public static class Program
             Console.WriteLine($"{sampler.GetType().Name}.Sample x{rounds} (250 ms apart): {ms:0.00} ms/sample, {alloc / rounds:N0} B/sample allocated, avg-processes={avgProcesses}");
             if (sampler is WindowsSystemSampler) Console.WriteLine($"   last profile: total={last.TotalMs:0.00} mem={last.MemoryMs:0.00} cpu={last.CpuMs:0.00} pdh={last.PdhMs:0.00} procs={last.ProcessesMs:0.00} (ntquery={last.NtQueryMs:0.00} windows={last.WindowEnumMs:0.00} parseLoop={last.ParseLoopMs:0.00})");
         }
+    }
+
+    static int SafeHandleCount(Process process)
+    {
+        try { return process.HandleCount; } catch { return -1; }
     }
 
     static void LiveProbe()
