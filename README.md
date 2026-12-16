@@ -35,9 +35,9 @@ open bin/osx-arm64/Awam.app
 - 界面框架：AwAUI 0.2.19 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记 · NuGet 版本由 `Directory.Packages.props` 集中管理
 - 运行环境：Windows 10 22H2+ / Windows 11 · .NET 11 SDK 构建 C# 15（目标框架 `net10.0-windows`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.10.0** —— 标题栏新增**窗口置顶（Always on top）**按钮；修复**托盘图标** `ICONINFO` 结构布局（原缺失 hotspot 字段导致 HICON 无效/显示空白），自定义绿色性能条图标恢复正常显示；修复**字体发糊**：主窗口/托盘卡改为 `TextAntialiasingMode.Auto` 并默认使用**软件渲染**以启用 Windows ClearType 子像素 LCD 文本（AwAUI GPU 后端仅灰度字形），需要 D3D11 可显式传 `--gpu`；**常驻内存优化**：工作站 GC 禁用并发 GC、`RetainVM=false`、`ConserveMemory=5`，配合默认软件路径降低内存占用。保留进程多选批量操作、启动规则、Windows `Ctrl+Alt+Esc` 全局热键、C# 15 技能与低内存优化、提交内存列、横向滚动、关闭到托盘、托盘悬停卡、顶部语言切换；NativeAOT 约 13.5 MiB
+- 当前版本：**v0.10.1** —— 修复**自动更新 403**：默认改为读取不限 API 配额的 GitHub Releases **Atom feed**（`releases.atom`）并解析新版本、纯文本说明与确定性 `Awam.exe` 下载地址；GitHub REST API 仅作为回退，避免共享公网 IP 下未认证 API 60 次/小时限流导致 `HTTP 403`。保留 v0.10.0 的**窗口置顶按钮**、**托盘图标 `ICONINFO` 修复**、**ClearType 子像素文本 + 默认软件渲染**（`--gpu` 可选 D3D11）、工作站非并发 GC / `RetainVM=false` / `ConserveMemory=5` 常驻内存优化，以及进程多选、启动规则、全局热键、C# 15 低内存优化与提交内存列等功能；NativeAOT 约 13.5 MiB
 
-![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.10.0/processes-light.png)
+![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.10.1/processes-light.png)
 
 > 真实桌面运行截图：`artifacts/desktop-demo.png`（NativeAOT `--demo` 无边框自绘窗口）、`artifacts/desktop-live.png`（实时数据，全部可访问进程真实 exe 图标）、`artifacts/desktop-tray-card.png`（托盘悬停卡片真实窗口）与 `artifacts/desktop-table-scroll.png`（窄窗口 10 列超宽时的横向滚动条）。
 
@@ -58,7 +58,7 @@ open bin/osx-arm64/Awam.app
 
 | 进程页（默认浅色 · 应用父行汇总） | 进程页（应用右键菜单） |
 | --- | --- |
-| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.10.0/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.10.1/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | 进程页（疑似内存泄漏详情） | 进程页（深色主题） |
 | --- | --- |
@@ -78,11 +78,11 @@ open bin/osx-arm64/Awam.app
 
 | 托盘悬停迷你趋势卡（Bento Grid · 无头预览） | 真实桌面 · 托盘悬停迷你趋势卡（AOT 窗口） |
 | --- | --- |
-| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.0/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-tray-card.png) |
+| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.1/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-tray-card.png) |
 
 | 真实桌面 · 窄窗口横向滚动条（AOT） | 真实桌面 · 顶部语言按钮与提交内存列 |
 | --- | --- |
-| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.10.0/desktop-demo.png) |
+| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.10.1/desktop-demo.png) |
 
 | 性能 · CPU 与每逻辑处理器 | 历史回溯（单击曲线回看时刻） |
 | --- | --- |
@@ -164,17 +164,17 @@ open bin/osx-arm64/Awam.app
 - **启动规则**：右键菜单可为 exe 保存启动时优先级与/或效率模式，写入本机 `preferences.txt`，实时采样对新进程应用一次；设置页可查看/删除规则；演示数据不执行系统操作。
 - **Windows 全局热键**：`Ctrl+Alt+Esc` 显示/隐藏主窗口（`RegisterHotKey` 绑定托盘隐藏窗口，冲突时静默降级），窗口内快捷键与设置页说明同步更新。
 - **C# 15 技能与代码优化**：仓库内置 `.agents/skills/csharp-15`（`SKILL.md` + 8 篇 references）；采用 C# 15 集合表达式参数 `[with(capacity: …)]` / `[with(comparer), …]` 预分配高频列表与集合、用带标签 `continue` 简化 PDH GPU 实例名嵌套扫描、进程过滤直接写入结果数组避免中间 `List<T>`，并启用 `<LangVersion>15</LangVersion>` 与 `.editorconfig` IDE0410 提示。
-- **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,173,696 B（13.5 MiB，−12.4%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
+- **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,182,400 B（13.5 MiB，−12.4%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
 
-### v0.10.0 验证结果
+### v0.10.1 验证结果
 
 | 项目 | 结果 |
 | --- | --- |
-| 自动化测试 | **107 / 107 通过**（Release 与 Debug；含提交内存排序/横向滚动容器、顶部语言循环与关闭行为、托盘悬停/放置计算、三语卡片渲染、上游 `MacAndArcTests` 2 项、服务/连接表格拖拽与调宽、紧凑历史存储与查询分配预算、ChartScroll 相位、进程多选批量条、真实 Ctrl/Shift 多击、启动规则持久化/右键菜单/设置页移除、全局热键测试） |
+| 自动化测试 | **109 / 109 通过**（Release 与 Debug；含提交内存排序/横向滚动容器、顶部语言循环与关闭行为、托盘悬停/放置计算、三语卡片渲染、上游 `MacAndArcTests` 2 项、服务/连接表格拖拽与调宽、紧凑历史存储与查询分配预算、ChartScroll 相位、进程多选批量条、真实 Ctrl/Shift 多击、启动规则/全局热键、置顶按钮真实点击、Atom 自动更新解析测试） |
 | 静态词条检查 | 源码使用 key 707 个，词典 867 条，缺失 **0**；三语页面/更新弹窗/托盘菜单、悬停卡片与多选/规则界面均无缺失 |
-| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（本次最终运行 PDH **2.97 ms / 0 B 每样本**；原生 **9.26 ms / 112.5 B 每进程**，**689 进程**，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
+| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（本次最终运行 PDH **3.54 ms / 0 B 每样本**；原生 **15.20 ms / 112.7 B 每进程**，**659 进程**，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
 | 真实桌面验证 | AOT 默认关闭到托盘/直接退出、单实例恢复、Bento 迷你趋势卡悬停窗口（`desktop-tray-card.png`，439×409 物理像素）、窄窗口横向滚动条（`desktop-table-scroll.png`，1225×875 物理像素）均已用最终 NativeAOT 实测截图；顶部地球语言按钮显示在主页面；README 提供简体中文 / English / 한국어 三语版本 |
-| NativeAOT | `artifacts/publish-aot/Awam.exe` **14,173,696 字节（约 13.5 MiB）**，文件版本 **0.10.0.0**，win-x64 单文件（启用 SizeOptimized、`AwAUI.Arc.Primitives` 并合入多选/规则/全局热键、C# 15 与 v0.10 修复后，较优化前 16,185,344 B 减少 2,011,648 B / −12.4%） |
+| NativeAOT | `artifacts/publish-aot/Awam.exe` **14,182,400 字节（约 13.5 MiB）**，文件版本 **0.10.1.0**，win-x64 单文件（启用 SizeOptimized、`AwAUI.Arc.Primitives` 并合入多选/规则/全局热键、C# 15 与 v0.10/v0.10.1 修复后，较优化前 16,185,344 B 减少 2,002,944 B / −12.4%） |
 
 ---
 
@@ -477,7 +477,7 @@ open bin/osx-arm64/Awam.app
 | 桌面实测（v0.3 时同一台机器，Awam NativeAOT `Awam.exe`；体积/截图已更新到 v0.8.0） | 结果 |
 | --- | --- |
 | 首次出现窗口句柄时间（3 次，`--demo`） | **中位数 436 ms**（首次冷启动 653 ms；JIT Release 同机中位数 1185 ms） |
-| AOT 可执行文件（当前 v0.10.0） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,173,696 字节） |
+| AOT 可执行文件（当前 v0.10.1） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,182,400 字节） |
 | 稳态 CPU（演示数据源，5 秒窗口） | **约 1.2% 单核**（62 ms CPU 时间 / 5 秒）；工作集 95.9→100.2 MB |
 | 稳态 CPU（实时数据源，5 秒窗口） | **约 3.1% 单核**（156 ms CPU 时间 / 5 秒）；工作集 123.1→125.4 MB |
 | 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1280×840 逻辑窗口，1600×1050 物理 @125%）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |

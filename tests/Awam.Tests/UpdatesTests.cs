@@ -60,6 +60,61 @@ public class UpdatesTests
         Assert.Null(newest.AssetUrl);
     }
 
+    const string AtomFeed = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <title>Release notes from awam</title>
+      <entry>
+        <updated>2026-12-17T00:00:00Z</updated>
+        <link rel="alternate" type="text/html" href="https://github.com/mrsealhh/awam/releases/tag/v0.11.0-beta.1"/>
+        <title>Awam v0.11.0 beta</title>
+        <content type="html">&lt;p&gt;Beta notes&lt;/p&gt;</content>
+      </entry>
+      <entry>
+        <updated>2026-12-16T10:16:24Z</updated>
+        <link rel="alternate" type="text/html" href="https://github.com/mrsealhh/awam/releases/tag/v0.10.0"/>
+        <title>Awam v0.10.0</title>
+        <content type="html">&lt;p&gt;Notes &amp;amp; fixes&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;One&lt;/strong&gt;: topmost&lt;/li&gt;&lt;/ul&gt;</content>
+      </entry>
+    </feed>
+    """;
+
+    [Fact]
+    public void ParseLatestRelease_ReadsAtomFeed_AndRespectsPrerelease()
+    {
+        var stable = UpdateService.ParseLatestRelease(AtomFeed, allowPrerelease: false);
+        Assert.NotNull(stable);
+        Assert.Equal("v0.10.0", stable!.Tag);
+        Assert.Equal("Awam v0.10.0", stable.Name);
+        Assert.Equal("https://github.com/mrsealhh/awam/releases/tag/v0.10.0", stable.HtmlUrl);
+        Assert.Equal("https://github.com/mrsealhh/awam/releases/download/v0.10.0/Awam.exe", stable.AssetUrl);
+        Assert.Equal("Awam.exe", stable.AssetName);
+        Assert.Contains("Notes & fixes", stable.Body);
+        Assert.Contains("- One: topmost", stable.Body);
+        Assert.DoesNotContain("<strong>", stable.Body);
+
+        var newest = UpdateService.ParseLatestRelease(AtomFeed, allowPrerelease: true);
+        Assert.NotNull(newest);
+        Assert.Equal("v0.11.0-beta.1", newest!.Tag);
+        Assert.Contains("Beta notes", newest.Body);
+    }
+
+    [Fact]
+    public async Task CheckAsync_AcceptsAtomFeed_WithoutApiJson()
+    {
+        Task<string> Fetch(string url, System.Threading.CancellationToken ct) => Task.FromResult(AtomFeed);
+        var newer = await UpdateService.CheckAsync("0.9.0", allowPrerelease: false, fetchText: Fetch);
+        Assert.True(newer.Success);
+        Assert.False(newer.UpToDate);
+        Assert.Equal("v0.10.0", newer.Release!.Tag);
+        Assert.Equal("https://github.com/mrsealhh/awam/releases/download/v0.10.0/Awam.exe", newer.Release.AssetUrl);
+
+        var upToDate = await UpdateService.CheckAsync("0.10.0", allowPrerelease: false, fetchText: Fetch);
+        Assert.True(upToDate.Success);
+        Assert.True(upToDate.UpToDate);
+        Assert.Null(upToDate.Release);
+    }
+
     [Fact]
     public async Task CheckAsync_UsesHttpResponse_AndReportsNewerRelease()
     {

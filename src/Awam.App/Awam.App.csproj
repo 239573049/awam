@@ -3,8 +3,8 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>Awam.App</RootNamespace>
     <AssemblyName>Awam</AssemblyName>
-    <Version>0.10.0</Version>
-    <InformationalVersion>0.10.0-topmost-tray-cleartype-gc</InformationalVersion>
+    <Version>0.10.1</Version>
+    <InformationalVersion>0.10.1-atom-update-check</InformationalVersion>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
     <AwAUIUseFallbackFont>true</AwAUIUseFallbackFont>
     <IsAotCompatible>true</IsAotCompatible>

@@ -108,7 +108,9 @@ public static class UpdateService
     public const string RepoOwner = "mrsealhh";
     public const string RepoName = "awam";
     public const string RepoUrl = "https://github.com/mrsealhh/awam";
+    public const string DefaultReleasesAtom = "https://github.com/mrsealhh/awam/releases.atom";
     public const string DefaultReleasesApi = "https://api.github.com/repos/mrsealhh/awam/releases?per_page=10";
+    public const string ReleaseAssetName = "Awam.exe";
 
     public static int CompareVersions(string a, string b)
     {
@@ -146,31 +148,244 @@ public static class UpdateService
         return CheckCoreAsync();
         async Task<UpdateCheckResult> CheckCoreAsync()
         {
+            string primaryUrl = apiUrl ?? DefaultReleasesAtom;
+            var fetch = fetchText ?? DefaultFetchTextAsync;
             try
             {
-                fetchText ??= DefaultFetchTextAsync;
-                string json = await fetchText(apiUrl ?? DefaultReleasesApi, cancellationToken).ConfigureAwait(false);
-                var release = ParseLatestRelease(json, allowPrerelease);
-                if (release is null)
-                    return new UpdateCheckResult(true, null, true, null);
-                bool newer = CompareVersions(release.Tag, currentVersion) > 0;
-                return new UpdateCheckResult(true, newer ? release : null, !newer, null);
+                string text = await fetch(primaryUrl, cancellationToken).ConfigureAwait(false);
+                return EvaluateReleaseText(text, currentVersion, allowPrerelease);
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or UriFormatException or FormatException or Win32Exception or TaskCanceledException)
+            catch (Exception ex) when (IsUpdateException(ex))
             {
+                // The unauthenticated GitHub REST API is limited to 60 requests/hour per public IP, which
+                // commonly returns HTTP 403 for updaters behind shared NAT. The Atom feed is not subject to
+                // that quota and is the default; keep the REST API only as a fallback for custom callers.
+                if (apiUrl is null && fetchText is null && !cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        string fallback = await DefaultFetchTextAsync(DefaultReleasesApi, cancellationToken).ConfigureAwait(false);
+                        return EvaluateReleaseText(fallback, currentVersion, allowPrerelease);
+                    }
+                    catch (Exception fallbackEx) when (IsUpdateException(fallbackEx))
+                    {
+                        return new UpdateCheckResult(false, null, false, fallbackEx.Message);
+                    }
+                }
                 return new UpdateCheckResult(false, null, false, ex.Message);
             }
         }
     }
 
-    public static UpdateRelease? ParseLatestRelease(string json, bool allowPrerelease)
+    static UpdateCheckResult EvaluateReleaseText(string text, string currentVersion, bool allowPrerelease)
     {
-        var parser = new MiniJsonReader(json);
+        var release = ParseLatestRelease(text, allowPrerelease);
+        if (release is null) return new UpdateCheckResult(true, null, true, null);
+        bool newer = CompareVersions(release.Tag, currentVersion) > 0;
+        return new UpdateCheckResult(true, newer ? release : null, !newer, null);
+    }
+
+    static bool IsUpdateException(Exception ex) =>
+        ex is IOException or InvalidOperationException or UriFormatException or FormatException or Win32Exception or TaskCanceledException;
+
+    public static UpdateRelease? ParseLatestRelease(string text, bool allowPrerelease)
+    {
+        if (LooksLikeAtom(text)) return ParseLatestAtomRelease(text, allowPrerelease);
+        var parser = new MiniJsonReader(text);
         var releases = parser.ReadReleases(allowPrerelease);
+        return NewestRelease(releases);
+    }
+
+    public static UpdateRelease? ParseLatestAtomRelease(string xml, bool allowPrerelease)
+    {
+        var list = new List<UpdateRelease>();
+        int pos = 0;
+        while (pos < xml.Length)
+        {
+            int start = xml.IndexOf("<entry", pos, StringComparison.Ordinal);
+            if (start < 0) break;
+            int openEnd = xml.IndexOf('>', start);
+            if (openEnd < 0) break;
+            int end = xml.IndexOf("</entry>", openEnd, StringComparison.Ordinal);
+            if (end < 0) break;
+            string entry = xml.Substring(openEnd + 1, end - openEnd - 1);
+            pos = end + "</entry>".Length;
+
+            string? link = ReadAtomAlternateLink(entry);
+            if (string.IsNullOrEmpty(link)) continue;
+            string tag = ExtractReleaseTag(link);
+            if (string.IsNullOrEmpty(tag)) continue;
+            string clean = tag.TrimStart('v', 'V');
+            if (!allowPrerelease && clean.Contains('-')) continue;
+            string title = XmlDecode(ReadXmlElement(entry, "title"));
+            string updated = XmlDecode(ReadXmlElement(entry, "updated"));
+            string contentHtml = XmlDecode(ReadXmlElement(entry, "content"));
+            string body = HtmlToPlainText(contentHtml);
+            string assetUrl = RepoUrl + "/releases/download/" + tag + "/" + ReleaseAssetName;
+            list.Add(new UpdateRelease(tag, title.Length > 0 ? title : tag, body, link, updated, assetUrl, ReleaseAssetName, 0));
+        }
+        return NewestRelease(list);
+    }
+
+    static UpdateRelease? NewestRelease(List<UpdateRelease> releases)
+    {
         UpdateRelease? best = null;
-        foreach (var release in releases)
-            if (best is null || CompareVersions(release.Tag, best.Tag) > 0) best = release;
+        for (int i = 0; i < releases.Count; i++)
+            if (best is null || CompareVersions(releases[i].Tag, best.Tag) > 0) best = releases[i];
         return best;
+    }
+
+    static bool LooksLikeAtom(string text)
+    {
+        int i = 0;
+        while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+        return i < text.Length && text[i] == '<';
+    }
+
+    static string? ReadAtomAlternateLink(string entry)
+    {
+        int pos = 0;
+        string? first = null;
+        while (pos < entry.Length)
+        {
+            int start = entry.IndexOf("<link", pos, StringComparison.Ordinal);
+            if (start < 0) break;
+            int end = entry.IndexOf('>', start);
+            if (end < 0) break;
+            string tag = entry.Substring(start, end - start + 1);
+            pos = end + 1;
+            string? href = ReadAttribute(tag, "href");
+            if (string.IsNullOrEmpty(href)) continue;
+            href = XmlDecode(href);
+            if (tag.Contains("rel=\"alternate\"", StringComparison.Ordinal) || tag.Contains("rel='alternate'", StringComparison.Ordinal)) return href;
+            first ??= href;
+        }
+        return first;
+    }
+
+    static string ExtractReleaseTag(string url)
+    {
+        const string marker = "/releases/tag/";
+        int index = url.IndexOf(marker, StringComparison.Ordinal);
+        if (index < 0) return "";
+        string tag = url[(index + marker.Length)..];
+        int slash = tag.IndexOfAny(['/', '?', '#']);
+        if (slash >= 0) tag = tag[..slash];
+        return Uri.UnescapeDataString(tag);
+    }
+
+    static string ReadAttribute(string tag, string name)
+    {
+        string needle = name + "=\"";
+        int index = tag.IndexOf(needle, StringComparison.Ordinal);
+        if (index < 0)
+        {
+            needle = name + "='";
+            index = tag.IndexOf(needle, StringComparison.Ordinal);
+        }
+        if (index < 0) return "";
+        int valueStart = index + needle.Length;
+        char quote = needle[^1];
+        int valueEnd = tag.IndexOf(quote, valueStart);
+        return valueEnd < 0 ? "" : tag[valueStart..valueEnd];
+    }
+
+    static string ReadXmlElement(string xml, string name)
+    {
+        string open = "<" + name;
+        int pos = 0;
+        while (pos < xml.Length)
+        {
+            int start = xml.IndexOf(open, pos, StringComparison.Ordinal);
+            if (start < 0) return "";
+            int afterName = start + open.Length;
+            if (afterName < xml.Length && xml[afterName] != '>' && !char.IsWhiteSpace(xml[afterName]))
+            {
+                pos = afterName;
+                continue;
+            }
+            int openEnd = xml.IndexOf('>', afterName);
+            if (openEnd < 0) return "";
+            int close = xml.IndexOf("</" + name + ">", openEnd + 1, StringComparison.Ordinal);
+            if (close < 0) return "";
+            return xml.Substring(openEnd + 1, close - openEnd - 1);
+        }
+        return "";
+    }
+
+    static string XmlDecode(string value)
+    {
+        if (string.IsNullOrEmpty(value) || value.IndexOf('&') < 0) return value;
+        var sb = new StringBuilder(value.Length);
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            if (c != '&') { sb.Append(c); continue; }
+            int semi = value.IndexOf(';', i + 1);
+            if (semi < 0 || semi - i > 12) { sb.Append(c); continue; }
+            string entity = value[(i + 1)..semi];
+            if (!AppendEntity(sb, entity)) sb.Append('&').Append(entity).Append(';');
+            i = semi;
+        }
+        return sb.ToString();
+    }
+
+    static bool AppendEntity(StringBuilder sb, string entity)
+    {
+        switch (entity)
+        {
+            case "lt": sb.Append('<'); return true;
+            case "gt": sb.Append('>'); return true;
+            case "amp": sb.Append('&'); return true;
+            case "quot": sb.Append('"'); return true;
+            case "apos": sb.Append('\''); return true;
+            case "nbsp": sb.Append(' '); return true;
+        }
+        if (entity.Length > 1 && entity[0] == '#')
+        {
+            bool hex = entity.Length > 2 && (entity[1] == 'x' || entity[1] == 'X');
+            string digits = hex ? entity[2..] : entity[1..];
+            if (int.TryParse(digits, hex ? NumberStyles.HexNumber : NumberStyles.None, CultureInfo.InvariantCulture, out int code) && code > 0 && code <= 0x10FFFF)
+            {
+                sb.Append(char.ConvertFromUtf32(code));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static string HtmlToPlainText(string html)
+    {
+        if (string.IsNullOrEmpty(html)) return "";
+        var sb = new StringBuilder(html.Length);
+        for (int i = 0; i < html.Length; i++)
+        {
+            char c = html[i];
+            if (c != '<') { sb.Append(c); continue; }
+            int end = html.IndexOf('>', i + 1);
+            if (end < 0) break;
+            string tag = html.Substring(i + 1, end - i - 1).Trim();
+            string lower = tag.ToLowerInvariant();
+            if (lower.StartsWith("li", StringComparison.Ordinal)) sb.Append("\n- ");
+            else if (lower.StartsWith("/p", StringComparison.Ordinal) || lower.StartsWith("/li", StringComparison.Ordinal) ||
+                     lower.StartsWith("/h", StringComparison.Ordinal) || lower.StartsWith("br", StringComparison.Ordinal) ||
+                     lower.StartsWith("/div", StringComparison.Ordinal)) sb.Append('\n');
+            i = end;
+        }
+        string decoded = XmlDecode(sb.ToString());
+        var lines = new List<string>();
+        foreach (string raw in decoded.Replace("\r", "").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0)
+            {
+                if (lines.Count > 0 && lines[^1].Length != 0) lines.Add("");
+                continue;
+            }
+            lines.Add(line);
+        }
+        while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+        return string.Join("\n", lines);
     }
 
     public static async Task<string> DownloadAsync(
@@ -255,7 +470,10 @@ public static class UpdateService
                     {
                         uint redirectPolicy = RedirectPolicyAlways;
                         WinHttpSetOption(request, OptionRedirectPolicy, ref redirectPolicy, sizeof(uint));
-                        string headers = "Accept: application/vnd.github+json\r\nUser-Agent: Awam-Updater/1.0\r\n";
+                        bool atom = uri.AbsolutePath.EndsWith(".atom", StringComparison.OrdinalIgnoreCase);
+                        string headers = atom
+                            ? "Accept: application/atom+xml, application/xml;q=0.9, */*;q=0.8\r\nUser-Agent: Awam-Updater/1.0\r\n"
+                            : "Accept: application/vnd.github+json\r\nUser-Agent: Awam-Updater/1.0\r\n";
                         if (!WinHttpSendRequest(request, headers, (uint)headers.Length, IntPtr.Zero, 0, 0, IntPtr.Zero))
                             throw new Win32Exception(Marshal.GetLastWin32Error());
                         if (!WinHttpReceiveResponse(request, IntPtr.Zero))
