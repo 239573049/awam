@@ -88,6 +88,19 @@ public static class Ui
         return "heat-1";
     }
 
+    /// <summary>Amber heat only once a value is genuinely high: nothing below <paramref name="low"/>, four steps up to <paramref name="high"/>.</summary>
+    public static string HeatAbove(double value, double low, double high) => s_heat[HeatLevel(value, low, high)];
+
+    static readonly string[] s_heat = ["", "heat-1", "heat-2", "heat-3", "heat-4"];
+
+    /// <summary>Heat step 0 (none) .. 4 for <see cref="HeatAbove"/>; lets callers index pre-joined class strings.</summary>
+    public static int HeatLevel(double value, double low, double high)
+    {
+        if (!(value >= low)) return 0;
+        double t = (value - low) / Math.Max(0.0001, high - low);
+        return t >= 1 ? 4 : t >= 0.5 ? 3 : t >= 0.2 ? 2 : 1;
+    }
+
     public static string MemoryHeat(double percent)
     {
         if (percent < 1.5) return "";

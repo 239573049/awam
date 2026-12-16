@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Awam.Core;
 using AwAUI;
 using AwAUI.Desktop;
@@ -35,12 +36,31 @@ public static class Program
 
         var builder = AwAppBuilder.Create().UsePlatformDetect();
         if (preferGpu) builder.UseGpuRenderer(true); else builder.UseSoftwareRenderer();
-        builder.UseDefaultTextEngine().ConfigureHost((host, ctx) =>
+        var hosts = new List<UIHost>(2);
+        builder
+            // Bounded render caches for a long-running, mostly-text monitor (AwAUI perf guide §8): the GPU budget
+            // only applies with --gpu; glyph/raster limits keep CJK + process-icon caches from growing unbounded.
+            .UseRenderCacheOptions(static cache =>
+            {
+                cache.MaxGpuResourceBytes = 32L << 20;
+                cache.MaxRasterImageCacheBytes = 16L << 20;
+                cache.MaxGlyphCacheBytes = 6L << 20;
+            })
+            .UseDefaultTextEngine().ConfigureHost((host, ctx) =>
             {
                 host.UseFluentTheme();
                 ArcDesign.Attach(host.Root, store);
                 store.AttachPlatform(ctx.Platform);
+                if (store.StartHidden.Peek()) ctx.Platform.Dispatcher.Post(store.ApplyStartupVisibility);
+                hosts.Add(host);
             });
+        store.TrimRenderMemory = aggressive =>
+        {
+            for (int i = 0; i < hosts.Count; i++)
+            {
+                try { hosts[i].TrimMemory(aggressive); } catch { /* host may be closing */ }
+            }
+        };
 
         return builder.RunApplication(new AwamDesktopApplication(store), args);
     }
@@ -89,14 +109,25 @@ public sealed class AwamDesktopApplication : Application
                 _cardHost = new TrayCardHost(_store);
                 _store.AttachTrayCardHost(_cardHost);
                 _store.IsMaximized.Value = window.WindowState == WindowState.Maximized;
-                window.StateChanged += w => _store.IsMaximized.Value = w.WindowState == WindowState.Maximized;
+                window.StateChanged += w =>
+                {
+                    _store.IsMaximized.Value = w.WindowState == WindowState.Maximized;
+                    _store.SetMainWindowBackground(!w.IsVisible || w.WindowState == WindowState.Minimized);
+                    // Minimized: charts stop and render caches are released; restored: chart tickers resume.
+                    if (w.WindowState == WindowState.Minimized) _store.TrimRenderMemory?.Invoke(true);
+                    else ChartMotionTicker.WakeAll();
+                };
+                window.Activated += _ =>
+                {
+                    if (window.IsVisible) MacDock.SetMenuBarOnly(false);
+                    _store.SetMainWindowBackground(false);
+                    ChartMotionTicker.WakeAll();
+                };
                 window.ClosingRequested += e =>
                 {
-                    if (e.Reason == WindowCloseReason.UserClosing && _store.CloseToTray.Peek() && !_store.ExitRequestedByTray && _store.Tray is not null)
+                    if (e.Reason == WindowCloseReason.UserClosing && _store.TryBackgroundOnClose())
                     {
                         e.Cancel = true;
-                        _store.HideTrayCard();
-                        window.Hide();
                         return;
                     }
                     _store.HideTrayCard();

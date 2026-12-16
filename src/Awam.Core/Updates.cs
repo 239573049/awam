@@ -19,6 +19,8 @@ public sealed class UserPreferences
     public bool ReduceMotion { get; set; }
     public bool AutoUpdate { get; set; } = true;
     public bool AllowPrerelease { get; set; } = true;
+    public bool BackgroundLowPower { get; set; } = true;
+    public bool StartHidden { get; set; }
     public bool CloseToTray { get; set; } = true;
     public List<ProcessRule> Rules { get; } = new();
 
@@ -45,6 +47,8 @@ public sealed class UserPreferences
                         case "reduceMotion" when bool.TryParse(value, out var reduce): prefs.ReduceMotion = reduce; break;
                         case "autoUpdate" when bool.TryParse(value, out var auto): prefs.AutoUpdate = auto; break;
                         case "allowPrerelease" when bool.TryParse(value, out var pre): prefs.AllowPrerelease = pre; break;
+                        case "backgroundLowPower" when bool.TryParse(value, out var lowPower): prefs.BackgroundLowPower = lowPower; break;
+                        case "startHidden" when bool.TryParse(value, out var hidden): prefs.StartHidden = hidden; break;
                         case "closeToTray" when bool.TryParse(value, out var closeTray): prefs.CloseToTray = closeTray; break;
                         case "rule" when ProcessRule.TryParse(value, out var rule) && rule is not null:
                             prefs.Rules.RemoveAll(r => string.Equals(r.ImageName, rule.ImageName, StringComparison.OrdinalIgnoreCase));
@@ -73,6 +77,8 @@ public sealed class UserPreferences
                 "reduceMotion=" + (ReduceMotion ? "true" : "false"),
                 "autoUpdate=" + (AutoUpdate ? "true" : "false"),
                 "allowPrerelease=" + (AllowPrerelease ? "true" : "false"),
+                "backgroundLowPower=" + (BackgroundLowPower ? "true" : "false"),
+                "startHidden=" + (StartHidden ? "true" : "false"),
                 "closeToTray=" + (CloseToTray ? "true" : "false"),
             };
             for (int i = 0; i < Rules.Count; i++) lines.Add("rule=" + Rules[i].Serialize());

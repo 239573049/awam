@@ -30,64 +30,36 @@ public sealed partial class ProcessPage : Component
         var rows = ProcessViewLogic.BuildRows(snap, mode, query, column, descending, store.IsCollapsed, store.GetLeak);
         ProcessInfo? selected = selectedPid != 0 ? snap.FindProcess(selectedPid) : null;
 
-        string modeHint = mode switch
-        {
-            ProcessViewMode.Applications => Loc.T("按应用聚合 · 父行显示应用合计，可展开子进程"),
-            ProcessViewMode.Tree => Loc.T("进程树 · 缩进表示父子关系"),
-            _ => Loc.T("列表视图 · 全部进程平铺"),
-        };
-        if (!string.IsNullOrWhiteSpace(query)) modeHint += Loc.F(" · 筛选「{0}」", query.Trim());
-
-        var toolbarChildren = new NodeList
-        {
-            new Text(Loc.F("{0} 个进程", snap.TotalProcesses)) { Class = (AwAUI.UI.ClassValue)"card-title" },
-            new Text(modeHint) { Class = (AwAUI.UI.ClassValue)"card-sub" },
-            new Div { Class = (AwAUI.UI.ClassValue)"spacer" },
-        };
-
         var leaks = store.LeakFindings;
+        Node? leakPill = null;
         if (leaks.Length > 0)
         {
             var names = new List<string>();
             for (int i = 0; i < leaks.Length && i < 4; i++)
                 names.Add(Loc.F("{0}（{1}）", leaks[i].Name, leaks[i].Kind == LeakKind.Memory ? Loc.T("提交内存") : Loc.T("句柄")));
-            var leakPill = new Div
+            var pill = new Div
             {
                 Class = (AwAUI.UI.ClassValue)"pill warn leak-header-pill",
                 Children =
                 [
-                    new Icon(UiIcons.Alert) { Size = "12px" },
-                    new Text(Loc.F("疑似泄漏 {0}", leaks.Length)),
+                    new Icon(UiIcons.Alert) { Size = "11px" },
+                    new Text(leaks.Length.ToString(CultureInfo.InvariantCulture)),
                 ],
             };
-            leakPill.Attributes["title"] = Loc.F("已发现疑似资源泄漏：{0}{1}", string.Join(Loc.T("、"), names), leaks.Length > 4 ? Loc.T(" 等") : "");
-            toolbarChildren.Add(leakPill);
+            pill.Attributes["title"] = Loc.F("已发现疑似资源泄漏：{0}{1}", string.Join(Loc.T("、"), names), leaks.Length > 4 ? Loc.T(" 等") : "");
+            leakPill = pill;
         }
-
-        toolbarChildren.Add(new Div
+        var titleRow = new Div
         {
-            Class = (AwAUI.UI.ClassValue)"seg",
+            Class = (AwAUI.UI.ClassValue)"table-title",
             Children =
             [
-                ViewModeButton(store, ProcessViewMode.Applications, Loc.T("应用"), UiIcons.Layout, mode),
-                ViewModeButton(store, ProcessViewMode.Tree, Loc.T("树"), UiIcons.Tree, mode),
-                ViewModeButton(store, ProcessViewMode.List, Loc.T("列表"), UiIcons.List, mode),
+                new Text(Loc.F("{0} 个进程", snap.TotalProcesses)) { Class = (AwAUI.UI.ClassValue)"table-count" },
+                leakPill,
             ],
-        });
-        toolbarChildren.Add(Ui.IconTextButton(
-            "kill-selected",
-            UiIcons.Close,
-            selectedCount > 1 ? Loc.F("结束所选 ({0})", selectedCount) : Loc.T("结束任务"),
-            _ =>
-            {
-                if (store.SelectedCount > 1) store.RequestKillSelected();
-                else if (selected is { } p) store.RequestKill(p, false);
-            },
-            "btn danger",
-            disabled: selectedCount == 0,
-            tooltip: selectedCount > 1
-                ? Loc.F("结束当前选中的 {0} 个进程", selectedCount)
-                : selected is null ? Loc.T("先选择进程或应用") : Loc.T("结束当前选中的进程或应用（右键可结束全部子进程）")));
+        };
+        if (!string.IsNullOrWhiteSpace(query))
+            titleRow.Children.Add(new Text(Loc.F("筛选「{0}」", query.Trim())) { Class = (AwAUI.UI.ClassValue)"table-filter" });
 
         Node tableBody;
         if (snap.IsEmpty)
@@ -117,17 +89,29 @@ public sealed partial class ProcessPage : Component
         }
         else
         {
-            var list = new Div { Class = (AwAUI.UI.ClassValue)"tbody" };
+            var list = new Div { Class = (AwAUI.UI.ClassValue)"tbody", Ref = _bodyRef };
             list.Attributes["data-row-count"] = rows.Count.ToString(CultureInfo.InvariantCulture);
-            for (int i = 0; i < rows.Count; i++)
+            var (from, to) = RowWindow(rows.Count);
+            if (from > 0)
+                list.Children.Add(Spacer("tbody-spacer-top", from));
+            for (int i = from; i < to; i++)
                 list.Children.Add(BuildRow(store, rows[i], i, rows, column, selectedPid, snap.MemoryTotalBytes, layout, gridStyle, demo));
+            if (to < rows.Count)
+                list.Children.Add(Spacer("tbody-spacer-bottom", rows.Count - to));
+            if (from != 0 || to != rows.Count)
+            {
+                list.Attributes["data-window"] = string.Create(CultureInfo.InvariantCulture, $"{from}-{to}");
+                list.OnScroll = _onScroll ??= OnBodyScroll;
+                Root?.RequestAfterLayout(_measureViewport ??= MeasureViewport);
+            }
+            else if (rows.Count > VirtualizeThreshold)
+            {
+                list.OnScroll = _onScroll ??= OnBodyScroll;
+            }
             tableBody = list;
         }
 
-        var tableChildren = new NodeList
-        {
-            new Div { Class = (AwAUI.UI.ClassValue)"card-toolbar", Children = toolbarChildren },
-        };
+        var tableChildren = new NodeList();
         if (selectedCount > 1) tableChildren.Add(BuildSelectionBar(store, selectedCount));
         tableChildren.Add(new Div
         {
@@ -140,7 +124,7 @@ public sealed partial class ProcessPage : Component
                     Style = tableScrollStyle,
                     Children =
                     [
-                        BuildHeader(store, column, descending, layout, gridStyle),
+                        BuildHeader(store, snap, titleRow, column, descending, layout, gridStyle),
                         tableBody,
                     ],
                 },
@@ -152,23 +136,65 @@ public sealed partial class ProcessPage : Component
             Children = tableChildren,
         };
 
-        Node side = selected is not null ? new ProcessDetailPanel() : new HardwarePanel();
+        // The detail pane only takes space while a single process is selected.
         return new Div
         {
             Class = (AwAUI.UI.ClassValue)"page",
-            Children = [tableCard, side],
+            Children = [tableCard, selected is not null && selectedCount <= 1 ? new ProcessDetailPanel() : null],
         };
     }
 
-    static Node ViewModeButton(AwamStore store, ProcessViewMode value, string label, AwAUI.Svg.SvgDocument icon, ProcessViewMode current) =>
-        Ui.IconTextButton(
-            "view-" + value.ToString().ToLowerInvariant(),
-            icon,
-            label,
-            _ => store.SetViewMode(value),
-            current == value ? "seg-btn is-active" : "seg-btn",
-            tooltip: label,
-            iconSize: "12px");
+    // ---- Row windowing (AwAUI perf guide §6: virtualize collections over ~100 rows) -------------------------------
+    // AwAUI 0.2.19 ships no Virtualizer, so the table renders only the rows intersecting the scroll viewport (plus
+    // overscan) between two fixed-height spacers. Rows have a fixed CSS pitch (.table-card .trow), so the total
+    // scroll height stays exact. Scrolling rebuilds only when the window crosses a chunk boundary, not per pixel.
+
+    public const int VirtualizeThreshold = 100;
+    public const float RowPitch = 34f;
+    const int Overscan = 12;
+    const int WindowChunk = 8;
+
+    readonly State<int> _windowStart = new(0);
+    readonly State<int> _viewportRows = new(40);
+    readonly Ref<Element> _bodyRef = new();
+    Action<ScrollEvent>? _onScroll;
+    Action? _measureViewport;
+
+    (int From, int To) RowWindow(int count)
+    {
+        if (count <= VirtualizeThreshold) return (0, count);
+        int span = _viewportRows.Value + Overscan * 2 + WindowChunk;
+        int from = Math.Clamp(_windowStart.Value, 0, Math.Max(0, count - span));
+        from -= from % WindowChunk;
+        return (from, Math.Min(count, from + span));
+    }
+
+    static Div Spacer(string key, int rows) => new()
+    {
+        Key = key,
+        Class = (AwAUI.UI.ClassValue)"tbody-spacer",
+        Style = string.Create(CultureInfo.InvariantCulture, $"height:{rows * RowPitch:0}px;"),
+    };
+
+    void OnBodyScroll(ScrollEvent e) => UpdateWindow(e.Offset.Y, e.Controller?.ViewportSize.Height ?? 0);
+
+    void MeasureViewport()
+    {
+        if (_bodyRef.Current?.ScrollController is { } scroll)
+            UpdateWindow(scroll.OffsetY, scroll.ViewportSize.Height);
+    }
+
+    void UpdateWindow(double offsetY, double viewportHeight)
+    {
+        int first = Math.Max(0, (int)(offsetY / RowPitch) - Overscan);
+        int start = first - first % WindowChunk;
+        if (start != _windowStart.Peek()) _windowStart.Value = start;
+        if (viewportHeight > 0)
+        {
+            int visible = (int)Math.Ceiling(viewportHeight / RowPitch);
+            if (visible > _viewportRows.Peek()) _viewportRows.Value = visible; // only grows: avoids resize ping-pong
+        }
+    }
 
     static Node BuildSelectionBar(AwamStore store, int count) => new Div
     {
@@ -177,7 +203,7 @@ public sealed partial class ProcessPage : Component
         Children = new NodeList
         {
             new Text(Loc.F("已选 {0} 个进程", count)) { Class = (AwAUI.UI.ClassValue)"selection-title" },
-            Ui.Button("batch-kill", Loc.T("结束所选进程"), _ => store.RequestKillSelected(), "btn sm danger"),
+            Ui.Button("kill-selected", Loc.T("结束所选进程"), _ => store.RequestKillSelected(), "btn sm danger"),
             new Text(Loc.T("优先级")) { Class = (AwAUI.UI.ClassValue)"selection-label" },
             Ui.Button("batch-priority-low", Loc.T("低"), _ => store.RequestPrioritySelected(0x40, Loc.T("低")), "btn sm"),
             Ui.Button("batch-priority-normal", Loc.T("正常"), _ => store.RequestPrioritySelected(0x20, Loc.T("正常")), "btn sm"),
@@ -231,7 +257,23 @@ public sealed partial class ProcessPage : Component
         _ => Loc.T("按优先级排序"),
     };
 
-    static Div BuildHeader(AwamStore store, ProcessSortColumn current, bool descending, ProcessTableLayout layout, string gridStyle)
+    /// <summary>System-wide figure shown above a column label (like Task Manager), or null when a total is meaningless.</summary>
+    static string? HeaderTotal(ProcessSortColumn column, MonitorSnapshot snap)
+    {
+        if (snap.IsEmpty) return null;
+        return column switch
+        {
+            ProcessSortColumn.Cpu => Formatting.PercentWhole(snap.CpuPercent),
+            ProcessSortColumn.Memory => Formatting.PercentWhole(snap.MemoryPercent),
+            ProcessSortColumn.DiskRead => Formatting.Rate(snap.DiskReadBytesPerSec),
+            ProcessSortColumn.DiskWrite => Formatting.Rate(snap.DiskWriteBytesPerSec),
+            ProcessSortColumn.Gpu => snap.GpuAvailable ? Formatting.PercentWhole(snap.GpuPercent) : null,
+            ProcessSortColumn.Threads => Formatting.Count(snap.TotalThreads),
+            _ => null,
+        };
+    }
+
+    static Div BuildHeader(AwamStore store, MonitorSnapshot snap, Node titleRow, ProcessSortColumn current, bool descending, ProcessTableLayout layout, string gridStyle)
     {
         var children = new NodeList();
         var nameTrackRef = new Ref<Element>();
@@ -241,9 +283,16 @@ public sealed partial class ProcessPage : Component
             bool active = current == col;
             bool isName = col == ProcessSortColumn.Name;
             string cls = (isName ? "th name" : "th") + (active ? " is-active" : "");
-            var headChildren = new NodeList { new Text(HeaderLabel(col)) };
+            var labelRow = new Div { Class = (AwAUI.UI.ClassValue)"th-label", Children = [new Text(HeaderLabel(col))] };
             if (active)
-                headChildren.Add(new Icon(descending ? UiIcons.ChevronDown : UiIcons.ChevronUp) { Size = "11px", Class = (AwAUI.UI.ClassValue)"th-arrow" });
+                labelRow.Children.Add(new Icon(descending ? UiIcons.ChevronDown : UiIcons.ChevronUp) { Size = "11px", Class = (AwAUI.UI.ClassValue)"th-arrow" });
+            var headChildren = new NodeList();
+            if (!isName)
+            {
+                string? total = HeaderTotal(col, snap);
+                headChildren.Add(new Text(total ?? " ") { Class = (AwAUI.UI.ClassValue)"th-total" });
+            }
+            headChildren.Add(labelRow);
             var head = new ButtonNode
             {
                 Id = "sort-" + HeaderId(col),
@@ -290,8 +339,8 @@ public sealed partial class ProcessPage : Component
             resizer.Attributes["title"] = Loc.T("拖动调整列宽");
             var wrap = new Div
             {
-                Class = (AwAUI.UI.ClassValue)"th-wrap",
-                Children = [head, resizer],
+                Class = (AwAUI.UI.ClassValue)(isName ? "th-wrap name" : "th-wrap"),
+                Children = isName ? [titleRow, head, resizer] : [head, resizer],
             };
             if (isName) wrap.Ref = nameTrackRef;
             children.Add(wrap);
@@ -317,26 +366,32 @@ public sealed partial class ProcessPage : Component
             };
         }
 
-        var cells = new Node?[10];
+        var order = layout.Order;
+        // Only visible columns are built (hidden columns cost no formatting, nodes or reconciliation).
+        var orderedCells = new NodeList(order.Count);
         string rowClass;
-        ProcessRow currentRow = row;
 
         if (row.IsGroup)
         {
-            cells[(int)ProcessSortColumn.Name] = new Div
+            for (int c = 0; c < order.Count; c++)
             {
-                Class = (AwAUI.UI.ClassValue)"tcell name",
-                Children = BuildGroupNameChildren(row),
-            };
-            cells[(int)ProcessSortColumn.Pid] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
-            cells[(int)ProcessSortColumn.Cpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Percent(row.CpuPercent))] };
-            cells[(int)ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(row.MemoryPercent), true, macLive);
-            cells[(int)ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(row.CommitBytes));
-            cells[(int)ProcessSortColumn.DiskRead] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskRead))] };
-            cells[(int)ProcessSortColumn.DiskWrite] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskWrite))] };
-            cells[(int)ProcessSortColumn.Gpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(macLive ? "—" : Formatting.Percent(row.GpuPercent))] };
-            cells[(int)ProcessSortColumn.Threads] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
-            cells[(int)ProcessSortColumn.Priority] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
+                var column = order[c];
+                orderedCells.Add(column switch
+                {
+                    ProcessSortColumn.Name => new Div
+                    {
+                        Class = (AwAUI.UI.ClassValue)"tcell name",
+                        Children = BuildGroupNameChildren(row),
+                    },
+                    ProcessSortColumn.Cpu => NumCell(CellNum, Formatting.Percent(row.CpuPercent)),
+                    ProcessSortColumn.Memory => MemoryCell(row, CellNumMono, true, macLive),
+                    ProcessSortColumn.Commit => CommitCell(Formatting.Bytes(row.CommitBytes)),
+                    ProcessSortColumn.DiskRead => NumCell(CellNum, Formatting.Rate(row.DiskRead)),
+                    ProcessSortColumn.DiskWrite => NumCell(CellNum, Formatting.Rate(row.DiskWrite)),
+                    ProcessSortColumn.Gpu => NumCell(CellNum, macLive ? "—" : Formatting.Percent(row.GpuPercent)),
+                    _ => new Div { Class = (AwAUI.UI.ClassValue)CellNum },
+                });
+            }
             rowClass = "trow group";
         }
         else
@@ -344,90 +399,30 @@ public sealed partial class ProcessPage : Component
             var p = row.Process;
             string indent = row.Depth switch { 1 => " pindent-1", 2 => " pindent-2", >= 3 => " pindent-3", _ => "" };
             bool selected = store.IsProcessSelected(p.Pid);
-            double memPercent = row.MemoryPercent;
             bool hasChildren = row.IsApplicationRoot && row.HasChildren;
-
-            Node chevron;
-            if (hasChildren)
+            for (int c = 0; c < order.Count; c++)
             {
-                var toggle = new Div
+                var column = order[c];
+                orderedCells.Add(column switch
                 {
-                    Class = (AwAUI.UI.ClassValue)"chev app-chev",
-                    OnClick = e =>
-                    {
-                        e.StopPropagation();
-                        store.ToggleGroup(row.Key);
-                    },
-                    Children = [new Icon(row.Collapsed ? UiIcons.ChevronRight : UiIcons.ChevronDown) { Size = "12px" }],
-                };
-                toggle.Attributes["title"] = row.Collapsed ? Loc.T("展开子进程") : Loc.T("折叠子进程");
-                toggle.Attributes["data-app-toggle"] = p.Pid.ToString(CultureInfo.InvariantCulture);
-                chevron = toggle;
+                    ProcessSortColumn.Name => ProcessNameCell(store, row, p, indent, hasChildren, demo),
+                    ProcessSortColumn.Pid => NumCell(CellNumMono, p.Pid.ToString(CultureInfo.InvariantCulture)),
+                    ProcessSortColumn.Cpu => NumCell(HeatClass(row.CpuPercent, 3, 25), Formatting.Percent(row.CpuPercent)),
+                    ProcessSortColumn.Memory => MemoryCell(row, HeatClass(row.MemoryBytes / 1048576.0, 500, 2500), false, macLive),
+                    ProcessSortColumn.Commit => CommitCell(Formatting.Bytes(p.CommitBytes)),
+                    ProcessSortColumn.DiskRead => NumCell(RateClass(row.DiskRead), Formatting.Rate(row.DiskRead)),
+                    ProcessSortColumn.DiskWrite => NumCell(RateClass(row.DiskWrite), Formatting.Rate(row.DiskWrite)),
+                    ProcessSortColumn.Gpu => NumCell(HeatClass(row.GpuPercent, 3, 25), macLive ? "—" : Formatting.Percent(row.GpuPercent)),
+                    ProcessSortColumn.Threads => NumCell(CellNumMono, row.Threads.ToString(CultureInfo.InvariantCulture)),
+                    ProcessSortColumn.Priority => NumCell(CellNum, macLive ? "—" : Formatting.Priority(p.PriorityClass)),
+                    _ => new Div { Class = (AwAUI.UI.ClassValue)CellNum },
+                });
             }
-            else
-            {
-                chevron = new Div { Class = (AwAUI.UI.ClassValue)"chev" };
-            }
-
-            var nameChildren = new NodeList
-            {
-                new Div
-                {
-                    Class = (AwAUI.UI.ClassValue)("pname-wrap" + indent),
-                    Children =
-                    [
-                        ProcessIcons.Node(p, demo, 23, 12),
-                        new Div
-                        {
-                            Class = (AwAUI.UI.ClassValue)"pnames",
-                            Children =
-                            [
-                                new Text(p.FriendlyName) { Class = (AwAUI.UI.ClassValue)"pfriendly" },
-                                new Text(Formatting.ExeLabel(p.Meta.ExeName) + (row.IsApplicationRoot && row.MemberCount > 1 ? Loc.F(" · {0} 个进程", row.MemberCount) : "")) { Class = (AwAUI.UI.ClassValue)"pexename" },
-                            ],
-                        },
-                    ],
-                },
-            };
-            if (row.Leak is { } leak)
-                nameChildren.Add(BuildLeakTag(leak));
-
-            cells[(int)ProcessSortColumn.Name] = new Div
-            {
-                Class = (AwAUI.UI.ClassValue)"tcell name",
-                Children = new NodeList { chevron, new Div { Class = (AwAUI.UI.ClassValue)"spacer pname-fill", Children = nameChildren } },
-            };
-            cells[(int)ProcessSortColumn.Pid] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num mono", Children = [new Text(p.Pid.ToString(CultureInfo.InvariantCulture))] };
-            cells[(int)ProcessSortColumn.Cpu] = new Div
-            {
-                Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.CpuPercent, 16.0)),
-                Children = [new Text(Formatting.Percent(row.CpuPercent))],
-            };
-            cells[(int)ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(memPercent), false, macLive);
-            cells[(int)ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(p.CommitBytes));
-            cells[(int)ProcessSortColumn.DiskRead] = new Div
-            {
-                Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.DiskRead / 1048576.0, 8.0)),
-                Children = [new Text(Formatting.Rate(row.DiskRead))],
-            };
-            cells[(int)ProcessSortColumn.DiskWrite] = new Div
-            {
-                Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.DiskWrite / 1048576.0, 8.0)),
-                Children = [new Text(Formatting.Rate(row.DiskWrite))],
-            };
-            cells[(int)ProcessSortColumn.Gpu] = new Div
-            {
-                Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.GpuPercent, 12.0)),
-                Children = [new Text(macLive ? "—" : Formatting.Percent(row.GpuPercent))],
-            };
-            cells[(int)ProcessSortColumn.Threads] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num mono", Children = [new Text(row.Threads.ToString(CultureInfo.InvariantCulture))] };
-            cells[(int)ProcessSortColumn.Priority] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(macLive ? "—" : Formatting.Priority(p.PriorityClass))] };
-            rowClass = "trow" + (selected ? " is-selected" : "") + (row.IsApplicationRoot ? " app-parent" : "");
+            rowClass = selected
+                ? row.IsApplicationRoot ? "trow is-selected app-parent" : "trow is-selected"
+                : row.IsApplicationRoot ? "trow app-parent" : "trow";
         }
 
-        var orderedCells = new NodeList();
-        foreach (var column in layout.Order)
-            orderedCells.Add(cells[(int)column] ?? new Div { Class = (AwAUI.UI.ClassValue)"tcell num" });
         var div = new Div
         {
             Key = row.Key,
@@ -464,6 +459,89 @@ public sealed partial class ProcessPage : Component
         return div;
     }
 
+    const string CellNum = "tcell num";
+    const string CellNumMono = "tcell num mono";
+    const string CellNumMonoZero = "tcell num mono is-zero";
+
+    /// <summary>Pre-joined "tcell num mono heat-N" class strings: no per-cell string concatenation in the 1 Hz rebuild.</summary>
+    static readonly string[] s_heatClasses =
+    [
+        CellNumMono,
+        "tcell num mono heat-1",
+        "tcell num mono heat-2",
+        "tcell num mono heat-3",
+        "tcell num mono heat-4",
+    ];
+
+    static string HeatClass(double value, double low, double high) => s_heatClasses[Ui.HeatLevel(value, low, high)];
+
+    /// <summary>Rates: amber only from 0.5 MB/s, idle (below 1 KB/s) shown muted.</summary>
+    static string RateClass(double bytesPerSec) =>
+        bytesPerSec < 1024 ? CellNumMonoZero : HeatClass(bytesPerSec / 1048576.0, 0.5, 5);
+
+    static Div NumCell(string cls, string text) => new()
+    {
+        Class = (AwAUI.UI.ClassValue)cls,
+        Children = [new Text(text)],
+    };
+
+    static Div ProcessNameCell(AwamStore store, ProcessRow row, ProcessInfo p, string indent, bool hasChildren, bool demo)
+    {
+        Node chevron;
+        if (hasChildren)
+        {
+            var toggle = new Div
+            {
+                Class = (AwAUI.UI.ClassValue)"chev app-chev",
+                OnClick = e =>
+                {
+                    e.StopPropagation();
+                    store.ToggleGroup(row.Key);
+                },
+                Children = [new Icon(row.Collapsed ? UiIcons.ChevronRight : UiIcons.ChevronDown) { Size = "12px" }],
+            };
+            toggle.Attributes["title"] = row.Collapsed ? Loc.T("展开子进程") : Loc.T("折叠子进程");
+            toggle.Attributes["data-app-toggle"] = p.Pid.ToString(CultureInfo.InvariantCulture);
+            chevron = toggle;
+        }
+        else
+        {
+            chevron = new Div { Class = (AwAUI.UI.ClassValue)"chev" };
+        }
+
+        var nameChildren = new NodeList(2)
+        {
+            new Div
+            {
+                Class = (AwAUI.UI.ClassValue)(indent.Length == 0 ? "pname-wrap" : "pname-wrap" + indent),
+                Children =
+                [
+                    ProcessIcons.Node(p, demo, 20, 11),
+                    new Div
+                    {
+                        Class = (AwAUI.UI.ClassValue)"pnames",
+                        Children =
+                        [
+                            new Text(p.FriendlyName) { Class = (AwAUI.UI.ClassValue)"pfriendly" },
+                            row.IsApplicationRoot && row.MemberCount > 1
+                                ? new Div { Class = (AwAUI.UI.ClassValue)"pcount", Children = [new Text(row.MemberCount.ToString(CultureInfo.InvariantCulture))] }
+                                : null,
+                            new Text(Formatting.ExeLabel(p.Meta.ExeName)) { Class = (AwAUI.UI.ClassValue)"pexename" },
+                        ],
+                    },
+                ],
+            },
+        };
+        if (row.Leak is { } leak)
+            nameChildren.Add(BuildLeakTag(leak));
+
+        return new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"tcell name",
+            Children = [chevron, new Div { Class = (AwAUI.UI.ClassValue)"spacer pname-fill", Children = nameChildren }],
+        };
+    }
+
     static NodeList BuildGroupNameChildren(ProcessRow row)
     {
         var children = new NodeList
@@ -474,6 +552,7 @@ public sealed partial class ProcessPage : Component
                 Children =
                 [
                     new Icon(row.Collapsed ? UiIcons.ChevronRight : UiIcons.ChevronDown) { Size = "12px", Class = (AwAUI.UI.ClassValue)"chev" },
+                    new Div { Class = (AwAUI.UI.ClassValue)(row.Key.Contains("app", StringComparison.Ordinal) ? "group-mark app" : "group-mark") },
                     new Text(Loc.T(row.Title)),
                     new Div { Class = (AwAUI.UI.ClassValue)"group-count", Children = [new Text(row.Count.ToString(CultureInfo.InvariantCulture))] },
                 ],
@@ -546,19 +625,12 @@ public sealed partial class ProcessDetailPanel : Component
         var snap = store.Snapshot.Value;
         int pid = store.SelectedPid.Value;
         var found = snap.FindProcess(pid);
-        if (found is not { } p) return new HardwarePanel();
+        if (found is not { } p) return new Div();
 
+        bool macLive = OperatingSystem.IsMacOS() && !snap.IsDemo;
         string? path = ProcessActions.TryGetPath(p.Pid);
         string parentName = p.ParentPid == 0 ? Loc.T("系统根") : snap.FindProcess(p.ParentPid)?.FriendlyName ?? $"PID {p.ParentPid}";
-        string category = p.Category switch
-        {
-            ProcessCategory.Application => Loc.T("应用"),
-            ProcessCategory.Background => Loc.T("后台进程"),
-            _ => Loc.T("Windows 系统进程"),
-        };
         bool isProtected = ProcessActions.IsProtected(p.Pid);
-        bool ecoEnabled = false;
-        string? ecoError = isProtected ? Loc.T("受保护的进程不支持效率模式。") : ProcessActions.GetEfficiencyMode(p.Pid, out ecoEnabled);
         ProcessInfo[] members = [];
         ProcessAggregate aggregate = default;
         bool hasCluster = p.Category == ProcessCategory.Application
@@ -571,241 +643,120 @@ public sealed partial class ProcessDetailPanel : Component
                 if (store.GetLeak(members[i]) is { } memberLeak) { leak = memberLeak; break; }
         }
         string subtitle = hasCluster
-            ? Loc.F("{0} · PID {1} · {2} 个进程", Formatting.ExeLabel(p.Name), p.Pid, members.Length)
-            : Loc.F("{0} · PID {1} · {2}", Formatting.ExeLabel(p.Name), p.Pid, category);
+            ? Loc.F("{0} · {1} 个进程", Formatting.ExeLabel(p.Name), members.Length)
+            : $"{Formatting.ExeLabel(p.Name)} · PID {p.Pid}";
 
-        var children = new NodeList
+        double cpu = hasCluster ? aggregate.CpuPercent : p.CpuPercent;
+        long memory = hasCluster ? aggregate.PrivateWorkingSetBytes : p.EffectivePrivateWorkingSetBytes;
+
+        var head = new Div
         {
-            new Div
+            Class = (AwAUI.UI.ClassValue)"side-head",
+            Children =
+            [
+                ProcessIcons.Node(p, store.IsDemo.Value, 38, 19),
+                new Div
+                {
+                    Class = (AwAUI.UI.ClassValue)"side-headtext",
+                    Children =
+                    [
+                        new Text(p.FriendlyName) { Class = (AwAUI.UI.ClassValue)"side-title" },
+                        new Text(subtitle) { Class = (AwAUI.UI.ClassValue)"side-sub" },
+                    ],
+                },
+                Ui.IconButton("detail-close", UiIcons.Close, Loc.T("关闭详情"), _ => store.ClearSelection(), "btn sm ghost icon-btn", size: "14px"),
+            ],
+        };
+
+        var tiles = new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"side-tiles",
+            Children =
+            [
+                Tile("cpu", "CPU", Formatting.Percent(cpu)),
+                Tile("memory", Loc.T("内存"), Formatting.Bytes(memory)),
+            ],
+        };
+
+        var scroll = new Div { Class = (AwAUI.UI.ClassValue)"side-scroll" };
+        scroll.Children.Add(tiles);
+        if (leak is not null)
+        {
+            scroll.Children.Add(new Div
             {
-                Class = (AwAUI.UI.ClassValue)"side-head",
+                Class = (AwAUI.UI.ClassValue)"leak-reason side-leak",
                 Children =
                 [
-                    ProcessIcons.Node(p, store.IsDemo.Value, 34, 17),
-                    new Div
-                    {
-                        Class = (AwAUI.UI.ClassValue)"spacer",
-                        Style = "flex-direction: column; align-items: flex-start; min-width: 0;",
-                        Children =
-                        [
-                            new Text(p.FriendlyName) { Class = (AwAUI.UI.ClassValue)"side-title" },
-                            new Text(subtitle) { Class = (AwAUI.UI.ClassValue)"side-sub" },
-                        ],
-                    },
-                    new Div { Class = (AwAUI.UI.ClassValue)(leak is null ? "pill success" : "pill warn"), Children = [new Text(leak is null ? Loc.T("运行中") : Loc.T("疑似泄漏"))] },
+                    new Icon(UiIcons.Alert) { Size = "13px" },
+                    new Text(ProcessPage.LeakTooltip(leak)) { Class = (AwAUI.UI.ClassValue)"detail-text" },
                 ],
-            },
-            new Div
-            {
-                Class = (AwAUI.UI.ClassValue)"side-scroll",
-                Children = BuildDetailSections(p, snap, path, parentName, isProtected, ecoEnabled, ecoError, hasCluster, members, aggregate, leak),
-            },
-            new Div
-            {
-                Class = (AwAUI.UI.ClassValue)"side-actions",
-                Children =
-                [
-                    Ui.IconTextButton("detail-kill", UiIcons.Close, Loc.T("结束任务"), _ => store.RequestKill(p, false), "btn danger", disabled: isProtected),
-                    Ui.IconTextButton("detail-kill-tree", UiIcons.Tree, Loc.T("结束进程树"), _ => store.RequestKill(p, true), "btn danger", disabled: isProtected),
-                ],
-            },
-            new Div
-            {
-                Class = (AwAUI.UI.ClassValue)"side-actions",
-                Children =
-                [
-                    new Text(Loc.T("优先级")) { Class = (AwAUI.UI.ClassValue)"card-sub" },
-                    Ui.Button("prio-low", Loc.T("低"), _ => store.ChangePriority(p, 0x40, Loc.T("低")), "btn sm", disabled: !OperatingSystem.IsWindows() || isProtected),
-                    Ui.Button("prio-normal", Loc.T("普通"), _ => store.ChangePriority(p, 0x20, Loc.T("普通")), "btn sm", disabled: !OperatingSystem.IsWindows() || isProtected),
-                    Ui.Button("prio-high", Loc.T("高"), _ => store.ChangePriority(p, 0x80, Loc.T("高")), "btn sm", disabled: !OperatingSystem.IsWindows() || isProtected),
-                ],
-            },
-            new Div
-            {
-                Class = (AwAUI.UI.ClassValue)"side-actions",
-                Children =
-                [
-                    new Text(Loc.T("效率模式")) { Class = (AwAUI.UI.ClassValue)"card-sub" },
-                    Ui.IconTextButton(
-                        "detail-eco",
-                        UiIcons.Leaf,
-                        isProtected || ecoError is not null ? Loc.T("系统不支持") : ecoEnabled ? Loc.T("关闭效率模式") : Loc.T("开启效率模式"),
-                        _ => store.SetEfficiencyMode(p, !ecoEnabled),
-                        "btn sm",
-                        disabled: isProtected || ecoError is not null,
-                        tooltip: ecoError ?? Loc.T("EcoQoS：降低该进程的调度优先级，以减少耗电与发热（Windows 11 22H2+）"),
-                        iconSize: "13px"),
-                ],
-            },
+            });
+        }
+
+        var resources = new NodeList
+        {
+            Ui.KV(macLive ? Loc.T("内存") : Loc.T("内存（专用工作集）"), Formatting.Bytes(p.EffectivePrivateWorkingSetBytes)),
+            macLive ? null : Ui.KV(Loc.T("提交内存"), Formatting.Bytes(p.CommitBytes)),
+            Ui.KV(Loc.T("完整工作集（含共享页）"), Formatting.Bytes(p.WorkingSetBytes)),
+            Ui.KV(Loc.T("磁盘读 / 写"), $"{Formatting.Rate(p.DiskReadBytesPerSec)} / {Formatting.Rate(p.DiskWriteBytesPerSec)}"),
+            snap.GpuAvailable ? Ui.KV("GPU", Formatting.Percent(p.GpuPercent)) : null,
+            Ui.KV(Loc.T("线程 / 句柄"), $"{p.Threads.ToString(CultureInfo.InvariantCulture)} / {p.Handles.ToString(CultureInfo.InvariantCulture)}"),
+        };
+        if (hasCluster)
+        {
+            resources.Add(Ui.KV(Loc.T("应用内存合计"), Formatting.Bytes(aggregate.PrivateWorkingSetBytes)));
+            resources.Add(Ui.KV(Loc.T("磁盘读 / 写合计"), $"{Formatting.Rate(aggregate.DiskRead)} / {Formatting.Rate(aggregate.DiskWrite)}"));
+        }
+        scroll.Children.Add(Section(Loc.T("资源"), resources));
+        scroll.Children.Add(Section(Loc.T("信息"), [
+            Ui.KV("PID", p.Pid.ToString(CultureInfo.InvariantCulture)),
+            Ui.KV(Loc.T("父进程"), $"{parentName} ({p.ParentPid})"),
+            Ui.KV(Loc.T("启动时间"), Formatting.StartedAt(p.CreateTime100ns)),
+            string.IsNullOrWhiteSpace(p.Meta.Description) ? null : Ui.KV(Loc.T("说明"), p.Meta.Description),
+            new Text(path ?? Loc.T("无法读取完整路径（可能需要更高权限或进程已退出）。")) { Class = (AwAUI.UI.ClassValue)"detail-text side-path" },
+        ]));
+        scroll.Children.Add(new Text(Loc.T("右键单击进程可调整优先级、效率模式或结束进程树。")) { Class = (AwAUI.UI.ClassValue)"tip-line side-hint" });
+
+        var row = new ProcessRow { Kind = ProcessRowKind.Process, Key = "pid:" + p.Pid.ToString(CultureInfo.InvariantCulture), Title = p.FriendlyName, Process = p, Members = [p] };
+        var actions = new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"side-actions",
+            Children =
+            [
+                Ui.IconTextButton("detail-open-location", UiIcons.Folder, OperatingSystem.IsMacOS() ? Loc.T("在访达中显示") : Loc.T("打开位置"),
+                    _ => store.RequestOpenFileLocation(row), "btn", disabled: string.IsNullOrEmpty(path)),
+                Ui.Button("detail-kill", Loc.T("结束任务"), _ => store.RequestKill(p, false), "btn danger-solid side-kill", disabled: isProtected,
+                    tooltip: isProtected ? Loc.T("受保护的进程") : null),
+            ],
         };
 
         return new Div
         {
             Class = (AwAUI.UI.ClassValue)"card side-card",
-            Children = children,
+            Children = [head, scroll, actions],
         };
     }
 
-    static NodeList BuildDetailSections(
-        ProcessInfo p,
-        MonitorSnapshot snap,
-        string? path,
-        string parentName,
-        bool isProtected,
-        bool ecoEnabled,
-        string? ecoError,
-        bool hasCluster,
-        ProcessInfo[] members,
-        ProcessAggregate aggregate,
-        LeakFinding? leak)
+    static Div Tile(string kind, string label, string value) => new()
     {
-        var sections = new NodeList();
-        if (leak is not null)
-        {
-            var leakBox = new Div
+        Class = (AwAUI.UI.ClassValue)"side-tile",
+        Children =
+        [
+            new Div
             {
-                Class = (AwAUI.UI.ClassValue)"side-section leak-section",
-                Children =
-                [
-                    new Text(Loc.T("资源泄漏提示")) { Class = (AwAUI.UI.ClassValue)"section-label" },
-                    new Div
-                    {
-                        Class = (AwAUI.UI.ClassValue)"leak-reason",
-                        Children =
-                        [
-                            new Icon(UiIcons.Alert) { Size = "13px" },
-                            new Text(ProcessPage.LeakTooltip(leak)) { Class = (AwAUI.UI.ClassValue)"detail-text" },
-                        ],
-                    },
-                    new Text(leak.Simulated
-                        ? Loc.T("演示数据源为展示泄漏标记而模拟了持续上升；切换实时数据后，仅当提交内存或句柄连续观察至少 10 分钟仍持续增长才会标记。")
-                        : Loc.T("判定依据：至少观察 10 分钟，按时间五等分后每段最低值持续抬高，且线性趋势解释度 ≥ 80%。建议检查缓存/集合是否只增不减，或句柄是否未释放。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
-                ],
-            };
-            sections.Add(leakBox);
-        }
-
-        sections.Add(Section(Loc.T("资源使用"), [
-            Ui.KV("CPU", Formatting.Percent(p.CpuPercent), true),
-            Ui.KV("GPU", !snap.GpuAvailable ? "—" : Formatting.Percent(p.GpuPercent), true),
-            Ui.KV(Loc.T("效率模式（EcoQoS）"), isProtected ? Loc.T("受保护") : ecoError is null ? (ecoEnabled ? Loc.T("已开启") : Loc.T("未开启")) : Loc.T("不可用")),
-            Ui.KV(OperatingSystem.IsMacOS() && !snap.IsDemo ? Loc.T("内存") : Loc.T("内存（专用工作集）"), Loc.F("{0} · {1:0.0}%", Formatting.Bytes(p.EffectivePrivateWorkingSetBytes), p.EffectivePrivateWorkingSetBytes * 100.0 / Math.Max(1, snap.MemoryTotalBytes))),
-            OperatingSystem.IsMacOS() && !snap.IsDemo ? null : Ui.KV(Loc.T("提交内存（Private Commit）"), Formatting.Bytes(p.CommitBytes)),
-            Ui.KV(Loc.T("完整工作集（含共享页）"), Formatting.Bytes(p.WorkingSetBytes)),
-            Ui.KV(Loc.T("磁盘读取"), Formatting.Rate(p.DiskReadBytesPerSec)),
-            Ui.KV(Loc.T("磁盘写入"), Formatting.Rate(p.DiskWriteBytesPerSec)),
-            Ui.KV(Loc.T("线程 / 句柄"), $"{p.Threads.ToString(CultureInfo.InvariantCulture)} / {p.Handles.ToString(CultureInfo.InvariantCulture)}"),
-            Ui.KV(Loc.T("基础优先级"), OperatingSystem.IsMacOS() && !snap.IsDemo ? "—" : $"{Formatting.Priority(p.PriorityClass)} ({Formatting.PriorityRank(p.PriorityClass) switch { 0 => "Idle", 1 => "Below Normal", 2 => "Normal", 3 => "Above Normal", 4 => "High", _ => "Realtime" }})"),
-        ]));
-
-        if (hasCluster)
-        {
-            sections.Add(Section(Loc.F("应用整体（{0} 个进程）", members.Length), [
-                Ui.KV(Loc.T("内存（专用工作集合计）"), Loc.F("{0} · {1:0.0}%", Formatting.Bytes(aggregate.PrivateWorkingSetBytes), aggregate.PrivateWorkingSetBytes * 100.0 / Math.Max(1, snap.MemoryTotalBytes)), true),
-                Ui.KV(Loc.T("提交内存合计"), Formatting.Bytes(aggregate.CommitBytes), true),
-                Ui.KV(Loc.T("完整工作集合计（含共享）"), Formatting.Bytes(aggregate.WorkingSetBytes)),
-                Ui.KV(Loc.T("CPU / GPU 合计"), $"{Formatting.Percent(aggregate.CpuPercent)} / {Formatting.Percent(aggregate.GpuPercent)}"),
-                Ui.KV(Loc.T("磁盘读 / 写合计"), $"{Formatting.Rate(aggregate.DiskRead)} / {Formatting.Rate(aggregate.DiskWrite)}"),
-                Ui.KV(Loc.T("线程 / 句柄合计"), $"{aggregate.Threads.ToString(CultureInfo.InvariantCulture)} / {aggregate.Handles.ToString(CultureInfo.InvariantCulture)}"),
-                new Text(Loc.T("应用内存按各子进程专用工作集合计，不重复计入进程间共享页。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
-            ]));
-        }
-
-        sections.Add(Section(Loc.T("进程标识"), [
-            Ui.KV("PID", p.Pid.ToString(CultureInfo.InvariantCulture), true),
-            Ui.KV(Loc.T("父进程"), $"{parentName} ({p.ParentPid})"),
-            Ui.KV(Loc.T("会话 ID"), p.SessionId.ToString(CultureInfo.InvariantCulture)),
-            Ui.KV(Loc.T("启动时间"), Formatting.StartedAt(p.CreateTime100ns)),
-            Ui.KV(Loc.T("实例"), Formatting.ExeLabel(p.Name)),
-        ]));
-        sections.Add(Section(Loc.T("可执行文件"), [
-            Ui.KV(Loc.T("说明"), p.Meta.Description),
-            new Text(path ?? Loc.T("无法读取完整路径（可能需要更高权限或进程已退出）。")) { Class = (AwAUI.UI.ClassValue)"detail-text" },
-        ]));
-        return sections;
-    }
+                Class = (AwAUI.UI.ClassValue)"side-tile-head",
+                Children = [new Div { Class = (AwAUI.UI.ClassValue)("dot " + kind) }, new Text(label)],
+            },
+            new Text(value) { Class = (AwAUI.UI.ClassValue)"side-tile-value" },
+        ],
+    };
 
     static Div Section(string title, NodeList children)
     {
         var div = new Div { Class = (AwAUI.UI.ClassValue)"side-section" };
         div.Children.Add(new Text(title) { Class = (AwAUI.UI.ClassValue)"section-label" });
-        foreach (var child in children) div.Children.Add(child);
+        foreach (var child in children)
+            if (child is not null) div.Children.Add(child);
         return div;
-    }
-}
-
-public sealed partial class HardwarePanel : Component
-{
-    protected override Node Build()
-    {
-        var store = Use<AwamStore>();
-        var hw = store.Hardware;
-        var snap = store.Snapshot.Value;
-        string Hw(string value) => Loc.T(value);
-        var scroll = new Div { Class = (AwAUI.UI.ClassValue)"side-scroll" };
-        scroll.Children.Add(new Div
-        {
-            Class = (AwAUI.UI.ClassValue)"side-section",
-            Children =
-            [
-                new Text(Loc.T("操作提示")) { Class = (AwAUI.UI.ClassValue)"section-label" },
-                new Text(Loc.T("单击应用或进程行查看详细信息；右键单击行可打开操作菜单（结束、优先级、效率模式、复制、打开文件位置等）。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
-                new Text(OperatingSystem.IsMacOS() && !snap.IsDemo ? Loc.T("内存列采用物理内存占用量，无法读取时使用常驻内存。磁盘速率为可见进程的读写合计。") : Loc.T("内存列显示专用工作集（可跨进程合计）；悬停单元格或打开详情可对照提交内存与完整工作集。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
-                new Text(Loc.T("结束进程、结束进程树与调整优先级前都会请求确认。")) { Class = (AwAUI.UI.ClassValue)"tip-line" },
-            ],
-        });
-
-        string coreText = hw.PhysicalCores > 0 && hw.PhysicalCores != hw.LogicalCores
-            ? Loc.F("{0} 个物理核心 · {1} 个逻辑处理器", hw.PhysicalCores, hw.LogicalCores)
-            : Loc.F("{0} 个逻辑处理器", hw.LogicalCores);
-        scroll.Children.Add(Ui.HwRow("cpu", "CPU", Loc.T("处理器"), Loc.T(hw.CpuName), hw.CpuBaseMHz <= 0 ? coreText : $"{coreText} · {Loc.F("基准 {0:0.00} GHz", hw.CpuBaseMHz / 1000.0)}"));
-
-        double memPercent = snap.MemoryTotalBytes > 0 ? snap.MemoryUsedBytes * 100.0 / snap.MemoryTotalBytes : 0;
-        scroll.Children.Add(Ui.HwRow("mem", "RAM", Loc.T("内存"), Formatting.Bytes(hw.MemoryTotalBytes), Loc.F("当前已用 {0:0.0}% · {1}", memPercent, Hw(hw.MemoryType))));
-
-        if (hw.GpuName != "未检测到 GPU")
-        {
-            string vram = hw.GpuMemoryBytes > 0 ? Loc.F("{0} 显存", Formatting.Bytes(hw.GpuMemoryBytes)) : Loc.T("已启用硬件计数器采样");
-            scroll.Children.Add(Ui.HwRow("gpu", "GPU", Loc.T("显卡"), Loc.T(hw.GpuName), vram));
-        }
-
-        for (int i = 0; i < Math.Min(hw.Disks.Length, 3); i++)
-        {
-            var disk = hw.Disks[i];
-            string title = string.IsNullOrWhiteSpace(disk.Name) ? Loc.T("固定磁盘") : Hw(disk.Name);
-            string detail = string.IsNullOrWhiteSpace(disk.Label) ? Hw(disk.FileSystem) : $"{Hw(disk.Label)} · {Hw(disk.FileSystem)}";
-            scroll.Children.Add(Ui.HwRow("disk", "SSD", title, detail, $"{Formatting.Bytes(disk.TotalBytes)} · {disk.DriveLetter}"));
-        }
-
-        for (int i = 0; i < Math.Min(hw.Adapters.Length, 2); i++)
-        {
-            var net = hw.Adapters[i];
-            scroll.Children.Add(Ui.HwRow("net", "NET", Hw(net.Name), net.Description, $"{Formatting.BitRate(net.LinkSpeedBps)} · {Hw(net.Addresses)}"));
-        }
-
-        var osSection = new Div { Class = (AwAUI.UI.ClassValue)"side-section" };
-        osSection.Children.Add(new Text(Loc.T("操作系统")) { Class = (AwAUI.UI.ClassValue)"section-label" });
-        osSection.Children.Add(Ui.KV(Loc.T("版本"), $"{Hw(hw.OsName)} {Hw(hw.OsVersion)}".Trim()));
-        osSection.Children.Add(Ui.KV(Loc.T("架构"), hw.Architecture));
-        osSection.Children.Add(Ui.KV(Loc.T("权限"), hw.IsAdministrator ? Loc.T("管理员") : Loc.T("标准用户")));
-        scroll.Children.Add(osSection);
-
-        return new Div
-        {
-            Class = (AwAUI.UI.ClassValue)"card side-card",
-            Children =
-            [
-                new Div
-                {
-                    Class = (AwAUI.UI.ClassValue)"side-head",
-                    Children =
-                    [
-                        new Text(Loc.T("本机配置")) { Class = (AwAUI.UI.ClassValue)"side-title" },
-                        new Text($"{hw.MachineName} · {Hw(hw.UserName)}") { Class = (AwAUI.UI.ClassValue)"side-sub" },
-                    ],
-                },
-                scroll,
-            ],
-        };
     }
 }

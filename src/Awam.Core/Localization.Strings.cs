@@ -101,7 +101,7 @@ public static partial class Localizer
         Add("• 外观与体验：默认浅色主题、无系统边框自绘标题栏（拖动/缩放/最小化/最大化/关闭）、Lucide 图标按钮、简体中文 / English / 한국어 界面、实时/演示数据源、窗口内快捷键、诊断信息导出、无头预览与真实事件级 UI 测试。", "• Look & feel: light default theme, frameless custom title bar (drag/resize/minimize/maximize/close), Lucide icons, Simplified Chinese / English / 한국어 UI, live/demo sources, in-window shortcuts, diagnostics export, headless previews and real event-level UI tests.", "• 외관과 경험: 기본 밝은 테마, 시스템 테두리 없는 사용자 제목 표시줄(드래그/크기 조절/최소화/최대화/닫기), Lucide 아이콘 버튼, 简体中文 / English / 한국어 UI, 실시간/데모 소스, 창 내 단축키, 진단 내보내기, 헤드리스 미리보기 및 실제 이벤트 UI 테스트.");
         Add("• 系统：Windows 服务启停、Run 启动项启用/禁用/删除、TCP/UDP 连接与断开、Restart Manager 文件占用分析。", "• System: Windows service start/stop, Run startup enable/disable/delete, TCP/UDP connections and disconnect, Restart Manager file-lock analysis.", "• 시스템: Windows 서비스 시작/중지, Run 시작 항목 사용/사용 안 함/삭제, TCP/UDP 연결 및 끊기, Restart Manager 파일 잠금 분석.");
         Add("• 泄漏提示：提交内存/句柄每 30 秒记录，至少观察 10 分钟后按五段低值与线性趋势判定疑似泄漏并在行内标记；演示模式提供明确的模拟示例。", "• Leak hints: commit memory/handles are recorded every 30 s; after at least 10 min, rising 5-segment floors plus a linear trend flag suspected leaks inline; demo mode provides a clearly simulated example.", "• 누수 알림: 커밋 메모리/핸들을 30초마다 기록하고 최소 10분 관찰 후 5구간 최저값 상승과 선형 추세로 의심 누수를 행에 표시합니다. 데모 모드에는 명확히 모의된 예시가 있습니다.");
-        Add("• 性能：CPU 总览与每逻辑处理器曲线、内存组成、磁盘、网络收发双曲线、GPU 利用率；概览卡与 6 个设备页。", "• Performance: CPU overview and per-logical-processor charts, memory composition, disk, network send/receive charts, GPU usage; overview tiles and 6 device pages.", "• 성능: CPU 개요와 논리 프로세서별 차트, 메모리 구성, 디스크, 네트워크 송수신 차트, GPU 사용률; 개요 카드와 6개 장치 페이지.");
+        Add("• 性能：CPU 总览与每逻辑处理器曲线、内存组成、磁盘、网络收发双曲线、GPU 利用率；概览卡与 5 个设备页。", "• Performance: CPU overview and per-logical-processor charts, memory composition, disk, network send/receive charts, GPU usage; overview tiles and 5 device pages.", "• 성능: CPU 개요와 논리 프로세서별 차트, 메모리 구성, 디스크, 네트워크 송수신 차트, GPU 사용률; 개요 카드와 5개 장치 페이지.");
         Add("• 需要留意的点：DrawingSurface 在弹性布局中应使用确定高度；无手写 Props 胶水时优先通过 Context + 纯投影方法拆分组件。", "• Caveat: DrawingSurface needs a definite height inside flex layouts; without hand-written Props glue, prefer Context + pure projection helpers for components.", "• 유의점: DrawingSurface는 flex 레이아웃에서 확정 높이가 필요하며, Props 글루 코드가 없으면 Context + 순수 투영 메서드로 컴포넌트를 나누는 것이 좋습니다.");
         Add("• 渲染：AwAUI Desktop GPU（Direct3D 11）优先，支持 --software 强制软件渲染；主窗口 WindowDecorations.None 自绘标题栏与边缘缩放", "• Rendering: AwAUI Desktop GPU (Direct3D 11) preferred, --software forces software rendering; main window uses WindowDecorations.None with custom title bar and resize edges", "• 렌더링: AwAUI Desktop GPU(Direct3D 11) 우선, --software로 소프트웨어 렌더링 강제; 기본 창은 WindowDecorations.None 사용자 제목 표시줄과 크기 조절 가장자리 사용");
         Add("• 原生优先：NtQuerySystemInformation 读取进程、每核 CPU、专用工作集偏移 8、完整工作集偏移 144、私有提交偏移 200；PDH 读取磁盘、网络与 GPU；GetExtendedTcpTable 读取连接；SCM 与 Restart Manager 直接调用系统 API。", "• Native first: NtQuerySystemInformation reads processes, per-core CPU, private WS at offset 8, full WS at offset 144, private commit at offset 200; PDH reads disk/network/GPU; GetExtendedTcpTable reads connections; SCM and Restart Manager are called directly.", "• 네이티브 우선: NtQuerySystemInformation으로 프로세스, 코어별 CPU, 전용 작업 집합(오프셋 8), 전체 작업 집합(오프셋 144), 커밋(오프셋 200)을 읽습니다. PDH는 디스크/네트워크/GPU, GetExtendedTcpTable은 연결을 읽으며 SCM과 Restart Manager를 직접 호출합니다.");
@@ -686,6 +686,8 @@ public static partial class Localizer
         Add("内存 —", "Memory —", "메모리 —");
         Add("内存 {0} ({1} / {2})", "Memory {0} ({1} / {2})", "메모리 {0} ({1} / {2})");
         Add("设置...", "Settings...", "설정...");
+        Add("显示趋势图", "Show trends", "추세 그래프 보기");
+        Add("点击收起", "Click to hide", "클릭하여 닫기");
         Add("退出 Awam", "Exit Awam", "Awam 종료");
         Add("网络 —", "Network —", "네트워크 —");
         Add("网络  ↓ {0} · ↑ {1}", "Network  ↓ {0} · ↑ {1}", "네트워크  ↓ {0} · ↑ {1}");
@@ -700,6 +702,16 @@ public static partial class Localizer
         Add("磁盘 ↓ {0} · ↑ {1}", "Disk ↓ {0} · ↑ {1}", "디스크 ↓ {0} · ↑ {1}");
         Add("↓ {0} · ↑ {1}", "↓ {0} · ↑ {1}", "↓ {0} · ↑ {1}");
         Add("当前 v{0}", "Current v{0}", "현재 v{0}");
+        Add("后台运行", "Background activity", "백그라운드 실행");
+        Add("继续后台运行（默认）", "Keep running (default)", "계속 실행(기본값)");
+        Add("开机自动启动", "Start at login", "로그인 시 자동 시작");
+        Add("启动时隐藏主窗口", "Hide main window at startup", "시작 시 기본 창 숨기기");
+        Add("自动启动在登录系统后生效。隐藏窗口后，可从系统托盘或菜单栏重新打开 Awam。", "Automatic startup takes effect at login. Reopen the hidden window from the system tray or menu bar.", "로그인 시 자동으로 시작합니다. 시스템 트레이 또는 메뉴 막대에서 숨긴 창을 다시 열 수 있습니다.");
+        Add("读取登录项失败：{0}", "Could not read login item: {0}", "로그인 항목 읽기 실패: {0}");
+        Add("更新登录项失败：{0}", "Could not update login item: {0}", "로그인 항목 업데이트 실패: {0}");
+        Add("后台低功耗模式", "Background low power mode", "백그라운드 저전력 모드");
+        Add("隐藏或最小化时每 5 秒采样一次。", "Sample every 5 seconds when hidden or minimized.", "창이 숨겨지거나 최소화되면 5초마다 샘플링합니다.");
+        Add("核心 {0}", "Core {0}", "코어 {0}");
         Add("关闭行为", "Close behavior", "닫기 동작");
         Add("关闭主窗口时", "When closing the main window", "기본 창을 닫을 때");
         Add("关闭主窗口时将直接退出 Awam。", "Closing the main window exits Awam immediately.", "기본 창을 닫으면 Awam이 즉시 종료됩니다.");
@@ -747,5 +759,38 @@ public static partial class Localizer
         Add("正常", "Normal", "보통");
         Add("窗口置顶", "Always on top", "항상 위");
         Add("取消窗口置顶", "Disable always on top", "항상 위 해제");
+        // Redesign A: title bar, nav, header menus, footer, detail panel and performance rail.
+        Add("GitHub 仓库", "GitHub repository", "GitHub 저장소");
+        Add("{0} · {1} 个进程", "{0} · {1} processes", "{0} · 프로세스 {1}개");
+        Add("{0} 可用", "{0} available", "{0} 사용 가능");
+        Add("信息", "Info", "정보");
+        Add("关于 Awam", "About Awam", "Awam 정보");
+        Add("关闭详情", "Close details", "세부 정보 닫기");
+        Add("受保护的进程", "Protected process", "보호된 프로세스");
+        Add("右键单击进程可调整优先级、效率模式或结束进程树。", "Right-click a process to change priority, efficiency mode or end the process tree.", "프로세스를 마우스 오른쪽 버튼으로 클릭해 우선순위, 효율 모드를 바꾸거나 프로세스 트리를 종료할 수 있습니다.");
+        Add("在访达中显示", "Show in Finder", "Finder에서 보기");
+        Add("外观", "Appearance", "모양");
+        Add("已暂停刷新", "Refresh paused", "새로 고침 일시 중지됨");
+        Add("已运行", "Up", "실행 시간");
+        Add("平铺列表", "Flat list", "단순 목록");
+        Add("应用内存合计", "App memory total", "앱 메모리 합계");
+        Add("总体", "Overall", "전체");
+        Add("恢复默认列", "Restore default columns", "기본 열 복원");
+        Add("打开位置", "Open location", "위치 열기");
+        Add("按应用分组", "Group by app", "앱별 그룹");
+        Add("显示的列", "Visible columns", "표시할 열");
+        Add("更多", "More", "더 보기");
+        Add("更多 · 有可用更新", "More · update available", "더 보기 · 업데이트 있음");
+        Add("正常运行时间", "Up time", "작동 시간");
+        Add("每个核心", "Per core", "코어별");
+        Add("浅色", "Light", "밝게");
+        Add("磁盘 ({0})", "Disk ({0})", "디스크 ({0})");
+        Add("磁盘读 / 写", "Disk read / write", "디스크 읽기 / 쓰기");
+        Add("立即刷新", "Refresh now", "지금 새로 고침");
+        Add("筛选「{0}」", "Filter \"{0}\"", "필터 \"{0}\"");
+        Add("语言", "Language", "언어");
+        Add("资源", "Resources", "리소스");
+        Add("进程树", "Process tree", "프로세스 트리");
+        Add("选择显示的列", "Choose visible columns", "표시할 열 선택");
     }
 }

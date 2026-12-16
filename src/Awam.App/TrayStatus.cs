@@ -158,6 +158,8 @@ public sealed class TrayStatus : IDisposable
             new(Loc.T("显示主窗口"), true, false, () => _store.ShowMainWindow()),
             new("", false, true),
         };
+        if (OperatingSystem.IsMacOS())
+            items.Insert(0, new(Loc.T("显示趋势图"), true, false, () => _store.ShowTrayCard(default)));
         if (empty)
         {
             toolTip = _paused ? Loc.T("Awam · 采样已暂停") : Loc.T("Awam · 正在等待采样数据…");

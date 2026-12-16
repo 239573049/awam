@@ -155,8 +155,15 @@ public class UiInteractionTests
         Assert.NotNull(session.FindById("title-minimize"));
         Assert.NotNull(session.FindById("title-maximize"));
         Assert.NotNull(session.FindById("title-close"));
+        // Secondary actions live in the ⋯ menu (redesign A keeps the header to search + tabs).
+        Assert.Null(session.FindById("refresh-now"));
+        session.Click(session.FindById("more-menu")!);
+        Assert.NotNull(session.FindById("header-menu"));
         Assert.NotNull(session.FindById("refresh-now"));
         Assert.NotNull(session.FindById("toggle-theme"));
+        store.CloseMenu();
+        session.Settle(2);
+        Assert.Null(session.FindById("header-menu"));
         Assert.Null(session.FindById("title-minimize")!.GetAttribute("data-noop"));
         Assert.False(store.IsTopmost.Peek());
         session.Click(pin!);
@@ -299,6 +306,7 @@ public class UiInteractionTests
             Loc.Set(AppLanguage.ZhHans);
             using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
             using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+            session.Click(session.FindById("more-menu")!); // language cycling stays open inside the ⋯ menu
             var langButton = session.FindById("lang-switch");
             Assert.NotNull(langButton);
             Assert.Equal(AppLanguage.ZhHans, store.Language);
@@ -335,6 +343,15 @@ public class UiInteractionTests
     {
         using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
         using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        // Default view shows six columns; the column picker (real clicks) re-enables the optional four.
+        Assert.Equal(6, store.TableLayout.Peek().Order.Count);
+        Assert.Null(session.FindById("sort-commit"));
+        session.Click(session.FindById("open-columns")!);
+        foreach (var id in new[] { "col-toggle-commit", "col-toggle-gpu", "col-toggle-threads", "col-toggle-priority" })
+            session.Click(session.FindById(id)!);
+        Assert.Equal(10, store.TableLayout.Peek().Order.Count);
+        store.CloseMenu();
+        session.Settle(2);
         var layout0 = store.TableLayout.Peek();
         Assert.Equal(ProcessSortColumn.Name, layout0.Order[0]);
         Assert.True(layout0.Width(ProcessSortColumn.Memory) > 60);
@@ -381,6 +398,9 @@ public class UiInteractionTests
     public void ProcessTable_CommitColumnSorts_AndOverflowProvidesHorizontalScrollContainer()
     {
         using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
+        // Show every optional column (the default view has six) so widened columns overflow the viewport.
+        foreach (var optional in new[] { ProcessSortColumn.Commit, ProcessSortColumn.Gpu, ProcessSortColumn.Threads, ProcessSortColumn.Priority })
+            store.SetColumnVisible(optional, true);
         using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
         var commitHeader = session.FindById("sort-commit");
         Assert.NotNull(commitHeader);
@@ -399,6 +419,12 @@ public class UiInteractionTests
         store.BeginColumnResize(ProcessSortColumn.Memory, 0);
         store.UpdateColumnResize(300);
         store.EndColumnResize();
+        foreach (var extra in new[] { ProcessSortColumn.DiskRead, ProcessSortColumn.DiskWrite })
+        {
+            store.BeginColumnResize(extra, 0);
+            store.UpdateColumnResize(200);
+            store.EndColumnResize();
+        }
         session.Settle(3);
         var viewport = session.Descendants().First(e => (e.GetAttribute("class") ?? "").Contains("table-viewport"));
         var inner = session.Descendants().First(e => (e.GetAttribute("class") ?? "").Contains("table-scroll"));
@@ -413,8 +439,11 @@ public class UiInteractionTests
     {
         using var store = AwamStore.CreateDefault(demo: true, primeDemoSnapshot: true);
         using var session = HeadlessSession.Start(store, AwamPage.Processes, light: true, frames: 5);
+        session.Click(session.FindById("more-menu")!);
         Assert.NotNull(session.FindById("open-repo"));
         Assert.NotNull(session.FindById("open-updates"));
+        store.CloseMenu();
+        session.Settle(2);
         var row = session.Descendants().First(e => e.GetAttribute("data-process-id") is not null);
         Assert.Contains(session.Descendants(), e => (e.GetAttribute("class") ?? "").Contains("app-icon"));
         Assert.DoesNotContain(session.Descendants(), e => (e.GetAttribute("class") ?? "").Contains("pbadge"));

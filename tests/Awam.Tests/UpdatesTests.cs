@@ -142,11 +142,15 @@ public class UpdatesTests
             Assert.True(prefs.AutoUpdate);
             Assert.True(prefs.AllowPrerelease);
             Assert.True(prefs.CloseToTray);
+            Assert.False(prefs.StartHidden);
+            Assert.True(prefs.BackgroundLowPower);
             prefs.Language = AppLanguage.Korean;
             prefs.IsLight = false;
             prefs.AutoUpdate = false;
             prefs.AllowPrerelease = false;
             prefs.CloseToTray = false;
+            prefs.StartHidden = true;
+            prefs.BackgroundLowPower = false;
             prefs.Save();
 
             var loaded = UserPreferences.Load(path);
@@ -155,6 +159,8 @@ public class UpdatesTests
             Assert.False(loaded.AutoUpdate);
             Assert.False(loaded.AllowPrerelease);
             Assert.False(loaded.CloseToTray);
+            Assert.True(loaded.StartHidden);
+            Assert.False(loaded.BackgroundLowPower);
         }
         finally
         {

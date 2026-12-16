@@ -51,7 +51,7 @@
 | --- | --- |
 | ![한국어 설정](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/settings-ko.png) | ![업데이트 센터](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/update-center.png) |
 
-더 많은 무헤드 프리뷰(중국어 간체 / English / 한국어 24장)는 `scripts/render-screenshots.ps1`로 `artifacts/` 아래에 로컬 생성됩니다.
+더 많은 무헤드 프리뷰(중국어 간체 / English / 한국어 23장)는 `scripts/render-screenshots.ps1`로 `artifacts/` 아래에 로컬 생성됩니다.
 
 ## 빠른 시작
 
@@ -94,10 +94,10 @@ open bin/osx-arm64/Awam.app
 ```powershell
 dotnet build Awam.slnx -c Release
 
-# Release 테스트(93개)
+# Release 테스트(115개)
 dotnet test tests/Awam.Tests/Awam.Tests.csproj -c Release
 
-# 원샷 검증: Release 빌드 → 테스트 → 성능 게이트 → 무헤드 스크린샷 24장
+# 원샷 검증: Release 빌드 → 테스트 → 성능 게이트 → 무헤드 스크린샷 23장
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
 
 # NativeAOT 단일 파일 배포(win-x64)

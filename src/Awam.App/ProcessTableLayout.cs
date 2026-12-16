@@ -9,7 +9,8 @@ namespace Awam.App;
 /// <summary>Immutable table column order + widths. Name column has a flexible minimum; other columns are fixed pixels.</summary>
 public sealed record ProcessTableLayout
 {
-    public static readonly ProcessSortColumn[] DefaultOrder =
+    /// <summary>Every column the table can show, in its canonical order (used for widths and the column picker).</summary>
+    public static readonly ProcessSortColumn[] AllColumns =
     [
         ProcessSortColumn.Name,
         ProcessSortColumn.Pid,
@@ -23,15 +24,26 @@ public sealed record ProcessTableLayout
         ProcessSortColumn.Priority,
     ];
 
+    /// <summary>Columns shown by default: name plus the five figures most users look at. The rest live in the column picker.</summary>
+    public static readonly ProcessSortColumn[] DefaultOrder =
+    [
+        ProcessSortColumn.Name,
+        ProcessSortColumn.Pid,
+        ProcessSortColumn.Cpu,
+        ProcessSortColumn.Memory,
+        ProcessSortColumn.DiskRead,
+        ProcessSortColumn.DiskWrite,
+    ];
+
     static readonly Dictionary<ProcessSortColumn, double> s_defaultWidths = new()
     {
-        [ProcessSortColumn.Name] = 206,
-        [ProcessSortColumn.Pid] = 52,
-        [ProcessSortColumn.Cpu] = 60,
-        [ProcessSortColumn.Memory] = 78,
-        [ProcessSortColumn.Commit] = 84,
-        [ProcessSortColumn.DiskRead] = 78,
-        [ProcessSortColumn.DiskWrite] = 78,
+        [ProcessSortColumn.Name] = 240,
+        [ProcessSortColumn.Pid] = 64,
+        [ProcessSortColumn.Cpu] = 76,
+        [ProcessSortColumn.Memory] = 96,
+        [ProcessSortColumn.Commit] = 92,
+        [ProcessSortColumn.DiskRead] = 96,
+        [ProcessSortColumn.DiskWrite] = 96,
         [ProcessSortColumn.Gpu] = 52,
         [ProcessSortColumn.Threads] = 58,
         [ProcessSortColumn.Priority] = 68,
@@ -60,7 +72,7 @@ public sealed record ProcessTableLayout
     {
         double clamped = Math.Clamp(width, MinWidth(column), MaxWidth(column));
         var next = new Dictionary<ProcessSortColumn, double>();
-        foreach (var c in DefaultOrder) next[c] = Width(c);
+        foreach (var c in AllColumns) next[c] = Width(c);
         next[column] = clamped;
         return new ProcessTableLayout(Order.ToArray(), next, NameFlexible && column != ProcessSortColumn.Name);
     }
@@ -73,10 +85,33 @@ public sealed record ProcessTableLayout
     {
         if (!NameFlexible) return this;
         var next = new Dictionary<ProcessSortColumn, double>();
-        foreach (var c in DefaultOrder) next[c] = Width(c);
+        foreach (var c in AllColumns) next[c] = Width(c);
         double width = Math.Clamp(renderedWidth, MinWidth(ProcessSortColumn.Name), MaxWidth(ProcessSortColumn.Name));
         next[ProcessSortColumn.Name] = Math.Round(width * 10.0) / 10.0;
         return new ProcessTableLayout(Order.ToArray(), next, nameFlexible: false);
+    }
+
+    public bool IsVisible(ProcessSortColumn column)
+    {
+        for (int i = 0; i < Order.Count; i++) if (Order[i] == column) return true;
+        return false;
+    }
+
+    /// <summary>Shows or hides a column. The name column is always visible; a shown column is inserted at its canonical position.</summary>
+    public ProcessTableLayout WithVisible(ProcessSortColumn column, bool visible)
+    {
+        if (column == ProcessSortColumn.Name || IsVisible(column) == visible) return this;
+        var next = Order.ToList();
+        if (!visible) next.Remove(column);
+        else
+        {
+            int canonical = Array.IndexOf(AllColumns, column);
+            int insertAt = next.Count;
+            for (int i = 0; i < next.Count; i++)
+                if (Array.IndexOf(AllColumns, next[i]) > canonical) { insertAt = i; break; }
+            next.Insert(insertAt, column);
+        }
+        return new ProcessTableLayout(next, new Dictionary<ProcessSortColumn, double>(Widths), NameFlexible);
     }
 
     public ProcessTableLayout MoveTo(ProcessSortColumn column, int targetIndex)
