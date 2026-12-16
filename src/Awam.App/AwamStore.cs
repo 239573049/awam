@@ -250,6 +250,7 @@ public sealed class AwamStore : IDisposable
     public State<int> SelectedPid { get; } = new(0);
     public State<int> LayoutVersion { get; } = new(0);
     public State<int> PerformanceDevice { get; } = new(0);
+    public State<bool> ReduceMotion { get; } = new(false);
     public State<bool> IsLight { get; } = new(true);
     public State<bool> Paused { get; } = new(false);
     public State<int> IntervalMs { get; } = new(1000);
@@ -371,6 +372,7 @@ public sealed class AwamStore : IDisposable
         _preferences = preferences;
         Loc.Set(preferences.Language);
         IsLight.Value = preferences.IsLight;
+        ReduceMotion.Value = preferences.ReduceMotion;
         UpdateAutoUpdate.Value = preferences.AutoUpdate;
         UpdateAllowPrerelease.Value = preferences.AllowPrerelease;
         CloseToTray.Value = preferences.CloseToTray;
@@ -381,6 +383,7 @@ public sealed class AwamStore : IDisposable
         if (_preferences is null) return;
         _preferences.Language = Loc.Current;
         _preferences.IsLight = IsLight.Peek();
+        _preferences.ReduceMotion = ReduceMotion.Peek();
         _preferences.AutoUpdate = UpdateAutoUpdate.Peek();
         _preferences.AllowPrerelease = UpdateAllowPrerelease.Peek();
         _preferences.CloseToTray = CloseToTray.Peek();
@@ -497,7 +500,7 @@ public sealed class AwamStore : IDisposable
             Engine.IsPaused = Paused.Value;
             Engine.Start();
         }
-        if (_preferences is not null && UpdateAutoUpdate.Peek())
+        if (OperatingSystem.IsWindows() && _preferences is not null && UpdateAutoUpdate.Peek())
             _ = CheckForUpdatesAsync(silent: true);
     }
 
@@ -624,9 +627,17 @@ public sealed class AwamStore : IDisposable
             NoticeKind.Info);
     }
 
+    public void SetReduceMotion(bool reduce)
+    {
+        ReduceMotion.Value = reduce;
+        ArcDesign.Apply(this);
+        SavePreferences();
+    }
+
     public void ToggleTheme()
     {
         IsLight.Value = !IsLight.Peek();
+        ArcDesign.Apply(this);
         SavePreferences();
     }
 
@@ -681,7 +692,7 @@ public sealed class AwamStore : IDisposable
         }
         if (key.Equals("l", StringComparison.OrdinalIgnoreCase))
         {
-            IsLight.Value = !IsLight.Peek();
+            ToggleTheme();
             return true;
         }
         if (key.Length == 1 && key[0] is >= '1' and <= '9')
@@ -768,8 +779,10 @@ public sealed class AwamStore : IDisposable
         string message = entireTree
             ? Loc.F("将结束「{0}」(PID {1}) 及其全部子进程。未保存的数据可能会丢失。", label, process.Pid)
             : Loc.F("将结束「{0}」(PID {1})。未保存的数据可能会丢失。", label, process.Pid);
+        bool simulated = IsDemo.Peek();
         RequestConfirm(title, message, entireTree ? Loc.T("结束进程树") : Loc.T("结束任务"), true, async () =>
         {
+            if (simulated || IsDemo.Peek()) { Notify(Loc.T("演示数据不会操作系统进程。")); return; }
             string? error = await Task.Run(() => ProcessActions.Kill(process.Pid, entireTree, process.CreateTime100ns)).ConfigureAwait(false);
             if (error is null)
             {
@@ -808,7 +821,9 @@ public sealed class AwamStore : IDisposable
     public void ResetUiDefaults()
     {
         Loc.Set(AppLanguage.ZhHans);
-        if (!IsLight.Peek()) IsLight.Value = true;
+        IsLight.Value = true;
+        ReduceMotion.Value = false;
+        ArcDesign.Apply(this);
         UpdateAutoUpdate.Value = true;
         UpdateAllowPrerelease.Value = true;
         CloseToTray.Value = true;
@@ -861,8 +876,10 @@ public sealed class AwamStore : IDisposable
         string message = allowed.Length > 1
             ? Loc.F("将结束「{0}」的全部 {1} 个进程（共 {2} 个，受保护进程会跳过）。未保存的数据可能会丢失。", row.Title, allowed.Length, targets.Length)
             : Loc.F("将结束「{0}」(PID {1})。未保存的数据可能会丢失。", row.Title, allowed[0].Pid);
+        bool simulated = IsDemo.Peek();
         RequestConfirm(title, message, title, true, async () =>
         {
+            if (simulated || IsDemo.Peek()) { Notify(Loc.T("演示数据不会操作系统进程。")); return; }
             var errors = await Task.Run(() =>
             {
                 var failures = new List<string>();
@@ -1082,7 +1099,7 @@ public sealed class AwamStore : IDisposable
     {
         ContextMenu.Value = null;
         UpdateDialogOpen.Value = true;
-        if (_preferences is not null && AvailableUpdate.Peek() is null && !UpdateChecking.Peek() && !UpdateDownloading.Peek() && Volatile.Read(ref _updateCheckingFlag) == 0)
+        if (OperatingSystem.IsWindows() && _preferences is not null && AvailableUpdate.Peek() is null && !UpdateChecking.Peek() && !UpdateDownloading.Peek() && Volatile.Read(ref _updateCheckingFlag) == 0)
             _ = CheckForUpdatesAsync(silent: false);
     }
 
@@ -1112,6 +1129,7 @@ public sealed class AwamStore : IDisposable
 
     public async Task CheckForUpdatesAsync(bool silent)
     {
+        if (!OperatingSystem.IsWindows()) return;
         if (Interlocked.Exchange(ref _updateCheckingFlag, 1) == 1) return;
         UpdateChecking.Value = true;
         UpdateError.Value = null;
@@ -1160,6 +1178,7 @@ public sealed class AwamStore : IDisposable
 
     public void DownloadUpdate(bool silent)
     {
+        if (!OperatingSystem.IsWindows()) return;
         if (AvailableUpdate.Peek() is { } release) DownloadUpdateInternal(release, silent);
     }
 
@@ -1200,6 +1219,7 @@ public sealed class AwamStore : IDisposable
 
     public void ApplyUpdate()
     {
+        if (!OperatingSystem.IsWindows()) return;
         if (UpdateDownloadPath.Peek() is not { Length: > 0 } path) return;
         string? error = UpdateInstaller.ApplyAndRestart(path);
         if (error is not null) Notify(Loc.F("应用更新失败：{0}", error), NoticeKind.Error);

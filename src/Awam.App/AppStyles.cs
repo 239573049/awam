@@ -4,6 +4,16 @@ namespace Awam.App;
 public static class AppStyles
 {
     public const string Css = """
+        @keyframes awam-enter {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0px); }
+        }
+        .page-enter { animation: awam-enter 155ms ease-out; }
+        .motion .nav-item, .motion .chip, .motion .icon-btn, .motion .stat-card {
+            transition: background-color 125ms ease-out, color 125ms ease-out, border-color 125ms ease-out;
+        }
+        .nav-item:focus-visible, .chip:focus-visible, .icon-btn:focus-visible { border-color: var(--accent); background-color: var(--accent-soft); }
+        .motion .icon-btn:active { transform: scale(0.95); }
         .app, .app-scope {
             --bg: #0d141e;
             --bg-elev: #111a26;
@@ -15,7 +25,7 @@ public static class AppStyles
             --border-strong: #34495f;
             --text: #eaf1fb;
             --text-2: #a6b6ca;
-            --muted: #72859c;
+            --muted: #92a6bd;
             --accent: #57adff;
             --accent-hover: #74bcff;
             --accent-ink: #071422;
@@ -39,7 +49,7 @@ public static class AppStyles
             overflow: hidden;
             background-color: var(--bg);
             color: var(--text);
-            font-family: "Microsoft YaHei UI", "Segoe UI", "Noto Sans SC", "Noto Sans", sans-serif;
+            font-family: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", "Noto Sans SC", "Noto Sans", sans-serif;
             font-size: 13px;
         }
 
@@ -54,7 +64,7 @@ public static class AppStyles
             --border-strong: #b9c9da;
             --text: #122034;
             --text-2: #4b5f77;
-            --muted: #7a8ba0;
+            --muted: #5a708b;
             --accent: #1677d2;
             --accent-hover: #0e68be;
             --accent-ink: #ffffff;

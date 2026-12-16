@@ -229,6 +229,7 @@ internal sealed class HeadlessSession : IDisposable
                     }
                 };
                 host.UseFluentTheme();
+                ArcDesign.Attach(host.Root, store);
             },
         };
         var session = lifetime.Attach(application, []);

@@ -7,6 +7,8 @@ using Awam.Core;
 using AwAUI.Headless;
 using AwAUI.Platform;
 
+using SingleInstanceGuard = Awam.App.SingleInstanceGuard;
+
 namespace Awam.Tests;
 
 public class TrayAndInstanceTests

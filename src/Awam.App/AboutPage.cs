@@ -27,8 +27,8 @@ public sealed partial class AboutPage : Component
                     Children =
                     [
                         new Text("Awam · Awa Task Manager") { Class = (ClassValue)"about-title" },
-                        new Text(Loc.T("Awam（Awa Task Manager）是一个用 AwAUI 0.2.16 纯 C# code-first 构建的 Windows 任务管理器，也是 Argus（Rust + GPUI Kit）的独立 C# 复刻验证项目。目标是用纯 C# 组件树、标准 CSS 与原生自绘曲线验证 AwAUI 的界面表达力、运行性能与可维护性。")) { Class = (ClassValue)"about-sub" },
-                        new Div { Class = (ClassValue)"pill success", Children = [new Text(Loc.T("v0.8.0 · 提交内存列 / 横向滚动与顺手列宽 / 关闭到托盘 / 托盘悬浮性能卡 / 顶部语言切换 · MIT"))] },
+                        new Text(Loc.T("Awam 是本机任务管理器，使用 AwAUI 和 Arc 构建。")) { Class = (ClassValue)"about-sub" },
+                        new Div { Class = (ClassValue)"pill success", Children = [new Text("v" + AwamStore.AppVersion + " · AwAUI 0.2.18 · Arc 0.1.9")] },
                     ],
                 },
             ],
@@ -37,7 +37,11 @@ public sealed partial class AboutPage : Component
         scroll.Children.Add(new Div
         {
             Class = (ClassValue)"about-grid",
-            Children =
+            Children = OperatingSystem.IsMacOS() ?
+            [
+                InfoCard("macOS · Mach / libproc", [Loc.T("实时模式采集本机进程和性能。演示模式使用合成数据，切换数据源会重置历史缓冲区。"), Loc.T("内存列采用物理内存占用量，无法读取时使用常驻内存。磁盘速率为可见进程的读写合计。"), Loc.T("当前账户可能无法读取其他用户或系统进程的全部指标。")]),
+                InfoCard(Loc.T("隐私与权限"), [Loc.T("历史记录仅保存在本机，可用 --no-history 关闭。CSV 和诊断报告由你选择保存位置。"), Loc.T("仅列出当前会话的 launchd 服务。未运行的服务可能会按需启动。"), Loc.T("显示用户和本机的 LaunchAgents 与 LaunchDaemons 配置文件。文件存在不代表已启用。")]),
+            ] :
             [
                 InfoCard(Loc.T("已实现范围"), [
                     Loc.T("• 进程：按应用聚合（父行显示所有子进程的专用工作集/提交内存合计并按真实应用大小排序，可折叠）、进程树、平铺列表；搜索、列排序（含 GPU）；真实应用图标与自绘矢量图标；可拖动表头调整列顺序、拖动右缘调整列宽；逐进程 GPU；右键菜单（结束全部、优先级、效率模式、复制、打开文件位置）；EcoQoS 效率模式。"),
@@ -54,14 +58,14 @@ public sealed partial class AboutPage : Component
                 InfoCard(Loc.T("性能设计"), [
                     Loc.T("• 原生优先：NtQuerySystemInformation 读取进程、每核 CPU、专用工作集偏移 8、完整工作集偏移 144、私有提交偏移 200；PDH 读取磁盘、网络与 GPU；GetExtendedTcpTable 读取连接；SCM 与 Restart Manager 直接调用系统 API。"),
                     Loc.T("• 复用缓冲区与上一采样映射，不逐进程调用 WMI、不启动 sc.exe 或 netstat.exe；稳定进程的名称字符串与元数据对象直接复用。"),
-                    Loc.T("• 体积与依赖：仅引用 AwAUI.UI / Themes.Fluent / Desktop.Windows / Icons.Lucide 四个显式包；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json，NativeAOT 单文件约 13.3 MiB。"),
+                    Loc.T("• 体积与依赖：显式引用 AwAUI 0.2.18 UI/Themes/Desktop/Icons 与 Arc 0.1.9；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json，NativeAOT 单文件约 15.4 MiB。"),
                     Loc.T("• PDH 将高频核心计数器与 GPU 通配查询拆分，GPU 查询降频到每 4 个采样点一次；可见窗口枚举每 2 个采样点刷新一次；实例名直接从原生 UTF-16 缓冲区解析，不分配字符串，并按 PID 聚合出逐进程 GPU。"),
                     Loc.T("• 历史样本为 28 字节值类型，按 4096 点分块惰性分配；查询用二分定位窗口、单遍平均降采样。"),
                     Loc.T("• 曲线由 DrawingSurface 直接录制 DrawingContext；悬停只触发 InvalidatePaint，不修改 State、不重建组件树。"),
                     Loc.T("• 根组件仅订阅页面、主题与弹窗等结构状态；1 Hz 采样不会重建 Shell。"),
                 ]),
                 InfoCard(Loc.T("AwAUI 验证结论"), [
-                    Loc.T("• 纯 C# Component.Build() 在 0.2.16 上可以独立完成完整桌面应用，无需 XAML 或 .awaui 标记文件。"),
+                    Loc.T("• 纯 C# Component.Build() 在 0.2.18 上可以独立完成完整桌面应用，无需 XAML 或 .awaui 标记文件。"),
                     Loc.T("• CSS Flex + Grid 足以复刻 Argus 风格的顶部概览卡、可排序表格、右侧详情栏与底部状态栏。"),
                     Loc.T("• DrawingSurface 原生自绘折线与渐变面积接入成本低，悬停十字线无需每帧 VDOM 重建。"),
                     Loc.T("• 需要留意的点：DrawingSurface 在弹性布局中应使用确定高度；无手写 Props 胶水时优先通过 Context + 纯投影方法拆分组件。"),
@@ -73,7 +77,7 @@ public sealed partial class AboutPage : Component
                     Loc.T("• Awam 不是 Argus 官方项目；“Argus”名称与链接仅用于说明复刻对象与致谢。"),
                 ]),
                 InfoCard(Loc.T("构建信息"), [
-                    Loc.T("• 界面框架：AwAUI 0.2.16 · 纯 C# code-first · 自绘 DrawingSurface"),
+                    Loc.T("• 界面框架：AwAUI 0.2.18 · 纯 C# code-first · 自绘 DrawingSurface"),
                     Loc.T("• 目标框架：.NET 10 · net10.0-windows · C# 最新语言版本"),
                     Loc.T("• 渲染：AwAUI Desktop GPU（Direct3D 11）优先，支持 --software 强制软件渲染；主窗口 WindowDecorations.None 自绘标题栏与边缘缩放"),
                     Loc.T("• 数据源：Windows 原生采样器 + 可切换的确定性演示采样器（演示泄漏标记会明确标注为模拟）"),

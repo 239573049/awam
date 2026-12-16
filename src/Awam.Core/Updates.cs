@@ -16,6 +16,7 @@ public sealed class UserPreferences
     public string FilePath { get; }
     public AppLanguage Language { get; set; } = AppLanguage.ZhHans;
     public bool IsLight { get; set; } = true;
+    public bool ReduceMotion { get; set; }
     public bool AutoUpdate { get; set; } = true;
     public bool AllowPrerelease { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
@@ -40,6 +41,7 @@ public sealed class UserPreferences
                     {
                         case "language" when Localizer.TryParseLanguage(value, out var lang): prefs.Language = lang; break;
                         case "light" when bool.TryParse(value, out var light): prefs.IsLight = light; break;
+                        case "reduceMotion" when bool.TryParse(value, out var reduce): prefs.ReduceMotion = reduce; break;
                         case "autoUpdate" when bool.TryParse(value, out var auto): prefs.AutoUpdate = auto; break;
                         case "allowPrerelease" when bool.TryParse(value, out var pre): prefs.AllowPrerelease = pre; break;
                         case "closeToTray" when bool.TryParse(value, out var closeTray): prefs.CloseToTray = closeTray; break;
@@ -63,6 +65,7 @@ public sealed class UserPreferences
             [
                 "language=" + (Language == AppLanguage.English ? "en" : Language == AppLanguage.Korean ? "ko" : "zh"),
                 "light=" + (IsLight ? "true" : "false"),
+                "reduceMotion=" + (ReduceMotion ? "true" : "false"),
                 "autoUpdate=" + (AutoUpdate ? "true" : "false"),
                 "allowPrerelease=" + (AllowPrerelease ? "true" : "false"),
                 "closeToTray=" + (CloseToTray ? "true" : "false"),
