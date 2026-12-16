@@ -129,7 +129,7 @@ scripts/              verify, perf gate, screenshot renderer, macOS packaging
 | Automated tests | **97 / 97 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, upstream `MacAndArcTests`, secondary-table drag/resize, compact history storage, query allocation budget and ChartScroll phase tests |
 | Localization audit | 673 used keys / 830 dictionary entries / **0 missing** |
 | `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED; **24** headless screenshots with `warnings=0, errors=0` |
-| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,115,328 bytes (~13.5 MiB)**, version 0.8.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,115,840 bytes (~13.5 MiB)**, version 0.8.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support |
 | GitHub Actions | `main` and `v0.8.0` CI both green |
 
 ## Roadmap

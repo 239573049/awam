@@ -160,7 +160,7 @@ open bin/osx-arm64/Awam.app
 - **其它页表格列**：新增通用 `DataTableLayout` / `DataTableWidget`，**服务、启动项、连接、文件占用**页表格均支持表头拖动换位、右缘调宽、指针捕获、首次调宽时冻结全部实测列宽并显示横向滚动条；布局保存在 `AwamStore`，切换页签不丢失。
 - **采样曲线平滑滚动**：新增 `ChartMotionTicker` + `ChartScroll`，通过 `UIRoot.Clock.Schedule` 约 30fps 仅失效 `DrawingSurface` 绘制（不重建组件树），按真实经过时间实现曲线连续左移、右缘延展最新值并无缝衔接下个采样点；覆盖进程页概览 sparkline、性能页总览/详情/每核心 sparkline、历史页曲线与托盘悬停卡片 sparkline；暂停、查看历史选中时刻、窗口隐藏到托盘或最小化时自动停止/降频重绘。
 - **C# 低内存高性能**：`HistoryStore` 改为 22 字节/样本紧凑分块（Int64 时间戳 + 3×ushort 百分比 + 4×Half 速率），30 天 1 Hz 满容量约 **57.2 MB**（原约 104 MB，−45%）；`Query` 在 7 个输出数组上原地累加、计数数组改用 `ArrayPool<int>` 复用，分配减半并缓存空帧；`ProcessPage` 行构建用固定 10 槽数组替代每行 `Dictionary`；`ProcessIcons` 路径/图片缓存加 FIFO 上限（8192/384）防止长会话膨胀与整表清空风暴。
-- **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,115,328 B（13.5 MiB，−12.8%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
+- **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,115,840 B（13.5 MiB，−12.8%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
 
 ### v0.8.0 验证结果
 
@@ -170,7 +170,7 @@ open bin/osx-arm64/Awam.app
 | 静态词条检查 | 源码使用 key 673 个，词典 830 条，缺失 **0**；三语页面/更新弹窗/托盘菜单与悬停卡片均无缺失 |
 | `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（多次运行范围 PDH **2.38–5.83 ms / 0 B 每样本**；原生 **9.17–28.19 ms / 112.5–112.7 B 每进程**，537–631 进程；本次最终运行 PDH **2.38 ms / 0 B**，原生 **9.17 ms / 112.6 B**，537 进程，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
 | 真实桌面验证 | AOT 默认关闭到托盘/直接退出、单实例恢复、Bento 迷你趋势卡悬停窗口（`desktop-tray-card.png`，435×405 物理像素）、窄窗口横向滚动条（`desktop-table-scroll.png`）均已实测截图；顶部地球语言按钮显示在主页面；README 提供简体中文 / English / 한국어 三语版本 |
-| NativeAOT | `artifacts/publish-aot/Awam.exe` **14,115,328 字节（约 13.5 MiB）**，文件版本 **0.8.0.0**，win-x64 单文件（启用 SizeOptimized 并改用 `AwAUI.Arc.Primitives` 后较优化前 16,185,344 B 减少 2,070,016 B / −12.8%） |
+| NativeAOT | `artifacts/publish-aot/Awam.exe` **14,115,840 字节（约 13.5 MiB）**，文件版本 **0.8.0.0**，win-x64 单文件（启用 SizeOptimized 并改用 `AwAUI.Arc.Primitives` 后较优化前 16,185,344 B 减少 2,069,504 B / −12.8%） |
 
 ---
 
@@ -473,7 +473,7 @@ open bin/osx-arm64/Awam.app
 | 桌面实测（v0.3 时同一台机器，Awam NativeAOT `Awam.exe`；体积/截图已更新到 v0.8.0） | 结果 |
 | --- | --- |
 | 首次出现窗口句柄时间（3 次，`--demo`） | **中位数 436 ms**（首次冷启动 653 ms；JIT Release 同机中位数 1185 ms） |
-| AOT 可执行文件（当前 v0.8.0） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,115,328 字节） |
+| AOT 可执行文件（当前 v0.8.0） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,115,840 字节） |
 | 稳态 CPU（演示数据源，5 秒窗口） | **约 1.2% 单核**（62 ms CPU 时间 / 5 秒）；工作集 95.9→100.2 MB |
 | 稳态 CPU（实时数据源，5 秒窗口） | **约 3.1% 单核**（156 ms CPU 时间 / 5 秒）；工作集 123.1→125.4 MB |
 | 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1280×840 逻辑窗口，1600×1050 物理 @125%）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |

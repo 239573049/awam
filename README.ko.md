@@ -129,7 +129,7 @@ scripts/              verify, 성능 게이트, 스크린샷 렌더러, macOS �
 | 자동 테스트 | Release와 Debug 모두 **97 / 97 통과**(커밋 메모리 열/정렬, 가로 스크롤, 상단 언어 순환, 트레이 닫기 동작, 트레이 호버 surface/배치, 한국어/영어 카드 렌더링, 업스트림 `MacAndArcTests`, 보조 테이블 드래그/너비 조절, 압축 기록 저장, 쿼리 할당 예산, ChartScroll 위상 테스트 포함) |
 | 현지화 감사 | 사용된 키 673개 / 사전 830개 / 누락 **0** |
 | `scripts/verify.ps1` | 종료 코드 0; Release 빌드 경고 0 오류 0; 성능 게이트 PASSED; 무헤드 스크린샷 **24장** 모두 `warnings=0, errors=0` |
-| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,115,328바이트(약 13.5MiB)**, 버전 0.8.0.0; SizeOptimized 프로필과 `AwAUI.Arc.Primitives`로 불필요한 Arc 패키지를 제외하고 AwAUI 0.2.19 + macOS 브리지를 유지 |
+| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,115,840바이트(약 13.5MiB)**, 버전 0.8.0.0; SizeOptimized 프로필과 `AwAUI.Arc.Primitives`로 불필요한 Arc 패키지를 제외하고 AwAUI 0.2.19 + macOS 브리지를 유지 |
 | GitHub Actions | `main`과 `v0.8.0` CI 모두 성공 |
 
 ## 로드맵
