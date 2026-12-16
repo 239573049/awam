@@ -2,7 +2,7 @@
 
 > 对标对象：[Ray-lea/Argus](https://github.com/Ray-lea/Argus)（Rust + GPUI Kit，AGPL-3.0-or-later）。
 > Awam 是独立的 C# / AwAUI 复刻验证项目（MIT），非 Argus 官方，未复制 Argus 的源码、图标或图片资源。
-> 更新时间：2026-12-16；对应 Awam v0.11.0 当前工作树（Windows / macOS / Linux 多平台发行版）。
+> 更新时间：2026-12-16；对应 Awam v0.12.0 当前工作树（含按需进程句柄/文件指纹检查器；Windows / macOS / Linux 多平台发行版）。
 
 ## 1. 逐项功能对比
 

@@ -42,10 +42,10 @@ public static class Program
         if (Has("--update"))
         {
             store.AvailableUpdate.Value = new UpdateRelease(
-                "v0.11.0", "Awam v0.11.0",
-                "- macOS native monitoring UI redesign with windowed process table, render cache budgets and chart geometry cache\n- Launch at login, background low-power sampling, macOS menu-bar hover trend card and CPU core inspection\n- Windows NativeAOT, Linux x64 and macOS packages published from the same tag\n- Keeps v0.10.1 fixes: Atom-feed auto-update without API rate limit, always-on-top pin, tray icon fix, ClearType software rendering and GC memory tuning",
-                "https://github.com/mrsealhh/awam/releases/tag/v0.11.0", "2026-12-17T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.11.0/Awam.exe", "Awam.exe", 15000000);
+                "v0.12.0", "Awam v0.12.0",
+                "- New on-demand process inspector: Handles and Fingerprint tabs in the process detail pane\n- Handle enumeration resolves object types and safe names on demand; SHA-256 and Authenticode metadata with a bounded 64-entry cache\n- Neither inspector touches periodic sampling; adds tests and Awam.Bench inspector benchmark\n- Keeps v0.11.0 features: macOS UI redesign, Linux x64 support and multi-platform NativeAOT packages",
+                "https://github.com/mrsealhh/awam/releases/tag/v0.12.0", "2026-12-17T00:00:00Z",
+                "https://github.com/mrsealhh/awam/releases/download/v0.12.0/Awam.exe", "Awam.exe", 15000000);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;

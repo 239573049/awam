@@ -48,9 +48,9 @@ Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU �
 - 界面框架：AwAUI 0.2.19 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记 · NuGet 版本由 `Directory.Packages.props` 集中管理
 - 运行环境：Windows 10 22H2+ / Windows 11 · macOS 12+（Apple Silicon / Intel）· Linux x64（X11/Wayland + OpenGL ES 3）· .NET 11 SDK 构建 C# 15（目标框架 `net10.0-windows` / `net10.0`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.11.0** —— 合入 **macOS 原生监控 UI 重设计与渲染性能改进**（Shell / 性能页 / 进程页 / 图表 / 样式重构；进程表超过 100 行按滚动窗口虚拟化；渲染缓存预算与图表几何缓存；导航指示条与图表平滑滚动；`--perf` 设备条替代旧总览页），并新增**开机自动启动**、**启动时隐藏**、**后台低功耗采样**（隐藏/最小化时 ≥5 秒采样，打开托盘卡片恢复）、**macOS 菜单栏悬停趋势图**与 Dock 仅菜单栏模式、**CPU 核心点击查看单核曲线**、**Linux x64 支持**（`/proc` 实时采样与 `AwAUI.Desktop.linux` 后端）；保留 v0.10.1 的 **Atom feed 自动更新**（避免 REST API 403）、窗口置顶、托盘图标修复、ClearType 软件渲染与 GC 内存优化
+- 当前版本：**v0.12.0** —— 新增**按需进程句柄与文件指纹检查器**（详情面板新增「句柄 / 指纹」标签页：按需枚举句柄并解析对象类型与安全名称；计算 SHA-256 与 Authenticode 签名元数据并带 64 条有界缓存；两条路径均不进入周期采样，附测试与 `Awam.Bench` 基准）；保留 v0.11.0 的 **macOS 原生监控 UI 重设计与渲染性能改进**（Shell / 性能页 / 进程页 / 图表 / 样式重构；进程表超过 100 行按滚动窗口虚拟化；渲染缓存预算与图表几何缓存；导航指示条与图表平滑滚动；`--perf` 设备条替代旧总览页），并新增**开机自动启动**、**启动时隐藏**、**后台低功耗采样**（隐藏/最小化时 ≥5 秒采样，打开托盘卡片恢复）、**macOS 菜单栏悬停趋势图**与 Dock 仅菜单栏模式、**CPU 核心点击查看单核曲线**、**Linux x64 支持**（`/proc` 实时采样与 `AwAUI.Desktop.linux` 后端）；保留 v0.10.1 的 **Atom feed 自动更新**（避免 REST API 403）、窗口置顶、托盘图标修复、ClearType 软件渲染与 GC 内存优化
 
-![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.11.0/processes-light.png)
+![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.12.0/processes-light.png)
 
 > 真实桌面运行截图：`artifacts/desktop-demo.png`（NativeAOT `--demo` 无边框自绘窗口）、`artifacts/desktop-live.png`（实时数据，全部可访问进程真实 exe 图标）、`artifacts/desktop-tray-card.png`（托盘悬停卡片真实窗口）与 `artifacts/desktop-table-scroll.png`（窄窗口 10 列超宽时的横向滚动条）。
 
@@ -71,7 +71,7 @@ Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU �
 
 | 进程页（默认浅色 · 应用父行汇总） | 进程页（应用右键菜单） |
 | --- | --- |
-| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.11.0/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
+| ![进程页默认浅色](https://github.com/mrsealhh/awam/releases/download/v0.12.0/processes-light.png) | ![应用右键菜单](https://raw.githubusercontent.com/mrsealhh/awam/8ef020f5b20120675dc1eee75f5d567e7111d476/artifacts/processes-context.png) |
 
 | 进程页（疑似内存泄漏详情） | 进程页（深色主题） |
 | --- | --- |
@@ -91,11 +91,11 @@ Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU �
 
 | 托盘悬停迷你趋势卡（Bento Grid · 无头预览） | 真实桌面 · 托盘悬停迷你趋势卡（AOT 窗口） |
 | --- | --- |
-| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.11.0/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-tray-card.png) |
+| ![托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.12.0/tray-card.png) | ![真实托盘悬停卡片](https://github.com/mrsealhh/awam/releases/download/v0.12.0/desktop-tray-card.png) |
 
 | 真实桌面 · 窄窗口横向滚动条（AOT） | 真实桌面 · 顶部语言按钮与提交内存列 |
 | --- | --- |
-| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.11.0/desktop-demo.png) |
+| ![横向滚动条](https://github.com/mrsealhh/awam/releases/download/v0.12.0/desktop-table-scroll.png) | ![顶部语言按钮](https://github.com/mrsealhh/awam/releases/download/v0.12.0/desktop-demo.png) |
 
 | 性能 · CPU 与每逻辑处理器 | 历史回溯（单击曲线回看时刻） |
 | --- | --- |
