@@ -139,15 +139,15 @@ tools/Awam.Bench/     성능 프로브 / 할당 벤치마크
 scripts/              verify, 성능 게이트, 스크린샷 렌더러, macOS 패키징
 ```
 
-## 검증 결과(v0.11.0)
+## 검증 결과(v0.12.0)
 
 | 항목 | 결과 |
 | --- | --- |
-| 자동 테스트 | Release와 Debug 모두 **115 / 115 통과**(새 `RenderPerformanceTests` 창 기반 프로세스 테이블·차트 지오메트리 캐시·내비게이션 인디케이터·유휴 ticker 해제, 백그라운드 저전력 샘플링·시작 환경설정 테스트 포함) |
-| 현지화 감사 | 영어/한국어 페이지 렌더링에서 누락 키 **0**(`LocalizationTests`) |
-| `scripts/verify.ps1` | 종료 코드 0; Release 빌드 경고 0 오류 0; 성능 게이트 PASSED(PDH 2.55ms/0B 샘플, 네이티브 9.60ms/112.6B 프로세스, 533개 프로세스); 무헤드 스크린샷 **23장** 모두 `warnings=0, errors=0` |
-| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,330,368바이트(약 13.7MiB)**, 버전 0.11.0.0 |
-| 멀티 플랫폼 릴리스 | `Awam-macos-arm64.zip`, `Awam-macos-x64.zip`(NativeAOT `.app`)와 `Awam-linux-x64.tar.gz`(ubuntu-24.04에서 빌드하고 Xvfb 스모크 테스트를 통과한 NativeAOT 단일 바이너리)를 v0.11.0 릴리스와 함께 배포 |
+| 자동 테스트 | Release와 Debug 모두 **123 / 123 통과**(새 `ProcessInspectorTests`: SHA-256 지문 캐시 히트/무효화·캐시 상한, 현재 실행 파일 서명 메타데이터, 현재 프로세스 핸들 확인, 잘못된 PID, 상세 탭 렌더링, 데모 모드 현지화 안내와 선택 변경 시 초기화 포함) |
+| 현지화 감사 | 정적 감사 `missing=0`; 3개 언어 `LocalizationTests` 통과 |
+| `scripts/verify.ps1` | 종료 코드 0; Release 빌드 경고 0 오류 0; 성능 게이트 PASSED(PDH 2.57ms/0B 샘플, 네이티브 11.75ms/112.6B 프로세스, 557개 프로세스); 무헤드 스크린샷 **23장** 모두 `warnings=0, errors=0` |
+| NativeAOT(win-x64) | `artifacts/publish-aot/Awam.exe` — **14,912,512바이트(약 14.2MiB)**, 버전 0.12.0.0 |
+| 멀티 플랫폼 릴리스 | `Awam-macos-arm64.zip`, `Awam-macos-x64.zip`(NativeAOT `.app`)와 `Awam-linux-x64.tar.gz`(NativeAOT 단일 바이너리)를 `platforms` 워크플로가 빌드해 v0.12.0 릴리스에 첨부 |
 | GitHub Actions | `main` CI 성공; `platforms` 워크플로가 세 플랫폼을 빌드 |
 
 ## 로드맵

@@ -179,6 +179,16 @@ Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU �
 - **C# 15 技能与代码优化**：仓库内置 `.agents/skills/csharp-15`（`SKILL.md` + 8 篇 references）；采用 C# 15 集合表达式参数 `[with(capacity: …)]` / `[with(comparer), …]` 预分配高频列表与集合、用带标签 `continue` 简化 PDH GPU 实例名嵌套扫描、进程过滤直接写入结果数组避免中间 `List<T>`，并启用 `<LangVersion>15</LangVersion>` 与 `.editorconfig` IDE0410 提示。
 - **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,182,400 B（13.5 MiB，−12.4%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
 
+### v0.12.0 验证结果
+
+| 项目 | 结果 |
+| --- | --- |
+| 自动化测试 | **123 / 123 通过**（Release 与 Debug；新增 `ProcessInspectorTests`：SHA-256 指纹与缓存命中/失效、缓存上限、当前可执行文件签名元数据、当前进程句柄解析、无效 PID、详情页句柄/指纹标签渲染、演示模式本地化提示与切换选择重置） |
+| 静态词条检查 | 源码与词典静态审计 `missing=0`；三语 `LocalizationTests` 通过 |
+| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（本次最终运行 PDH **2.57 ms / 0 B 每样本**；原生 **11.75 ms / 112.6 B 每进程**，**557 进程**）；**23 张**无头截图全部 `warnings=0, errors=0` |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` **14,912,512 字节（约 14.2 MiB）**，文件版本 **0.12.0.0**，win-x64 单文件 |
+| 多平台发行 | `Awam-macos-arm64.zip`、`Awam-macos-x64.zip`（NativeAOT `.app`）与 `Awam-linux-x64.tar.gz`（NativeAOT 单文件）由 `platforms` 工作流构建并随 v0.12.0 Release 发布 |
+
 ### v0.11.0 验证结果
 
 | 项目 | 结果 |
@@ -500,7 +510,7 @@ Linux 实时采样由 `LinuxSystemSampler` 直接读取 `/proc`（进程、CPU �
 | 桌面实测（v0.3 时同一台机器，Awam NativeAOT `Awam.exe`；体积/截图已更新到 v0.8.0） | 结果 |
 | --- | --- |
 | 首次出现窗口句柄时间（3 次，`--demo`） | **中位数 436 ms**（首次冷启动 653 ms；JIT Release 同机中位数 1185 ms） |
-| AOT 可执行文件（当前 v0.11.0） | `artifacts/publish-aot/Awam.exe`，**约 13.7 MiB**（14,330,368 字节） |
+| AOT 可执行文件（当前 v0.12.0） | `artifacts/publish-aot/Awam.exe`，**约 14.2 MiB**（14,912,512 字节） |
 | 稳态 CPU（演示数据源，5 秒窗口） | **约 1.2% 单核**（62 ms CPU 时间 / 5 秒）；工作集 95.9→100.2 MB |
 | 稳态 CPU（实时数据源，5 秒窗口） | **约 3.1% 单核**（156 ms CPU 时间 / 5 秒）；工作集 123.1→125.4 MB |
 | 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1280×840 逻辑窗口，1600×1050 物理 @125%）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |

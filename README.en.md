@@ -139,15 +139,15 @@ tools/Awam.Bench/     performance probe / allocation benchmarks
 scripts/              verify, perf gate, screenshot renderer, macOS packaging
 ```
 
-## Verification (v0.11.0)
+## Verification (v0.12.0)
 
 | Item | Result |
 | --- | --- |
-| Automated tests | **115 / 115 passed** in Release and Debug, including the new `RenderPerformanceTests` (windowed process table, chart geometry cache, nav indicator, ticker idle release), background low-power sampling and startup preference tests |
-| Localization audit | **0 missing** keys across English / Korean page renders (`LocalizationTests`) |
-| `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED (PDH 2.55 ms / 0 B per sample; native 9.60 ms / 112.6 B per process, 533 processes); **23** headless screenshots with `warnings=0, errors=0` |
-| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,330,368 bytes (~13.7 MiB)**, version 0.11.0.0 |
-| Multi-platform release | `Awam-macos-arm64.zip`, `Awam-macos-x64.zip` (NativeAOT `.app`) and `Awam-linux-x64.tar.gz` (NativeAOT single binary built on ubuntu-24.04 with an Xvfb smoke test) ship with the v0.11.0 release |
+| Automated tests | **123 / 123 passed** in Release and Debug, including the new `ProcessInspectorTests` (SHA-256 fingerprint cache hit/invalidation and bound, executable signature metadata, handle inspection of the current process, invalid PID, detail-tab rendering and localized demo messages with selection reset) |
+| Localization audit | static audit `missing=0`; three-language `LocalizationTests` pass |
+| `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED (PDH 2.57 ms / 0 B per sample; native 11.75 ms / 112.6 B per process, 557 processes); **23** headless screenshots with `warnings=0, errors=0` |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,912,512 bytes (~14.2 MiB)**, version 0.12.0.0 |
+| Multi-platform release | `Awam-macos-arm64.zip`, `Awam-macos-x64.zip` (NativeAOT `.app`) and `Awam-linux-x64.tar.gz` (NativeAOT single binary) built by the `platforms` workflow and attached to the v0.12.0 release |
 | GitHub Actions | `main` CI green; `platforms` workflow builds all three platforms |
 
 ## Roadmap
