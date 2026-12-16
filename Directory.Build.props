@@ -3,7 +3,7 @@
     <AwamMacOS Condition="$([MSBuild]::IsOSPlatform('OSX'))">true</AwamMacOS>
     <TargetFramework Condition="'$(AwamMacOS)' == 'true'">net10.0</TargetFramework>
     <TargetFramework Condition="'$(AwamMacOS)' != 'true'">net10.0-windows</TargetFramework>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>15</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

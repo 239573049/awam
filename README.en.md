@@ -21,7 +21,8 @@ Current version: **v0.8.0**
 - **Header language switch**: a globe button (`中文` / `EN` / `한국어`) cycles languages from the main header and persists the choice.
 - **macOS & Arc**: merged upstream PR #1 with AwAUI 0.2.19 + AwA.Arc Primitives 0.1.9, Arc design controls, native macOS monitoring (Mach / libproc / clang bridge), and artifact cleanup (generated screenshots and binaries are no longer tracked); package versions are centrally managed via `Directory.Packages.props`.
 - **Other tools**: Performance, History (30-day local journal + CSV export), Services, Startup, Connections, Files, Settings, About, software update center, leak hints, context menus, diagnostics export, and NativeAOT publishing.
-- **.NET 11 evaluation**: managed micro-benchmarks improved ~15–25% on .NET 11, while the real native sampling path showed no stable end-to-end gain; Awam v0.8.0 stays on `net10.0-windows`.
+- **C# 15 skill & low-allocation optimizations**: vendored `.agents/skills/csharp-15` (`SKILL.md` + 8 references); uses C# 15 collection-expression arguments `[with(capacity: …)]` / `[with(comparer), …]` to pre-size hot lists and sets, labeled `continue` in PDH GPU instance scanning, and direct-to-array process filtering without an intermediate `List<T>`, with `<LangVersion>15</LangVersion>` and `.editorconfig` IDE0410 guidance.
+- **.NET 11 evaluation**: managed micro-benchmarks improved ~15–25% on .NET 11, while the real native sampling path showed no stable end-to-end gain; Awam v0.8.0 keeps `net10.0-windows` as the target framework while compiling with the .NET 11 SDK / C# 15.
 
 ## Argus replica-validation notice
 
@@ -54,7 +55,7 @@ More headless previews (24 PNGs across Simplified Chinese, English, and Korean) 
 
 ### Windows
 
-Requires Windows 10 22H2+ / Windows 11 and the **.NET 10 SDK** (`net10.0-windows`, NativeAOT-capable).
+Requires Windows 10 22H2+ / Windows 11 and the **.NET 11 SDK** (C# 15; targets `net10.0-windows`, NativeAOT-capable).
 
 ```powershell
 # Live system data (default)

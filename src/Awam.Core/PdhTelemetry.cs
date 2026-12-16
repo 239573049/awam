@@ -172,14 +172,13 @@ internal sealed unsafe class PdhTelemetry : IDisposable
     {
         if (needle.IsEmpty) return true;
         if (haystack.Length < needle.Length) return false;
-        for (int i = 0; i <= haystack.Length - needle.Length; i++)
+        scan: for (int i = 0; i <= haystack.Length - needle.Length; i++)
         {
-            int j = 0;
-            for (; j < needle.Length; j++)
+            for (int j = 0; j < needle.Length; j++)
             {
-                if (char.ToUpperInvariant(haystack[i + j]) != char.ToUpperInvariant(needle[j])) break;
+                if (char.ToUpperInvariant(haystack[i + j]) != char.ToUpperInvariant(needle[j])) continue scan;
             }
-            if (j == needle.Length) return true;
+            return true;
         }
         return false;
     }
@@ -262,12 +261,11 @@ internal sealed unsafe class PdhTelemetry : IDisposable
     static int LastIndexOfIgnoreCase(ReadOnlySpan<char> text, ReadOnlySpan<char> needle)
     {
         if (text.Length < needle.Length) return -1;
-        for (int i = text.Length - needle.Length; i >= 0; i--)
+        scan: for (int i = text.Length - needle.Length; i >= 0; i--)
         {
-            int j = 0;
-            for (; j < needle.Length; j++)
-                if (char.ToUpperInvariant(text[i + j]) != char.ToUpperInvariant(needle[j])) break;
-            if (j == needle.Length) return i;
+            for (int j = 0; j < needle.Length; j++)
+                if (char.ToUpperInvariant(text[i + j]) != char.ToUpperInvariant(needle[j])) continue scan;
+            return i;
         }
         return -1;
     }

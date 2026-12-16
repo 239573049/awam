@@ -21,7 +21,8 @@
 - **상단 언어 전환**: 메인 상단의 지구본 버튼(`中文` / `EN` / `한국어`)으로 언어를 순환 전환하며 선택이 저장됩니다.
 - **macOS 및 Arc**: 업스트림 PR #1을 병합해 AwAUI 0.2.19 + AwA.Arc Primitives 0.1.9, Arc 디자인 컨트롤, macOS 네이티브 모니터링(Mach / libproc / clang 브리지)을 포함했고 생성된 스크린샷/바이너리는 더 이상 Git에 추적하지 않습니다. 패키지 버전은 이제 `Directory.Packages.props`에서 중앙 관리하며 AwAUI 0.2.19로 업그레이드되었습니다.
 - **기타 기능**: 성능, 기록(30일 로컬 저널 + CSV 내보내기), 서비스, 시작 프로그램, 연결, 파일, 설정, 정보, 소프트웨어 업데이트 센터, 누수 힌트, 컨텍스트 메뉴, 진단 내보내기, NativeAOT 배포.
-- **.NET 11 평가**: .NET 11에서 관리 코드 마이크로 벤치마크는 약 15–25% 향상되었지만 실제 네이티브 샘플링 경로에서는 안정적인 종단 간 이득이 없어 v0.8.0은 `net10.0-windows`를 유지합니다.
+- **C# 15 스킬 및 저할당 최적화**: 저장소에 `.agents/skills/csharp-15`(`SKILL.md` + 참고 문서 8개)를 포함했습니다. C# 15 컬렉션 식 인자 `[with(capacity: …)]` / `[with(comparer), …]`로 빈번한 목록·집합을 미리 할당하고, PDH GPU 인스턴스 스캔에는 레이블 `continue`를 사용하며, 프로세스 필터링은 중간 `List<T>` 없이 결과 배열에 직접 기록합니다(`<LangVersion>15</LangVersion>`, `.editorconfig` IDE0410 안내 포함).
+- **.NET 11 평가**: .NET 11에서 관리 코드 마이크로 벤치마크는 약 15–25% 향상되었지만 실제 네이티브 샘플링 경로에서는 안정적인 종단 간 이득이 없어 v0.8.0은 대상 프레임워크를 `net10.0-windows`로 유지하되 .NET 11 SDK / C# 15로 컴파일합니다.
 
 ## Argus 복제 검증 고지
 
@@ -54,7 +55,7 @@
 
 ### Windows
 
-Windows 10 22H2+ / Windows 11 및 **.NET 10 SDK**가 필요합니다(`net10.0-windows`, NativeAOT 지원).
+Windows 10 22H2+ / Windows 11 및 **.NET 11 SDK**가 필요합니다(C# 15; 대상 `net10.0-windows`, NativeAOT 지원).
 
 ```powershell
 # 실시간 시스템 데이터(기본)

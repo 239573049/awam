@@ -105,3 +105,13 @@
 3. **列表虚拟化**：服务/启动/连接页当前一次构建全部行（数百行尚可）；若达到数千行可改为固定行高虚拟列表，进一步降低 UI 对象数。
 4. **体积/速度权衡**：在小体积极端目标下可额外尝试 `OptimizationPreference=Size`；需用 perf gate 与实机曲线帧耗时回归后决定是否默认启用。
 5. **按需可选组件**：CPU 温度/功耗、磁盘 SMART、MCP 只读访问、规则引擎、安装器/签名均可独立为可选模块，不把驱动或重型依赖塞进主程序。
+
+### 3.7 C# 15 技能与低内存优化（.NET 11 SDK / `net10.0-windows`）
+
+- 仓库内置上游技能副本 `.agents/skills/csharp-15/`（`SKILL.md` 与 `references/` 8 篇：union/closed/集合表达式参数/扩展索引器/标签 break-continue/静态接口成员/内存安全预览/迁移清单），并新增 `.editorconfig` 启用 `csharp_style_prefer_labeled_jump_statements = true`（IDE0410 suggestion）。
+- 项目配置 `<LangVersion>15</LangVersion>`，继续以 `net10.0-windows` 为目标以兼容 AwAUI 0.2.19 / Arc 0.1.9；CI 安装 .NET 11 SDK + .NET 10 目标包/运行时，NativeAOT 仍以 .NET 10 目标发布。
+- 落地优化（仅使用 net10 运行时可直接降级的 C# 15 GA 语法；未启用 preview 内存安全模型，也未引入需要 net11 运行时的 union/closed 依赖）：
+  - **集合表达式参数 `[with(...)]`**：`ViewLogic` 的 `BuildRows`/`BuildTreeRows`/`BuildApplicationRows`/`AddStandaloneGroup`/`TryGetApplicationCluster` 与 `AwamStore` 的多选集合、规则集合、应用规则存活集改用 `[with(capacity: …)]` / `[with(StringComparer.Ordinal), …]`，按上界/容量一次分配，减少 List 扩容与拷贝。
+  - **带标签 `continue`**：`PdhTelemetry.ContainsIgnoreCase` / `LastIndexOfIgnoreCase` 用 `continue scan;` 替代内层 `break` + 外层长度判断，简化 PDH GPU 实例名（`engtype_`）解析热循环。
+  - **减少中间数组/字典查找**：`FilterAndSort` 直接写入结果数组（无过滤时不产生 `List<T>` + `ToArray` 两份数组）；`ComputeClusterOf` 去掉每跳冗余的 `ContainsKey`；`AddStandaloneGroup` 复用单一 `members.ToArray()` 结果。
+- 同机 `Awam.Bench bench` 单次对照（640 进程合成快照）：`ProcessViewLogic(List, sort CPU)` **208,296 ns/call → 5 次中位 145,573 ns/call**（5 次范围 137,637–227,489 ns）；`ProcessViewLogic(Apps, filter+"chrome", sort CPU)` **390,020 ns/call → 5 次中位 318,309 ns/call**（188–433 µs，共享主机抖动较大，仅作方向性参考）；`DemoSnapshotFactory.Create` 未改动（≈9.7–10.6 µs/frame，4,936 B/frame 不变）。

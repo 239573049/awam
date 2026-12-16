@@ -1,0 +1,6 @@
+root = true
+
+[*.cs]
+# C# 15 labeled break/continue (IDE0410 guidance from .agents/skills/csharp-15)
+csharp_style_prefer_labeled_jump_statements = true
+dotnet_diagnostic.IDE0410.severity = suggestion

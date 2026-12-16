@@ -39,11 +39,11 @@ public sealed class AwamStore : IDisposable
     public const int DemoInitialTick = 17331; // 24 h at 5 s + a dense 64 s tail at 1 s
     static readonly AwamPage[] s_pages = Enum.GetValues<AwamPage>();
 
-    readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal) { "group:sys" };
-    readonly HashSet<int> _selectedPids = new();
+    readonly HashSet<string> _collapsedGroups = [with(StringComparer.Ordinal), "group:sys"];
+    readonly HashSet<int> _selectedPids = [with(capacity: 16)];
     int _selectionAnchorPid;
-    readonly List<ProcessRule> _rules = new();
-    readonly HashSet<(int Pid, long CreateTime)> _ruleApplied = new();
+    readonly List<ProcessRule> _rules = [with(capacity: 4)];
+    readonly HashSet<(int Pid, long CreateTime)> _ruleApplied = [with(capacity: 64)];
     readonly object _engineGate = new();
     readonly LeakTracker _leakTracker = new();
     HistoryJournal? _journal;
@@ -913,7 +913,7 @@ public sealed class AwamStore : IDisposable
     {
         if (_selectedPids.Count == 0 || snapshot.IsEmpty) return;
         int removed = 0;
-        var stale = new List<int>();
+        List<int> stale = [with(capacity: _selectedPids.Count)];
         foreach (int pid in _selectedPids)
             if (snapshot.FindProcess(pid) is null) stale.Add(pid);
         for (int i = 0; i < stale.Count; i++)
@@ -932,7 +932,7 @@ public sealed class AwamStore : IDisposable
     {
         if (_selectedPids.Count == 0) return [];
         var snapshot = Snapshot.Peek();
-        var list = new List<ProcessInfo>(_selectedPids.Count);
+        List<ProcessInfo> list = [with(capacity: _selectedPids.Count)];
         foreach (int pid in _selectedPids)
             if (snapshot.FindProcess(pid) is { } p) list.Add(p);
         return list.ToArray();
@@ -1030,7 +1030,7 @@ public sealed class AwamStore : IDisposable
         }
         if (_ruleApplied.Count > 4096)
         {
-            var live = new HashSet<(int Pid, long CreateTime)>();
+            HashSet<(int Pid, long CreateTime)> live = [with(capacity: _ruleApplied.Count)];
             for (int i = 0; i < snapshot.Processes.Length; i++)
                 live.Add((snapshot.Processes[i].Pid, snapshot.Processes[i].CreateTime100ns));
             _ruleApplied.RemoveWhere(k => !live.Contains(k));

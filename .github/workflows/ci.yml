@@ -17,10 +17,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Setup .NET 10
+      - name: Setup .NET 11 SDK + .NET 10 runtime
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: |
+            11.0.x
+            10.0.x
       - name: Build Release
         shell: pwsh
         run: dotnet build Awam.slnx -c Release -v minimal
@@ -49,10 +51,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Setup .NET 10
+      - name: Setup .NET 11 SDK + .NET 10 runtime
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: |
+            11.0.x
+            10.0.x
       - name: Publish NativeAOT
         shell: pwsh
         run: dotnet publish src/Awam.App -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true -o artifacts/publish-aot -v minimal
