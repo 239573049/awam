@@ -1,4 +1,6 @@
 using System;
+using System.Buffers;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
@@ -74,16 +76,32 @@ public sealed class TopProcessSet
 }
 
 /// <summary>
-/// Fixed-capacity, chunked ring buffer for long history. Chunks are allocated lazily, so an idle app only pays for the
-/// samples it has actually collected. At the default 1 s cadence, 2,592,000 samples cover 30 days (~83 MB fully grown).
+/// Fixed-capacity, chunked ring buffer for long history. Chunks are allocated lazily, so an idle app only pays for
+/// samples it has actually collected. Each sample is stored in a compact 22-byte form (Int64 timestamp, percent
+/// values in 1/100 units, rates as IEEE half floats) instead of a padded 40-byte struct: 30 days at 1 Hz takes about
+/// 57 MB fully grown instead of ~104 MB, while queries reconstruct <see cref="HistorySample"/> values.
 /// </summary>
 public sealed class HistoryStore
 {
     public const int ChunkSize = 4096;
     public const int DefaultCapacity = 30 * 24 * 60 * 60;
     public const int DefaultTopCapacity = 17280; // ~4.8 h at 1 Hz
+    public const int BytesPerSample = 22; // Int64 timestamp + 3x ushort percent + 4x Half rates
+    static readonly ConcurrentDictionary<int, HistoryFrame> s_emptyFrames = new();
 
-    readonly HistorySample[][] _chunks;
+    sealed class SampleChunk
+    {
+        public readonly long[] Timestamps = new long[ChunkSize];
+        public readonly ushort[] Cpu = new ushort[ChunkSize];
+        public readonly ushort[] Memory = new ushort[ChunkSize];
+        public readonly ushort[] Gpu = new ushort[ChunkSize];
+        public readonly Half[] Disk = new Half[ChunkSize];
+        public readonly Half[] Net = new Half[ChunkSize];
+        public readonly Half[] NetRecv = new Half[ChunkSize];
+        public readonly Half[] NetSend = new Half[ChunkSize];
+    }
+
+    readonly SampleChunk?[] _chunks;
     readonly int _capacity;
     readonly object _gate = new();
     long _total;
@@ -98,13 +116,15 @@ public sealed class HistoryStore
     {
         if (capacity < 1) throw new ArgumentOutOfRangeException(nameof(capacity));
         _capacity = capacity;
-        _chunks = new HistorySample[ChunkCapacityCount(capacity)][];
+        _chunks = new SampleChunk?[ChunkCapacityCount(capacity)];
         _topCapacity = Math.Max(1, topCapacity);
         _top = new TopProcessSet?[_topCapacity];
     }
 
     public int Capacity => _capacity;
     public int TopCapacity => _topCapacity;
+    /// <summary>Upper bound for all chunk + top-process rings when fully populated (30 days at 1 Hz is ~57.2 MB).</summary>
+    public long FullyGrownEstimatedBytes => (long)_capacity * BytesPerSample + (long)_topCapacity * IntPtr.Size + 4096;
     public long Version { get; private set; }
 
     public int Count
@@ -144,12 +164,19 @@ public sealed class HistoryStore
                 int allocated = 0;
                 for (int i = 0; i < _chunks.Length; i++)
                     if (_chunks[i] is not null) allocated++;
-                return (long)allocated * ChunkSize * Unsafe.SizeOf<HistorySample>() + (long)_topCapacity * IntPtr.Size + 4096;
+                return (long)allocated * ChunkSize * BytesPerSample + (long)_topCapacity * IntPtr.Size + 4096;
             }
         }
     }
 
     static int ChunkCapacityCount(int capacity) => (capacity + ChunkSize - 1) / ChunkSize;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static ushort EncodePercent(float value) =>
+        float.IsFinite(value) ? (ushort)Math.Round(Math.Clamp(value, 0f, 655.35f) * 100f) : (ushort)0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static Half EncodeRate(float value) => float.IsFinite(value) ? (Half)Math.Clamp(value, -65504f, 65504f) : (Half)0;
 
     public void Append(in HistorySample sample)
     {
@@ -174,13 +201,21 @@ public sealed class HistoryStore
     {
         long slot = _total % _capacity;
         int chunkIndex = (int)(slot / ChunkSize);
+        int index = (int)(slot % ChunkSize);
         var chunk = _chunks[chunkIndex];
         if (chunk is null)
         {
-            chunk = new HistorySample[ChunkSize];
+            chunk = new SampleChunk();
             _chunks[chunkIndex] = chunk;
         }
-        chunk[(int)(slot % ChunkSize)] = sample;
+        chunk.Timestamps[index] = sample.TimestampMs;
+        chunk.Cpu[index] = EncodePercent(sample.Cpu);
+        chunk.Memory[index] = EncodePercent(sample.Memory);
+        chunk.Gpu[index] = EncodePercent(sample.Gpu);
+        chunk.Disk[index] = EncodeRate(sample.Disk);
+        chunk.Net[index] = EncodeRate(sample.Net);
+        chunk.NetRecv[index] = EncodeRate(sample.NetRecv);
+        chunk.NetSend[index] = EncodeRate(sample.NetSend);
         _total++;
         if (_count < _capacity) _count++;
     }
@@ -204,8 +239,17 @@ public sealed class HistoryStore
     {
         // Absolute indexes are in [total - count, total). Append counter i always lands in slot i % capacity.
         long slot = absoluteIndex % _capacity;
-        var chunk = _chunks[(int)(slot / ChunkSize)];
-        return chunk![(int)(slot % ChunkSize)];
+        var chunk = _chunks[(int)(slot / ChunkSize)]!;
+        int index = (int)(slot % ChunkSize);
+        return new HistorySample(
+            chunk.Timestamps[index],
+            chunk.Cpu[index] / 100f,
+            chunk.Memory[index] / 100f,
+            (float)chunk.Disk[index],
+            (float)chunk.Net[index],
+            chunk.Gpu[index] / 100f,
+            (float)chunk.NetRecv[index],
+            (float)chunk.NetSend[index]);
     }
 
     /// <summary>Copies retained samples in chronological order (used by persistence, tests, and diagnostics).</summary>
@@ -269,11 +313,13 @@ public sealed class HistoryStore
             if (_count == 0)
                 return EmptyFrame(buckets, 0, 0, 0);
 
-            long newestTs = GetAt(_total - 1).TimestampMs;
+            long newestTs = GetTimestampAt(_total - 1);
             long windowMs = Math.Max(1, (long)window.TotalMilliseconds);
             long startMs = newestTs - windowMs;
             double bucketMs = (double)windowMs / buckets;
 
+            // Accumulate bucket sums directly in the output arrays (no separate sums arrays); normalize and carry
+            // forward in-place afterwards. Cuts per-query managed allocations roughly in half.
             var cpu = new float[buckets];
             var mem = new float[buckets];
             var disk = new float[buckets];
@@ -281,98 +327,112 @@ public sealed class HistoryStore
             var gpu = new float[buckets];
             var netRecv = new float[buckets];
             var netSend = new float[buckets];
-            Array.Fill(cpu, float.NaN);
-            Array.Fill(mem, float.NaN);
-            Array.Fill(disk, float.NaN);
-            Array.Fill(net, float.NaN);
-            Array.Fill(gpu, float.NaN);
-            Array.Fill(netRecv, float.NaN);
-            Array.Fill(netSend, float.NaN);
-            var sumsCpu = new float[buckets];
-            var sumsMem = new float[buckets];
-            var sumsDisk = new float[buckets];
-            var sumsNet = new float[buckets];
-            var sumsGpu = new float[buckets];
-            var sumsRecv = new float[buckets];
-            var sumsSend = new float[buckets];
-            var counts = new int[buckets];
-
-            long firstAbsolute = _total - _count;
-            long lo = LowerBound(firstAbsolute, _total, startMs + 1);
-            int samplesInRange = 0;
-            for (long i = lo; i < _total; i++)
+            int[] counts = ArrayPool<int>.Shared.Rent(buckets);
+            try
             {
-                var s = GetAt(i);
-                if (s.TimestampMs > newestTs) break;
-                int b = (int)((s.TimestampMs - startMs) / bucketMs);
-                if (b < 0) b = 0;
-                else if (b >= buckets) b = buckets - 1;
-                sumsCpu[b] += s.Cpu;
-                sumsMem[b] += s.Memory;
-                sumsDisk[b] += s.Disk;
-                sumsNet[b] += s.Net;
-                sumsGpu[b] += s.Gpu;
-                sumsRecv[b] += s.NetRecv;
-                sumsSend[b] += s.NetSend;
-                counts[b]++;
-                samplesInRange++;
-            }
-
-            // Carry the previous bucket across sparse gaps so a 5 s sampling interval still produces continuous
-            // curves in a 1 s-resolution chart. Leading buckets before the first sample stay NaN.
-            float pc = float.NaN, pm = float.NaN, pd = float.NaN, pn = float.NaN, pg = float.NaN, pr = float.NaN, ps = float.NaN;
-            bool started = false;
-            for (int b = 0; b < buckets; b++)
-            {
-                int c = counts[b];
-                if (c > 0)
+                Array.Clear(counts, 0, buckets);
+                long firstAbsolute = _total - _count;
+                long lo = LowerBound(firstAbsolute, _total, startMs + 1);
+                int samplesInRange = 0;
+                for (long i = lo; i < _total; i++)
                 {
-                    float inv = 1f / c;
-                    pc = sumsCpu[b] * inv;
-                    pm = sumsMem[b] * inv;
-                    pd = sumsDisk[b] * inv;
-                    pn = sumsNet[b] * inv;
-                    pg = sumsGpu[b] * inv;
-                    pr = sumsRecv[b] * inv;
-                    ps = sumsSend[b] * inv;
-                    started = true;
+                    var s = GetAt(i);
+                    if (s.TimestampMs > newestTs) break;
+                    int b = (int)((s.TimestampMs - startMs) / bucketMs);
+                    if (b < 0) b = 0;
+                    else if (b >= buckets) b = buckets - 1;
+                    cpu[b] += s.Cpu;
+                    mem[b] += s.Memory;
+                    disk[b] += s.Disk;
+                    net[b] += s.Net;
+                    gpu[b] += s.Gpu;
+                    netRecv[b] += s.NetRecv;
+                    netSend[b] += s.NetSend;
+                    counts[b]++;
+                    samplesInRange++;
                 }
-                if (!started) continue;
-                cpu[b] = pc;
-                mem[b] = pm;
-                disk[b] = pd;
-                net[b] = pn;
-                gpu[b] = pg;
-                netRecv[b] = pr;
-                netSend[b] = ps;
-            }
 
-            return new HistoryFrame
+                // Carry the previous bucket across sparse gaps so a 5 s sampling interval still produces continuous
+                // curves in a 1 s-resolution chart. Leading buckets before the first sample stay NaN.
+                float pc = float.NaN, pm = float.NaN, pd = float.NaN, pn = float.NaN, pg = float.NaN, pr = float.NaN, ps = float.NaN;
+                bool started = false;
+                for (int b = 0; b < buckets; b++)
+                {
+                    int c = counts[b];
+                    if (c > 0)
+                    {
+                        float inv = 1f / c;
+                        pc = cpu[b] * inv;
+                        pm = mem[b] * inv;
+                        pd = disk[b] * inv;
+                        pn = net[b] * inv;
+                        pg = gpu[b] * inv;
+                        pr = netRecv[b] * inv;
+                        ps = netSend[b] * inv;
+                        started = true;
+                    }
+                    if (!started)
+                    {
+                        cpu[b] = mem[b] = disk[b] = net[b] = gpu[b] = netRecv[b] = netSend[b] = float.NaN;
+                        continue;
+                    }
+                    cpu[b] = pc;
+                    mem[b] = pm;
+                    disk[b] = pd;
+                    net[b] = pn;
+                    gpu[b] = pg;
+                    netRecv[b] = pr;
+                    netSend[b] = ps;
+                }
+
+                return new HistoryFrame
+                {
+                    Cpu = cpu, Memory = mem, Disk = disk, Net = net, Gpu = gpu, NetRecv = netRecv, NetSend = netSend,
+                    BucketCount = buckets,
+                    StartMs = startMs,
+                    EndMs = newestTs,
+                    BucketMs = bucketMs,
+                    SamplesInRange = samplesInRange,
+                };
+            }
+            finally
             {
-                Cpu = cpu, Memory = mem, Disk = disk, Net = net, Gpu = gpu, NetRecv = netRecv, NetSend = netSend,
-                BucketCount = buckets,
-                StartMs = startMs,
-                EndMs = newestTs,
-                BucketMs = bucketMs,
-                SamplesInRange = samplesInRange,
-            };
+                ArrayPool<int>.Shared.Return(counts);
+            }
         }
     }
 
     static HistoryFrame EmptyFrame(int buckets, long start, long end, double bucketMs)
     {
-        var cpu = new float[buckets]; Array.Fill(cpu, float.NaN);
-        var mem = new float[buckets]; Array.Fill(mem, float.NaN);
-        var disk = new float[buckets]; Array.Fill(disk, float.NaN);
-        var net = new float[buckets]; Array.Fill(net, float.NaN);
-        var gpu = new float[buckets]; Array.Fill(gpu, float.NaN);
-        var netRecv = new float[buckets]; Array.Fill(netRecv, float.NaN);
-        var netSend = new float[buckets]; Array.Fill(netSend, float.NaN);
+        var frame = s_emptyFrames.GetOrAdd(buckets, static count =>
+        {
+            var cpu = new float[count]; Array.Fill(cpu, float.NaN);
+            var mem = new float[count]; Array.Fill(mem, float.NaN);
+            var disk = new float[count]; Array.Fill(disk, float.NaN);
+            var net = new float[count]; Array.Fill(net, float.NaN);
+            var gpu = new float[count]; Array.Fill(gpu, float.NaN);
+            var netRecv = new float[count]; Array.Fill(netRecv, float.NaN);
+            var netSend = new float[count]; Array.Fill(netSend, float.NaN);
+            return new HistoryFrame
+            {
+                Cpu = cpu, Memory = mem, Disk = disk, Net = net, Gpu = gpu, NetRecv = netRecv, NetSend = netSend,
+                BucketCount = count, StartMs = 0, EndMs = 0, BucketMs = 0, SamplesInRange = 0,
+            };
+        });
         return new HistoryFrame
         {
-            Cpu = cpu, Memory = mem, Disk = disk, Net = net, Gpu = gpu, NetRecv = netRecv, NetSend = netSend,
+            Cpu = frame.Cpu, Memory = frame.Memory, Disk = frame.Disk, Net = frame.Net, Gpu = frame.Gpu,
+            NetRecv = frame.NetRecv, NetSend = frame.NetSend,
             BucketCount = buckets, StartMs = start, EndMs = end, BucketMs = bucketMs, SamplesInRange = 0,
         };
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    long GetTimestampAt(long absoluteIndex)
+    {
+        long slot = absoluteIndex % _capacity;
+        var chunk = _chunks[(int)(slot / ChunkSize)]!;
+        return chunk.Timestamps[(int)(slot % ChunkSize)];
     }
 
     long LowerBound(long lo, long hi, long timestampMs)
@@ -380,7 +440,7 @@ public sealed class HistoryStore
         while (lo < hi)
         {
             long mid = lo + ((hi - lo) >> 1);
-            if (GetAt(mid).TimestampMs < timestampMs) lo = mid + 1;
+            if (GetTimestampAt(mid) < timestampMs) lo = mid + 1;
             else hi = mid;
         }
         return lo;

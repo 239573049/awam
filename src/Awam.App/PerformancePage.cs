@@ -9,6 +9,14 @@ namespace Awam.App;
 public sealed partial class PerformancePage : Component
 {
     const int ChartBuckets = 180;
+    ChartMotionTicker? _ticker;
+
+    protected override void OnUnmount()
+    {
+        _ticker?.Dispose();
+        _ticker = null;
+        base.OnUnmount();
+    }
 
     protected override Node Build()
     {
@@ -17,6 +25,10 @@ public sealed partial class PerformancePage : Component
         int device = store.PerformanceDevice.Value;
         var palette = store.IsLight.Value ? ChartPalette.Light : ChartPalette.Dark;
         var frame = store.History.Query(TimeSpan.FromSeconds(60), ChartBuckets);
+        var ticker = _ticker ??= new ChartMotionTicker(() => store.IsWindowVisibleForAnimation);
+        ticker.Active = !snap.IsEmpty && !store.Paused.Peek();
+        ticker.Begin(Root);
+        var scroll = new ChartScroll(frame.EndMs, 60_000, store.IntervalMs.Peek(), ticker.Active);
 
         return new Div
         {
@@ -27,7 +39,7 @@ public sealed partial class PerformancePage : Component
                 new Div
                 {
                     Class = (ClassValue)"perf-main",
-                    Children = [device == 0 ? BuildOverview(store, snap, frame, palette) : BuildDetail(store, snap, frame, device, palette)],
+                    Children = [device == 0 ? BuildOverview(store, snap, frame, palette, ticker, scroll) : BuildDetail(store, snap, frame, device, palette, ticker, scroll)],
                 },
             ],
         };
@@ -73,7 +85,7 @@ public sealed partial class PerformancePage : Component
         return new Div { Class = (ClassValue)"perf-rail", Children = railChildren };
     }
 
-    static Node BuildOverview(AwamStore store, MonitorSnapshot snap, HistoryFrame frame, ChartPalette palette)
+    static Node BuildOverview(AwamStore store, MonitorSnapshot snap, HistoryFrame frame, ChartPalette palette, ChartMotionTicker ticker, ChartScroll scroll)
     {
         bool empty = snap.IsEmpty;
         float diskMax = ChartRenderer.NiceMax(frame.Max(HistoryMetric.Disk), 1f);
@@ -82,31 +94,31 @@ public sealed partial class PerformancePage : Component
         {
             Tile(store, 1, "CPU", "cpu", "100%", palette.Cpu, empty ? "—" : Formatting.PercentWhole(snap.CpuPercent), "%",
                 empty ? Loc.T("线程与核心利用率") : snap.CpuFrequencyMHz <= 0 ? store.Hardware.CpuName : Loc.F("{0} 个逻辑处理器 · {1:0.00} GHz 基准", snap.CpuPerCore.Length, snap.CpuFrequencyMHz / 1000.0),
-                frame.Cpu, 100f, palette.Cpu, "chart-h136"),
+                frame.Cpu, 100f, palette.Cpu, "chart-h136", ticker, scroll),
             Tile(store, 2, Loc.T("内存"), "memory", "100%", palette.Memory, empty ? "—" : Formatting.StatBytes(snap.MemoryUsedBytes).Value,
                 empty ? "" : Formatting.StatBytes(snap.MemoryUsedBytes).Unit,
                 empty ? Loc.T("物理内存使用量") : Loc.F("共 {0} · 已用 {1:0.0}%", Formatting.Bytes(snap.MemoryTotalBytes), snap.MemoryPercent),
-                frame.Memory, 100f, palette.Memory, "chart-h136"),
+                frame.Memory, 100f, palette.Memory, "chart-h136", ticker, scroll),
             Tile(store, 3, Loc.T("磁盘"), "disk", $"{diskMax:0.#} MB/s", palette.Disk, empty ? "—" : Formatting.StatRate(snap.DiskTotalBytesPerSec).Value,
                 empty ? "" : Formatting.StatRate(snap.DiskTotalBytesPerSec).Unit,
                 empty ? Loc.T("所有物理磁盘合计") : Loc.F("读 {0} · 写 {1}", Formatting.Rate(snap.DiskReadBytesPerSec), Formatting.Rate(snap.DiskWriteBytesPerSec)),
-                frame.Disk, diskMax, palette.Disk, "chart-h136"),
+                frame.Disk, diskMax, palette.Disk, "chart-h136", ticker, scroll),
             Tile(store, 4, Loc.T("网络"), "net", $"{netMax:0.#} MB/s", palette.Net, empty ? "—" : Formatting.StatRate(snap.NetTotalBytesPerSec).Value,
                 empty ? "" : Formatting.StatRate(snap.NetTotalBytesPerSec).Unit,
                 empty ? Loc.T("所有活动适配器合计") : Loc.F("接收 {0} · 发送 {1}", Formatting.Rate(snap.NetRecvBytesPerSec), Formatting.Rate(snap.NetSendBytesPerSec)),
-                frame.Net, netMax, palette.Net, "chart-h136"),
+                frame.Net, netMax, palette.Net, "chart-h136", ticker, scroll),
             Tile(store, 5, "GPU", "gpu", "100%", palette.Gpu, empty || !snap.GpuAvailable ? "—" : Formatting.PercentWhole(snap.GpuPercent),
                 empty || !snap.GpuAvailable ? "" : "%",
                 empty ? Loc.T("图形处理器利用率") : !snap.GpuAvailable ? Loc.T("未检测到 GPU 性能计数器") : Loc.F("{0} · 专用显存 {1}", store.Hardware.GpuName, Formatting.Bytes(snap.GpuDedicatedBytes)),
-                snap.GpuAvailable ? frame.Gpu : [], 100f, palette.Gpu, "chart-h136"),
+                snap.GpuAvailable ? frame.Gpu : [], 100f, palette.Gpu, "chart-h136", ticker, scroll),
         };
         return new Div { Class = (ClassValue)"overview-tiles", Children = tiles };
     }
 
-    static Node Tile(AwamStore store, int device, string title, string dotClass, string scale, Color scaleColor, string value, string unit, string sub, float[] series, float yMax, Color color, string chartClass)
+    static Node Tile(AwamStore store, int device, string title, string dotClass, string scale, Color scaleColor, string value, string unit, string sub, float[] series, float yMax, Color color, string chartClass, ChartMotionTicker ticker, ChartScroll scroll)
     {
         var chart = ChartRenderer.InteractiveChart([new ChartSeries(title, series, color)], yMax, store.IsLight.Value ? ChartPalette.Light : ChartPalette.Dark,
-            strokeWidth: 1.8f, grid: true, smooth: true, endDots: true, className: "chart-main " + chartClass);
+            strokeWidth: 1.8f, grid: true, smooth: true, endDots: true, className: "chart-main " + chartClass, ticker: ticker, scroll: scroll);
         return new Div
         {
             Class = (ClassValue)"card overview-tile",
@@ -144,7 +156,7 @@ public sealed partial class PerformancePage : Component
         };
     }
 
-    static Node BuildDetail(AwamStore store, MonitorSnapshot snap, HistoryFrame frame, int device, ChartPalette palette)
+    static Node BuildDetail(AwamStore store, MonitorSnapshot snap, HistoryFrame frame, int device, ChartPalette palette, ChartMotionTicker ticker, ChartScroll scroll)
     {
         bool empty = snap.IsEmpty;
         if (empty)
@@ -178,7 +190,7 @@ public sealed partial class PerformancePage : Component
                     Loc.T("当前利用率"), Formatting.StatPercent(snap.CpuPercent), "%", Loc.T("CPU 利用率"),
                     Loc.F("最近 60 秒 · 全部 {0} 个逻辑处理器", Math.Max(1, snap.CpuPerCore.Length)),
                     [(Loc.T("利用率"), Formatting.Percent(snap.CpuPercent)), (Loc.T("基准速度"), snap.CpuFrequencyMHz <= 0 ? "—" : $"{snap.CpuFrequencyMHz / 1000.0:0.00} GHz"), (Loc.T("逻辑处理器"), Math.Max(1, snap.CpuPerCore.Length).ToString()), (Loc.T("物理核心"), hardware.PhysicalCores.ToString())],
-                    [cpu], 100f, palette, legend: null, chartClass: "chart-h200");
+                    [cpu], 100f, palette, legend: null, chartClass: "chart-h200", ticker, scroll);
                 var cores = new Div { Class = (ClassValue)"card perf-card cores-card" };
                 cores.Children.Add(new Text(Loc.T("各逻辑处理器")) { Class = (ClassValue)"cores-heading" });
                 int coreCount = Math.Min(snap.CpuPerCore.Length, 32);
@@ -197,7 +209,8 @@ public sealed partial class PerformancePage : Component
                         var coreChart = new DrawingSurface
                         {
                             Class = (ClassValue)"core-spark",
-                            Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, series, palette.Cpu, 100f, palette.Grid, palette.GridStrong),
+                            Ref = ticker.Track(),
+                            Draw = ctx => ChartRenderer.DrawSparkline(ctx.DrawingContext, ctx.ContentBox, series, palette.Cpu, 100f, palette.Grid, palette.GridStrong, scroll.Fraction()),
                         };
                         grid.Children.Add(new Div
                         {
@@ -229,7 +242,7 @@ public sealed partial class PerformancePage : Component
                     Loc.T("正在使用"), used.Value, used.Unit, Loc.T("内存"),
                     Loc.F("最近 60 秒 · 共 {0} · 已用 {1:0.0}%", Formatting.Bytes(snap.MemoryTotalBytes), snap.MemoryPercent),
                     [(Loc.T("正在使用"), Formatting.Bytes(snap.MemoryUsedBytes)), (Loc.T("可用"), Formatting.Bytes((long)usable)), (Loc.T("已提交"), snap.CommitLimitBytes <= 0 ? "—" : $"{Formatting.Bytes(snap.CommitUsedBytes)} / {Formatting.Bytes(snap.CommitLimitBytes)}"), (Loc.T("已缓存"), snap.SystemCacheBytes > 0 ? Formatting.Bytes(snap.SystemCacheBytes) : "—")],
-                    [new ChartSeries(Loc.T("内存"), frame.Memory, palette.Memory)], 100f, palette, legend: null, chartClass: "chart-h200");
+                    [new ChartSeries(Loc.T("内存"), frame.Memory, palette.Memory)], 100f, palette, legend: null, chartClass: "chart-h200", ticker, scroll);
                 double memPct = Math.Clamp(snap.MemoryPercent, 0, 100);
                 var composition = new Div
                 {
@@ -255,7 +268,7 @@ public sealed partial class PerformancePage : Component
                     Loc.T("总吞吐量"), rate.Value, rate.Unit, Loc.T("磁盘"),
                     Loc.F("最近 60 秒 · 读 {0} · 写 {1}", Formatting.Rate(snap.DiskReadBytesPerSec), Formatting.Rate(snap.DiskWriteBytesPerSec)),
                     [(Loc.T("活动时间"), OperatingSystem.IsMacOS() && !snap.IsDemo ? "—" : Formatting.Percent(snap.DiskActivePercent)), (Loc.T("读取速率"), Formatting.Rate(snap.DiskReadBytesPerSec)), (Loc.T("写入速率"), Formatting.Rate(snap.DiskWriteBytesPerSec)), (Loc.T("物理磁盘"), hardware.Disks.Length.ToString())],
-                    [new ChartSeries(Loc.T("磁盘"), frame.Disk, palette.Disk)], max, palette, legend: null, chartClass: "chart-h200");
+                    [new ChartSeries(Loc.T("磁盘"), frame.Disk, palette.Disk)], max, palette, legend: null, chartClass: "chart-h200", ticker, scroll);
                 var list = new Div { Class = (ClassValue)"card perf-card" };
                 list.Children.Add(new Div { Class = (ClassValue)"cores-heading", Children = [new Text(Loc.T("物理磁盘"))] });
                 if (hardware.Disks.Length == 0) list.Children.Add(new Div { Class = (ClassValue)"empty-inline", Children = [new Text(Loc.T("未发现固定磁盘。")) { Class = (ClassValue)"empty-text" }] });
@@ -309,7 +322,7 @@ public sealed partial class PerformancePage : Component
                     Loc.T("当前吞吐量"), rate.Value, rate.Unit, Loc.T("网络"),
                     Loc.F("最近 60 秒 · 接收 {0} · 发送 {1}", Formatting.Rate(snap.NetRecvBytesPerSec), Formatting.Rate(snap.NetSendBytesPerSec)),
                     [(Loc.T("接收速率"), Formatting.Rate(snap.NetRecvBytesPerSec)), (Loc.T("发送速率"), Formatting.Rate(snap.NetSendBytesPerSec)), (Loc.T("峰值"), $"{max:0.#} MB/s"), (Loc.T("活动适配器"), hardware.Adapters.Length.ToString())],
-                    [recvSeries, sendSeries], max, palette, legend, chartClass: "chart-h200");
+                    [recvSeries, sendSeries], max, palette, legend, chartClass: "chart-h200", ticker, scroll);
                 var list = new Div { Class = (ClassValue)"card perf-card" };
                 list.Children.Add(new Div { Class = (ClassValue)"cores-heading", Children = [new Text(Loc.T("网络适配器"))] });
                 if (hardware.Adapters.Length == 0) list.Children.Add(new Div { Class = (ClassValue)"empty-inline", Children = [new Text(Loc.T("未发现活动网络适配器。")) { Class = (ClassValue)"empty-text" }] });
@@ -362,7 +375,7 @@ public sealed partial class PerformancePage : Component
                     Loc.T("当前利用率"), Formatting.StatPercent(snap.GpuPercent), "%", "GPU",
                     Loc.F("最近 60 秒 · {0}", hardware.GpuName),
                     [(Loc.T("利用率"), Formatting.Percent(snap.GpuPercent)), (Loc.T("专用显存"), Formatting.Bytes(snap.GpuDedicatedBytes)), (Loc.T("共享显存"), Formatting.Bytes(snap.GpuSharedBytes)), (Loc.T("数据来源"), Loc.T("GPU Engine 计数器"))],
-                    [new ChartSeries("GPU", frame.Gpu, palette.Gpu)], 100f, palette, legend: null, chartClass: "chart-h200");
+                    [new ChartSeries("GPU", frame.Gpu, palette.Gpu)], 100f, palette, legend: null, chartClass: "chart-h200", ticker, scroll);
                 return card;
             }
         }
@@ -379,7 +392,7 @@ public sealed partial class PerformancePage : Component
     static Node DetailCard(
         string bigLabel, string bigValue, string bigUnit, string title, string desc,
         (string Label, string Value)[] stats, ChartSeries[] series, float yMax, ChartPalette palette,
-        NodeList? legend, string chartClass)
+        NodeList? legend, string chartClass, ChartMotionTicker ticker, ChartScroll scroll)
     {
         var statNodes = new NodeList();
         for (int i = 0; i < stats.Length; i++)
@@ -421,7 +434,7 @@ public sealed partial class PerformancePage : Component
                 },
             ],
         };
-        var chart = ChartRenderer.InteractiveChart(series, yMax, palette, strokeWidth: 2f, grid: true, smooth: true, endDots: true, className: "chart-main " + chartClass);
+        var chart = ChartRenderer.InteractiveChart(series, yMax, palette, strokeWidth: 2f, grid: true, smooth: true, endDots: true, className: "chart-main " + chartClass, ticker: ticker, scroll: scroll);
         var children = new NodeList
         {
             header,

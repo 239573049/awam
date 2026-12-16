@@ -105,11 +105,13 @@ public sealed partial class AwamApp : Component
             {
                 _store.UpdateHeaderDrag(e.Position.X);
                 _store.UpdateColumnResize(e.Position.X);
+                _store.UpdateDataTableDrag(e.Position.X);
             },
             OnPointerUp = _ =>
             {
                 _store.EndHeaderDrag();
                 _store.EndColumnResize();
+                _store.EndDataTableInteractions();
             },
             Class = (AwAUI.UI.ClassValue)((light ? "app theme-light" : "app") + (animate ? " motion" : "")),
             Children = rootChildren,
@@ -325,6 +327,14 @@ public sealed partial class NavView : Component
 public sealed partial class OverviewStrip : Component
 {
     const int SparkBuckets = 52;
+    ChartMotionTicker? _ticker;
+
+    protected override void OnUnmount()
+    {
+        _ticker?.Dispose();
+        _ticker = null;
+        base.OnUnmount();
+    }
 
     protected override Node Build()
     {
@@ -335,31 +345,35 @@ public sealed partial class OverviewStrip : Component
         var frame = store.History.Query(TimeSpan.FromSeconds(60), SparkBuckets);
         var hardware = store.Hardware;
         bool empty = snap.IsEmpty;
+        var ticker = _ticker ??= new ChartMotionTicker(() => store.IsWindowVisibleForAnimation);
+        ticker.Active = !empty && !store.Paused.Peek();
+        ticker.Begin(Root);
+        var scroll = new ChartScroll(frame.EndMs, 60_000, store.IntervalMs.Peek(), ticker.Active);
 
         Node cpu = Card("cpu", "CPU", 1, store,
             empty ? "—" : Formatting.StatPercent(snap.CpuPercent), empty ? "" : "%",
             empty ? Loc.T("等待第一个采样…") : snap.CpuFrequencyMHz <= 0 ? hardware.CpuName : Loc.F("{0} 线程 · {1:0.00} GHz 基准", snap.CpuPerCore.Length, snap.CpuFrequencyMHz / 1000.0),
-            frame.Cpu, 100f, "100%", palette.Cpu, palette, empty);
+            frame.Cpu, 100f, "100%", palette.Cpu, palette, empty, ticker, scroll);
 
         Node memory = Card("memory", Loc.T("内存"), 2, store,
             empty ? "—" : Formatting.StatBytes(snap.MemoryUsedBytes).Value, empty ? "" : Formatting.StatBytes(snap.MemoryUsedBytes).Unit,
             empty ? "—" : Loc.F("共 {0} · 已用 {1:0.0}%", Formatting.Bytes(snap.MemoryTotalBytes), snap.MemoryPercent),
-            frame.Memory, 100f, "100%", palette.Memory, palette, empty);
+            frame.Memory, 100f, "100%", palette.Memory, palette, empty, ticker, scroll);
 
         Node disk = Card("disk", Loc.T("磁盘"), 3, store,
             empty ? "—" : Formatting.StatRate(snap.DiskTotalBytesPerSec).Value, empty ? "" : Formatting.StatRate(snap.DiskTotalBytesPerSec).Unit,
             empty ? "—" : Formatting.RatePair(Loc.T("读"), snap.DiskReadBytesPerSec, Loc.T("写"), snap.DiskWriteBytesPerSec),
-            frame.Disk, ChartRenderer.NiceMax(frame.Max(HistoryMetric.Disk), 1f), $"{ChartRenderer.NiceMax(frame.Max(HistoryMetric.Disk), 1f):0.#} MB/s", palette.Disk, palette, empty);
+            frame.Disk, ChartRenderer.NiceMax(frame.Max(HistoryMetric.Disk), 1f), $"{ChartRenderer.NiceMax(frame.Max(HistoryMetric.Disk), 1f):0.#} MB/s", palette.Disk, palette, empty, ticker, scroll);
 
         Node network = Card("net", Loc.T("网络"), 4, store,
             empty ? "—" : Formatting.StatRate(snap.NetTotalBytesPerSec).Value, empty ? "" : Formatting.StatRate(snap.NetTotalBytesPerSec).Unit,
             empty ? "—" : Formatting.RatePair(Loc.T("收"), snap.NetRecvBytesPerSec, Loc.T("发"), snap.NetSendBytesPerSec),
-            frame.Net, ChartRenderer.NiceMax(frame.Max(HistoryMetric.Net), 1f), $"{ChartRenderer.NiceMax(frame.Max(HistoryMetric.Net), 1f):0.#} MB/s", palette.Net, palette, empty);
+            frame.Net, ChartRenderer.NiceMax(frame.Max(HistoryMetric.Net), 1f), $"{ChartRenderer.NiceMax(frame.Max(HistoryMetric.Net), 1f):0.#} MB/s", palette.Net, palette, empty, ticker, scroll);
 
         Node gpu = Card("gpu", "GPU", 5, store,
             empty || !snap.GpuAvailable ? "—" : Formatting.StatPercent(snap.GpuPercent), empty || !snap.GpuAvailable ? "" : "%",
             empty ? "—" : !snap.GpuAvailable ? Loc.T("未检测到 GPU 性能计数器") : Loc.F("专用显存 {0}", Formatting.Bytes(snap.GpuDedicatedBytes)),
-            snap.GpuAvailable ? frame.Gpu : [], 100f, "100%", palette.Gpu, palette, empty || !snap.GpuAvailable);
+            snap.GpuAvailable ? frame.Gpu : [], 100f, "100%", palette.Gpu, palette, empty || !snap.GpuAvailable, ticker, scroll);
 
         _ = hardware;
         return new Div
@@ -369,11 +383,12 @@ public sealed partial class OverviewStrip : Component
         };
     }
 
-    static Node Card(string kind, string label, int device, AwamStore store, string value, string unit, string sub, float[] series, float yMax, string scale, AwAUI.Color color, ChartPalette palette, bool empty)
+    static Node Card(string kind, string label, int device, AwamStore store, string value, string unit, string sub, float[] series, float yMax, string scale, AwAUI.Color color, ChartPalette palette, bool empty, ChartMotionTicker ticker, ChartScroll scroll)
     {
         var chart = new DrawingSurface
         {
             Class = (AwAUI.UI.ClassValue)"sparkline",
+            Ref = ticker.Track(),
             Draw = ctx => ChartRenderer.DrawSparkline(
                 ctx.DrawingContext,
                 ctx.ContentBox,
@@ -381,7 +396,8 @@ public sealed partial class OverviewStrip : Component
                 color,
                 yMax,
                 palette.Grid,
-                palette.GridStrong),
+                palette.GridStrong,
+                scroll.Fraction()),
         };
 
         var card = new Div

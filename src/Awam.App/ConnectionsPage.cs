@@ -136,72 +136,55 @@ public sealed partial class ConnectionsPage : Component
         }
         else
         {
-            var scroll = new Div { Class = (ClassValue)"list-scroll" };
-            int index = 0;
-            foreach (var c in filtered)
+            var columns = new DataTableColumn[]
             {
-                var conn = c;
+                new("protocol", Loc.T("协议"), 66, 54, 140),
+                new("local", Loc.T("本地地址"), 196, 130, 620),
+                new("remote", Loc.T("远程地址"), 196, 130, 620),
+                new("state", Loc.T("状态"), 92, 72, 200),
+                new("process", Loc.T("进程"), 190, 140, 620, Flexible: true),
+                new("pid", "PID", 64, 48, 160, AlignRight: true),
+                new("actions", Loc.T("操作"), 96, 88, 220, AlignRight: true),
+            };
+            var tableState = store.GetDataTable("connections", () => DataTableLayout.Create(columns));
+            var rows = new List<DataTableRow>(filtered.Count);
+            int index = 0;
+            foreach (var conn in filtered)
+            {
                 int rowIndex = index++;
                 Node? action = conn.CanDisconnect
                     ? Ui.Button("conn-disconnect-" + rowIndex, Loc.T("断开"), _ => store.RequestDisconnect(conn), "btn sm danger")
                     : null;
-                scroll.Children.Add(new Div
+                var processChildren = new NodeList
                 {
-                    Key = conn.Key + ":" + rowIndex.ToString(CultureInfo.InvariantCulture),
-                    Class = (ClassValue)"list-row",
-                    Children =
-                    [
-                        new Div
-                        {
-                            Class = (ClassValue)"col-narrow",
-                            Style = "width: 54px;",
-                            Children = [new Text(conn.Protocol) { Class = (ClassValue)("state-pill " + (conn.IsUdp ? "off" : "ok")) }],
-                        },
-                        new Text(conn.LocalEndpoint) { Class = (ClassValue)"col-wide mono strong-text" },
-                        new Text(conn.RemoteEndpoint) { Class = (ClassValue)"col-wide mono" },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-narrow",
-                            Style = "width: 86px;",
-                            Children = [new Text(conn.State) { Class = (ClassValue)("state-pill " + StateClass(conn)) }],
-                        },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-name",
-                            Children =
-                            [
-                                new Text(conn.FriendlyName) { Class = (ClassValue)"strong-text" },
-                                string.IsNullOrEmpty(conn.ProcessName) ? null : new Text(" " + Formatting.ExeLabel(conn.ProcessName)) { Class = (ClassValue)"card-sub" },
-                            ],
-                        },
-                        new Text(conn.Pid.ToString(CultureInfo.InvariantCulture)) { Class = (ClassValue)"col-narrow mono" },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-actions",
-                            Style = "width: 92px;",
-                            Children = [action ?? new Text("")],
-                        },
-                    ],
-                });
+                    new Text(conn.FriendlyName) { Class = (ClassValue)"pfriendly" },
+                    string.IsNullOrEmpty(conn.ProcessName) ? null : new Text(Formatting.ExeLabel(conn.ProcessName)) { Class = (ClassValue)"pexename" },
+                };
+                var cells = new Dictionary<string, Node?>
+                {
+                    ["protocol"] = new Div
+                    {
+                        Class = (ClassValue)"tcell vcenter",
+                        Children = [new Text(conn.Protocol) { Class = (ClassValue)("state-pill " + (conn.IsUdp ? "off" : "ok")) }],
+                    },
+                    ["local"] = new Div { Class = (ClassValue)"tcell mono strong", Children = [new Text(conn.LocalEndpoint)] },
+                    ["remote"] = new Div { Class = (ClassValue)"tcell mono", Children = [new Text(conn.RemoteEndpoint)] },
+                    ["state"] = new Div
+                    {
+                        Class = (ClassValue)"tcell vcenter",
+                        Children = [new Text(conn.State) { Class = (ClassValue)("state-pill " + StateClass(conn)) }],
+                    },
+                    ["process"] = new Div
+                    {
+                        Class = (ClassValue)"tcell",
+                        Children = [new Div { Class = (ClassValue)"conn-process", Children = processChildren }],
+                    },
+                    ["pid"] = new Div { Class = (ClassValue)"tcell num mono", Children = [new Text(conn.Pid.ToString(CultureInfo.InvariantCulture))] },
+                    ["actions"] = new Div { Class = (ClassValue)"tcell actions", Children = [action ?? new Div()] },
+                };
+                rows.Add(new DataTableRow(conn.Key + ":" + rowIndex.ToString(CultureInfo.InvariantCulture), cells));
             }
-            body = new Fragment(
-            [
-                new Div
-                {
-                    Class = (ClassValue)"list-head",
-                    Children =
-                    [
-                        new Text(Loc.T("协议")) { Class = (ClassValue)"col-narrow", Style = "width: 54px;" },
-                        new Text(Loc.T("本地地址")) { Class = (ClassValue)"col-wide" },
-                        new Text(Loc.T("远程地址")) { Class = (ClassValue)"col-wide" },
-                        new Text(Loc.T("状态")) { Class = (ClassValue)"col-narrow", Style = "width: 86px;" },
-                        new Text(Loc.T("进程")) { Class = (ClassValue)"col-name" },
-                        new Text("PID") { Class = (ClassValue)"col-narrow" },
-                        new Text(Loc.T("操作")) { Class = (ClassValue)"col-actions", Style = "width: 92px;" },
-                    ],
-                },
-                scroll,
-            ]);
+            body = DataTableWidget.Build(store, tableState, columns, rows);
         }
 
         return new Div

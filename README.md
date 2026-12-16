@@ -35,7 +35,7 @@ open bin/osx-arm64/Awam.app
 - 界面框架：AwAUI 0.2.19 + Arc 0.1.9 · 纯 C# code-first · 无 XAML / 无 `.awaui` 标记 · NuGet 版本由 `Directory.Packages.props` 集中管理
 - 运行环境：Windows 10 22H2+ / Windows 11 · .NET 10（`net10.0-windows`）· 支持 NativeAOT 发布
 - 仓库：<https://github.com/mrsealhh/awam>
-- 当前版本：**v0.8.0** —— 新增**提交内存列**（10 列排序/拖拽/调宽）；修复列伸缩手感并加入**横向滚动条**（拖拽时冻结名称列宽度、只移动被拖动边界，超宽可横向滚动）；关闭主窗口默认**最小化到托盘**，可在设置切换为**直接退出**；托盘图标鼠标移入显示 **Bento 网格迷你趋势卡**（macOS 小组件风格 + Linear 克制的视觉、微渐变填充实时 Sparkline、三语/深浅主题）；主页面顶部新增**语言切换按钮**（中文 / EN / 한국어 循环切换）；并完成 .NET 10 vs .NET 11 实测评估（采样主路径无明显收益，继续 net10.0-windows）。已合入上游 PR #1 的 **AwAUI 0.2.18 + Arc 0.1.9 + macOS 原生监控**（当前依赖已集中管理并升级至 0.2.19）；生成截图/构建产物改为本地生成、不再入库
+- 当前版本：**v0.8.0** —— 新增**提交内存列**（10 列排序/拖拽/调宽）；修复列伸缩手感并加入**横向滚动条**（拖拽时冻结名称列宽度、只移动被拖动边界，超宽可横向滚动）；关闭主窗口默认**最小化到托盘**，可在设置切换为**直接退出**；托盘图标鼠标移入显示 **Bento 网格迷你趋势卡**（macOS 小组件风格 + Linear 克制的视觉、微渐变填充实时 Sparkline、三语/深浅主题）；主页面顶部新增**语言切换按钮**（中文 / EN / 한국어 循环切换）；并完成 .NET 10 vs .NET 11 实测评估（采样主路径无明显收益，继续 net10.0-windows）。已合入上游 PR #1 的 **AwAUI 0.2.18 + Arc 0.1.9 + macOS 原生监控**（当前依赖已集中管理并升级至 0.2.19）；生成截图/构建产物改为本地生成、不再入库；本轮进一步将默认窗口加高到 1280×840，字体启用灰度抗锯齿与纯透明度页面切换，服务/启动/连接/文件表格全部支持列拖拽/调宽/横向滚动，采样曲线升级为 30fps 连续滚动，历史存储压缩至 22 字节/样本（30 天约 57 MB），NativeAOT 精简后约 13.5 MiB；本轮进一步将默认窗口加高到 1280×840，字体启用灰度抗锯齿与纯透明度页面切换，服务/启动/连接/文件表格全部支持列拖拽/调宽/横向滚动，采样曲线升级为 30fps 连续滚动，历史存储压缩至 22 字节/样本（30 天约 57 MB），NativeAOT 精简后约 13.5 MiB
 
 ![Awam 进程页（默认浅色主题 · 应用图标与提交内存列）](https://github.com/mrsealhh/awam/releases/download/v0.8.0/processes-light.png)
 
@@ -153,15 +153,24 @@ open bin/osx-arm64/Awam.app
   - **真实采样主路径无明显收益**：`WindowsSystemSampler.Sample` 整帧 NET10 13.46/15.80 ms、NET11 16.28/16.47 ms；PDH NET10 2.64/3.05 ms、NET11 3.19/3.13 ms，二者重叠，耗时由 `NtQuerySystemInformation`（6–15 ms 随系统负载波动）与 PDH 原生调用主导；分配完全一致（约 112.5 B/进程）。
 - **结论**：.NET 11 对我们纯 C# 的排序/聚合/合成快照有约 15–25% 的受管侧收益，但对真实进程采样（主要受 Win32 原生调用限制）没有稳定的端到端提升；且 AwAUI 0.2.19 + Arc 0.1.9 以 net10 为目标。v0.8.0 继续使用 `net10.0-windows`，保留 .NET 11 评估数据，后续如需追求受管热循环收益可在 AwAUI 兼容性与 NativeAOT 体积验证后再迁移。
 
+### 7. 本轮体验修复与底层优化（窗口高度 / 字体 / 全表格列 / 平滑曲线 / 低内存小体积）
+
+- **默认窗口加高**：默认逻辑窗口由 1260×700 调整为 **1280×840**（最小高度 640），125% 缩放下实机窗口 1600×1050，可同时展示概览条与更多进程行。
+- **字体清晰度**：主窗口与托盘卡片显式设置 `TextAntialiasingMode.Grayscale`，减少 125%/150% 缩放下彩色子像素边缘发虚；页面切换过渡改为纯透明度淡入，去掉 `translateY` 导致的文字亚像素位移。
+- **其它页表格列**：新增通用 `DataTableLayout` / `DataTableWidget`，**服务、启动项、连接、文件占用**页表格均支持表头拖动换位、右缘调宽、指针捕获、首次调宽时冻结全部实测列宽并显示横向滚动条；布局保存在 `AwamStore`，切换页签不丢失。
+- **采样曲线平滑滚动**：新增 `ChartMotionTicker` + `ChartScroll`，通过 `UIRoot.Clock.Schedule` 约 30fps 仅失效 `DrawingSurface` 绘制（不重建组件树），按真实经过时间实现曲线连续左移、右缘延展最新值并无缝衔接下个采样点；覆盖进程页概览 sparkline、性能页总览/详情/每核心 sparkline、历史页曲线与托盘悬停卡片 sparkline；暂停、查看历史选中时刻、窗口隐藏到托盘或最小化时自动停止/降频重绘。
+- **C# 低内存高性能**：`HistoryStore` 改为 22 字节/样本紧凑分块（Int64 时间戳 + 3×ushort 百分比 + 4×Half 速率），30 天 1 Hz 满容量约 **57.2 MB**（原约 104 MB，−45%）；`Query` 在 7 个输出数组上原地累加、计数数组改用 `ArrayPool<int>` 复用，分配减半并缓存空帧；`ProcessPage` 行构建用固定 10 槽数组替代每行 `Dictionary`；`ProcessIcons` 路径/图片缓存加 FIFO 上限（8192/384）防止长会话膨胀与整表清空风暴。
+- **包体积精简**：`AwAUI.Arc` 伞包替换为实际使用的 **`AwAUI.Arc.Primitives`**（去掉未使用的 Charts/Tables/Extras），NativeAOT 启用 `SizeOptimized=true`；win-x64 单文件由 **16,185,344 B（15.4 MiB）** 降至 **14,115,328 B（13.5 MiB，−12.8%）**。逐项 Argus 对标矩阵与后续低内存方案见 [`docs/ARGUS_COMPARISON.md`](docs/ARGUS_COMPARISON.md)。
+
 ### v0.8.0 验证结果
 
 | 项目 | 结果 |
 | --- | --- |
-| 自动化测试 | **93 / 93 通过**（Release 与 Debug；新增提交内存排序/横向滚动容器 UI 测试、顶部语言循环与关闭行为 UI 测试、托盘悬停假 surface/放置计算测试，以及 English/Korean 托盘卡片渲染断言；并合入上游 `MacAndArcTests` 2 项） |
+| 自动化测试 | **97 / 97 通过**（Release 与 Debug；含提交内存排序/横向滚动容器、顶部语言循环与关闭行为、托盘悬停/放置计算、三语卡片渲染、上游 `MacAndArcTests` 2 项，以及本轮新增服务表格拖拽/调宽、连接表格手柄、紧凑历史存储与查询分配预算、ChartScroll 相位单测） |
 | 静态词条检查 | 源码使用 key 673 个，词典 830 条，缺失 **0**；三语页面/更新弹窗/托盘菜单与悬停卡片均无缺失 |
-| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（多次运行范围 PDH **2.58–5.83 ms / 0 B 每样本**；原生 **11.18–28.19 ms / 112.5–112.7 B 每进程**，576–631 进程；本次最终运行 PDH **3.25 ms / 0 B**，原生 **20.46 ms / 112.7 B**，576 进程，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
+| `scripts/verify.ps1` | 退出码 0；Release 构建 0 警告 0 错误；性能门禁 PASSED（多次运行范围 PDH **2.38–5.83 ms / 0 B 每样本**；原生 **9.17–28.19 ms / 112.5–112.7 B 每进程**，537–631 进程；本次最终运行 PDH **2.38 ms / 0 B**，原生 **9.17 ms / 112.6 B**，537 进程，均低于 12 ms / 60 ms 上限）；**24 张**无头截图全部 `warnings=0, errors=0` |
 | 真实桌面验证 | AOT 默认关闭到托盘/直接退出、单实例恢复、Bento 迷你趋势卡悬停窗口（`desktop-tray-card.png`，435×405 物理像素）、窄窗口横向滚动条（`desktop-table-scroll.png`）均已实测截图；顶部地球语言按钮显示在主页面；README 提供简体中文 / English / 한국어 三语版本 |
-| NativeAOT | `artifacts/publish-aot/Awam.exe` **16,185,344 字节（约 15.4 MiB）**，文件版本 **0.8.0.0**，win-x64 单文件（较 v0.7.0 +72,192 B，来自托盘悬停原生命中、卡片窗口与提交内存列/滚动逻辑） |
+| NativeAOT | `artifacts/publish-aot/Awam.exe` **14,115,328 字节（约 13.5 MiB）**，文件版本 **0.8.0.0**，win-x64 单文件（启用 SizeOptimized 并改用 `AwAUI.Arc.Primitives` 后较优化前 16,185,344 B 减少 2,070,016 B / −12.8%） |
 
 ---
 
@@ -464,10 +473,10 @@ open bin/osx-arm64/Awam.app
 | 桌面实测（v0.3 时同一台机器，Awam NativeAOT `Awam.exe`；体积/截图已更新到 v0.8.0） | 结果 |
 | --- | --- |
 | 首次出现窗口句柄时间（3 次，`--demo`） | **中位数 436 ms**（首次冷启动 653 ms；JIT Release 同机中位数 1185 ms） |
-| AOT 可执行文件（当前 v0.8.0） | `artifacts/publish-aot/Awam.exe`，**约 15.4 MiB**（16,185,344 字节） |
+| AOT 可执行文件（当前 v0.8.0） | `artifacts/publish-aot/Awam.exe`，**约 13.5 MiB**（14,115,328 字节） |
 | 稳态 CPU（演示数据源，5 秒窗口） | **约 1.2% 单核**（62 ms CPU 时间 / 5 秒）；工作集 95.9→100.2 MB |
 | 稳态 CPU（实时数据源，5 秒窗口） | **约 3.1% 单核**（156 ms CPU 时间 / 5 秒）；工作集 123.1→125.4 MB |
-| 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1260×700 逻辑窗口）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |
+| 真实桌面截图（当前 v0.8.0） | `desktop-demo.png`、`desktop-live.png`（1280×840 逻辑窗口，1600×1050 物理 @125%）、`desktop-tray-card.png`（托盘悬停卡片真实窗口）、`desktop-table-scroll.png`（窄窗口横向滚动条） |
 
 > 上一版（v0.1.0）桌面稳态是用 Debug 构建、不同窗口尺寸测得的（演示约 6.2% 单核 / 实时约 22.2% 单核），与最终 AOT 数据不是严格同条件对照，因此仅作趋势参考；严格的性能前后对照以上表“同一探针 Release 前后”的数字为准。
 
@@ -484,7 +493,7 @@ open bin/osx-arm64/Awam.app
 | 演示历史预载（24 小时按 5 秒 + 64 秒按 1 秒 = 17,331 点） | 约 130 ms，缓冲约 1.55 MiB |
 | 原生采样探针（真实 542 进程） | 约 9.4–15.1 ms/帧；PDH 约 3.0–3.7 ms |
 | 服务 / 启动项 / 连接枚举 | 321 个服务约 121 ms；13 个启动项约 1.2 ms；610 个连接约 11 ms |
-| 自动化测试 | **93 / 93 通过**（Debug 与 Release 均通过；包含页面/弹窗渲染 Smoke、真实指针/键盘/右键/表头拖拽/调宽/提交内存排序/横向滚动容器/更新弹窗/顶部语言按钮与关闭行为/托盘悬停交互测试、`UpdatesTests` 4 项、`TrayAndInstanceTests` 5 项与 `LocalizationTests` 2 项）；Release 构建 **0 警告 0 错误** |
+| 自动化测试 | **97 / 97 通过**（Debug 与 Release 均通过；包含页面/弹窗渲染 Smoke、真实指针/键盘/右键/表头拖拽/调宽/提交内存排序/横向滚动容器/更新弹窗/顶部语言按钮与关闭行为/托盘悬停交互测试、`UpdatesTests` 4 项、`TrayAndInstanceTests` 5 项与 `LocalizationTests` 2 项）；Release 构建 **0 警告 0 错误** |
 
 ---
 
@@ -532,7 +541,7 @@ dotnet run --project src\Awam.App -c Release -- --no-history
 
 > 实时模式下，默认每 15 个真实样本批量写入 `%LocalAppData%\Awam\history\history-yyyyMMdd.bin`（UTC 日分片，保留 30 天）；`--demo` 的合成历史永不写入磁盘。
 
-已发布的 NativeAOT 可执行文件位于 `artifacts\publish-aot\Awam.exe`（约 15.4 MiB，可独立运行，无需预装 .NET 运行时）：
+已发布的 NativeAOT 可执行文件位于 `artifacts\publish-aot\Awam.exe`（约 13.5 MiB，可独立运行，无需预装 .NET 运行时）：
 
 ```powershell
 .\artifacts\publish-aot\Awam.exe --demo
@@ -688,7 +697,7 @@ AwamApp 根组件（只订阅 页面/主题/弹窗/通知 等结构状态；根�
 - `AwAUI.Headless` + `SoftwareRenderBackend` + `ManualUIClock` 的确定性渲染非常适合 CI 截图回归；本次 24 张页面/弹窗/托盘卡片截图（含 zh/en/ko、更新中心与托盘悬停卡片）、渲染 Smoke 与 15 个真实指针/键盘/右键/表头拖拽/调宽/提交内存/横向滚动/顶部语言/关闭行为/托盘悬停交互用例以及 HeadlessTrayIcon/TrayIconRenderer/TrayCardView 用例均基于它。
 - `WindowDecorations.None` + `IWindowChrome`（`BeginDragMove` / `Minimize` / `ToggleMaximize`）与 `BeginDragResize` 可实现可用的无边框自绘窗口；`AwAUI.Icons.Lucide` 0.2.16 的 `Icon` / `Svg` 渲染路径正常，`Portal` 弹出层需自行复制 CSS 变量作用域（本项目用 `.app-scope`）。额外创建的非激活置顶托盘卡片 `Window` 也可共享同一 AwAUI 渲染与 Store 状态。
 - `AwAUI.Platform.TrayIconProvider`（Win32 后端 `Shell_NotifyIconW`）与 `NativeMenu` 在 0.2.16 可用：支持动态 `Bitmap` 图标、tooltip、左键/双击事件及右键原生菜单；限制是只有原生菜单，没有 hover 事件或 hover card/quick panel API，托盘身份也未暴露 GUID。v0.8 因此在 Windows 上补充了自研 `WindowsTraySurface`（`Shell_NotifyIconW` + `NOTIFYICON_VERSION_4`）来接收 `NIN_POPUPOPEN/NIN_POPUPCLOSE` 并弹出非激活卡片窗口，同时保留无头测试用的 AwAUI 适配层。
-- NativeAOT 发布链路可用：`Awam.exe` 约 15.4 MiB，窗口句柄出现中位数约 0.45 s，稳态 CPU 明显低于 JIT/Debug 版本；改用显式四个 AwAUI 包 + WinHTTP/MiniJson 后控制住了增长，v0.8.0 含全量图标 worker、托盘悬停卡片、提交内存列与横向滚动仍为 15.4 MiB。.NET 11 评估（`artifacts/bench-net11-eval.txt`）显示受管微基准有约 15–25% 提升，但真实采样由原生 Win32 调用主导无明显端到端收益，故继续 `net10.0-windows`。
+- NativeAOT 发布链路可用：`Awam.exe` 约 13.5 MiB，窗口句柄出现中位数约 0.45 s，稳态 CPU 明显低于 JIT/Debug 版本；改用显式四个 AwAUI 包 + WinHTTP/MiniJson 后控制住了增长，v0.8.0 含全量图标 worker、托盘悬停卡片、提交内存列与横向滚动仍为 13.5 MiB。.NET 11 评估（`artifacts/bench-net11-eval.txt`）显示受管微基准有约 15–25% 提升，但真实采样由原生 Win32 调用主导无明显端到端收益，故继续 `net10.0-windows`。
 
 **注意点 / 文档缺口**
 

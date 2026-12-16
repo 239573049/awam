@@ -111,6 +111,14 @@ public sealed partial class TrayCardView : Component
     static readonly AwAUI.Color s_gpuDark = AwAUI.Color.Parse("#f472b6");
     static readonly AwAUI.Color s_netLight = AwAUI.Color.Parse("#0e9f76");
     static readonly AwAUI.Color s_netDark = AwAUI.Color.Parse("#34d399");
+    ChartMotionTicker? _ticker;
+
+    protected override void OnUnmount()
+    {
+        _ticker?.Dispose();
+        _ticker = null;
+        base.OnUnmount();
+    }
 
     protected override Node Build()
     {
@@ -122,6 +130,10 @@ public sealed partial class TrayCardView : Component
         bool empty = s.IsEmpty;
         var frame = store.History.Query(TimeSpan.FromSeconds(60), 44);
         bool gpuAvailable = !empty && s.GpuAvailable;
+        var ticker = _ticker ??= new ChartMotionTicker(() => store.TrayCardVisible.Peek());
+        ticker.Active = !paused && !empty;
+        ticker.Begin(Root);
+        var scroll = new ChartScroll(frame.EndMs, 60_000, store.IntervalMs.Peek(), !paused && !empty);
 
         string cpuValue = empty ? "—" : Formatting.PercentWhole(s.CpuPercent).TrimEnd('%');
         string cpuUnit = empty ? "" : "%";
@@ -164,16 +176,16 @@ public sealed partial class TrayCardView : Component
             [
                 Tile(Loc.T("CPU"), cpuValue, cpuUnit,
                     empty ? "—" : Loc.F("{0} 个逻辑处理器", store.Hardware.LogicalCores),
-                    "cpu", light ? s_cpuLight : s_cpuDark, frame.Cpu, 100f, empty),
+                    "cpu", light ? s_cpuLight : s_cpuDark, frame.Cpu, 100f, empty, ticker, scroll),
                 Tile(Loc.T("内存"), memValue, memUnit,
                     empty ? "—" : Loc.F("{0} / {1}", Formatting.Bytes(s.MemoryUsedBytes), Formatting.Bytes(s.MemoryTotalBytes)),
-                    "mem", light ? s_memLight : s_memDark, frame.Memory, 100f, empty),
+                    "mem", light ? s_memLight : s_memDark, frame.Memory, 100f, empty, ticker, scroll),
                 Tile("GPU", gpuValue, gpuUnit,
                     empty ? "—" : s.GpuAvailable ? Loc.F("专用显存 {0}", Formatting.Bytes(s.GpuDedicatedBytes)) : Loc.T("不可用"),
-                    "gpu", light ? s_gpuLight : s_gpuDark, s.GpuAvailable ? frame.Gpu : [], 100f, empty || !s.GpuAvailable),
+                    "gpu", light ? s_gpuLight : s_gpuDark, s.GpuAvailable ? frame.Gpu : [], 100f, empty || !s.GpuAvailable, ticker, scroll),
                 Tile(Loc.T("网络"), netValue, netUnit,
                     empty ? "—" : Loc.F("↓ {0} · ↑ {1}", netRecv, netSend),
-                    "net", light ? s_netLight : s_netDark, frame.Net, netMax, empty),
+                    "net", light ? s_netLight : s_netDark, frame.Net, netMax, empty, ticker, scroll),
             ],
         };
 
@@ -194,12 +206,13 @@ public sealed partial class TrayCardView : Component
         };
     }
 
-    static Div Tile(string label, string value, string unit, string sub, string colorClass, AwAUI.Color color, float[] series, float yMax, bool empty)
+    static Div Tile(string label, string value, string unit, string sub, string colorClass, AwAUI.Color color, float[] series, float yMax, bool empty, ChartMotionTicker ticker, ChartScroll scroll)
     {
         var spark = new DrawingSurface
         {
             Class = (ClassValue)"tray-tile-spark",
-            Draw = ctx => ChartRenderer.DrawWidgetSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, yMax),
+            Ref = ticker.Track(),
+            Draw = ctx => ChartRenderer.DrawWidgetSparkline(ctx.DrawingContext, ctx.ContentBox, empty ? [] : series, color, yMax, scroll.Fraction()),
         };
         NodeList valueChildren = [new Text(value) { Class = (ClassValue)"tray-tile-value" }];
         if (!string.IsNullOrEmpty(unit)) valueChildren.Add(new Text(unit) { Class = (ClassValue)"tray-tile-unit" });
@@ -327,6 +340,7 @@ public sealed class TrayCardHost : ITrayCardHost
                 Topmost = true,
                 Icon = AppIcon.WindowBitmap,
                 StartupLocation = WindowStartupLocation.Manual,
+                TextAntialiasing = TextAntialiasingMode.Grayscale,
             });
             window.Content = new TrayCardWindowRoot(_store);
             _window = window;

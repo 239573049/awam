@@ -232,6 +232,9 @@ public sealed class AwamStore : IDisposable
     /// <summary>Assigned by the desktop application after the main Window is created; null in headless single-view sessions.</summary>
     public Window? HostWindow { get; set; }
 
+    /// <summary>Curve animation pauses while hidden to the tray or minimized, avoiding background repaint work.</summary>
+    public bool IsWindowVisibleForAnimation => HostWindow is not { } window || (window.IsVisible && window.WindowState != WindowState.Minimized);
+
     public MonitorEngine Engine { get; private set; }
     public HardwareInfo Hardware { get; private set; }
     public HistoryStore History => Engine.History;
@@ -263,6 +266,37 @@ public sealed class AwamStore : IDisposable
     public const string AppVersion = "0.8.0";
     public State<bool> IsMaximized { get; } = new(false);
     public State<ProcessTableLayout> TableLayout { get; } = new(ProcessTableLayout.Default);
+    readonly Dictionary<string, DataTableLayoutState> _dataTables = new(StringComparer.Ordinal);
+    DataTableLayoutState? _activeDataTable;
+
+    public DataTableLayoutState GetDataTable(string key, Func<DataTableLayout> defaults)
+    {
+        if (!_dataTables.TryGetValue(key, out var state))
+        {
+            state = new DataTableLayoutState(key, defaults());
+            _dataTables[key] = state;
+        }
+        return state;
+    }
+
+    public DataTableLayoutState? FindDataTable(string key) => _dataTables.TryGetValue(key, out var state) ? state : null;
+
+    public void BeginDataTableInteraction(DataTableLayoutState state) => _activeDataTable = state;
+
+    public void UpdateDataTableDrag(double x)
+    {
+        if (_activeDataTable is not { } state) return;
+        state.UpdateHeaderDrag(x);
+        state.UpdateColumnResize(x);
+    }
+
+    public void EndDataTableInteractions()
+    {
+        if (_activeDataTable is not { } state) return;
+        state.EndHeaderDrag();
+        state.EndColumnResize();
+        _activeDataTable = null;
+    }
     public State<UpdateRelease?> AvailableUpdate { get; } = new((UpdateRelease?)null);
     public State<bool> UpdateDialogOpen { get; } = new(false);
     public State<bool> UpdateChecking { get; } = new(false);
@@ -837,6 +871,7 @@ public sealed class AwamStore : IDisposable
         SelectedPid.Value = 0;
         ContextMenu.Value = null;
         TableLayout.Value = ProcessTableLayout.Default;
+        foreach (var table in _dataTables.Values) table.Reset();
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
         _tray?.RefreshState(Paused.Peek());
         Notify(Loc.T("已恢复默认界面偏好：简体中文、浅色主题、1 秒采样、按应用分组、名称升序。"), NoticeKind.Success);

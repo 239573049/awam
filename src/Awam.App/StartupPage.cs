@@ -81,63 +81,47 @@ public sealed partial class StartupPage : Component
         }
         else
         {
-            var scroll = new Div { Class = (ClassValue)"list-scroll" };
-            foreach (var item in items)
+            var columns = new DataTableColumn[]
             {
-                var entry = item;
-                scroll.Children.Add(new Div
+                new("name", Loc.T("名称"), 180, 110, 620),
+                new("command", Loc.T("命令"), 300, 200, 1200, Flexible: true),
+                new("location", Loc.T("位置"), 156, 100, 500),
+                new("state", Loc.T("状态"), 88, 68, 200),
+                new("actions", Loc.T("操作"), 170, 150, 320, AlignRight: true),
+            };
+            var tableState = store.GetDataTable("startup", () => DataTableLayout.Create(columns));
+            var rows = new List<DataTableRow>(items.Length);
+            foreach (var entry in items)
+            {
+                var cells = new Dictionary<string, Node?>
                 {
-                    Key = $"{entry.Hive}-{entry.View}-{entry.Name}",
-                    Class = (ClassValue)"list-row",
-                    Children =
-                    [
-                        new Text(entry.Name) { Class = (ClassValue)"col-name strong-text" },
-                        new Text(entry.Command) { Class = (ClassValue)"col-wide mono" },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-mid",
-                            Children =
-                            [
-                                new Text(entry.Location) { Class = (ClassValue)"card-sub" },
-                            ],
-                        },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-narrow",
-                            Children =
-                            [
-                                new Text(OperatingSystem.IsMacOS() ? "—" : entry.Enabled ? Loc.T("已启用") : Loc.T("已禁用")) { Class = (ClassValue)("state-pill " + (entry.Enabled ? "ok" : "off")) },
-                            ],
-                        },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-actions",
-                            Style = "width: 170px;",
-                            Children = OperatingSystem.IsMacOS() ? [new Text(Loc.T("只读")) { Class = (ClassValue)"card-sub" }] :
-                            [
-                                Ui.Button("startup-toggle-" + entry.Name, entry.Enabled ? Loc.T("禁用") : Loc.T("启用"), _ => Toggle(entry, !entry.Enabled), "btn sm"),
-                                Ui.Button("startup-delete-" + entry.Name, Loc.T("删除"), _ => RequestDelete(entry), "btn sm danger"),
-                            ],
-                        },
-                    ],
-                });
+                    ["name"] = new Div { Class = (ClassValue)"tcell strong", Children = [new Text(entry.Name)] },
+                    ["command"] = new Div { Class = (ClassValue)"tcell mono", Children = [new Text(entry.Command)] },
+                    ["location"] = new Div { Class = (ClassValue)"tcell sub", Children = [new Text(entry.Location)] },
+                    ["state"] = new Div
+                    {
+                        Class = (ClassValue)"tcell vcenter",
+                        Children =
+                        [
+                            new Text(OperatingSystem.IsMacOS() ? "—" : entry.Enabled ? Loc.T("已启用") : Loc.T("已禁用"))
+                            {
+                                Class = (ClassValue)("state-pill " + (entry.Enabled ? "ok" : "off")),
+                            },
+                        ],
+                    },
+                    ["actions"] = new Div
+                    {
+                        Class = (ClassValue)"tcell actions",
+                        Children = OperatingSystem.IsMacOS() ? [new Text(Loc.T("只读")) { Class = (ClassValue)"card-sub" }] :
+                        [
+                            Ui.Button("startup-toggle-" + entry.Name, entry.Enabled ? Loc.T("禁用") : Loc.T("启用"), _ => Toggle(entry, !entry.Enabled), "btn sm"),
+                            Ui.Button("startup-delete-" + entry.Name, Loc.T("删除"), _ => RequestDelete(entry), "btn sm danger"),
+                        ],
+                    },
+                };
+                rows.Add(new DataTableRow($"{entry.Hive}-{entry.View}-{entry.Name}", cells));
             }
-            body = new Fragment(
-            [
-                new Div
-                {
-                    Class = (ClassValue)"list-head",
-                    Children =
-                    [
-                        new Text(Loc.T("名称")) { Class = (ClassValue)"col-name" },
-                        new Text(Loc.T("命令")) { Class = (ClassValue)"col-wide" },
-                        new Text(Loc.T("位置")) { Class = (ClassValue)"col-mid" },
-                        new Text(Loc.T("状态")) { Class = (ClassValue)"col-narrow" },
-                        new Text(Loc.T("操作")) { Class = (ClassValue)"col-actions", Style = "width: 170px;" },
-                    ],
-                },
-                scroll,
-            ]);
+            body = DataTableWidget.Build(store, tableState, columns, rows);
         }
 
         return new Div

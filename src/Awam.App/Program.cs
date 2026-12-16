@@ -71,16 +71,18 @@ public sealed class AwamDesktopApplication : Application
             case DesktopApplicationLifetime desktop:
                 // Manual without Position lets AwAUI center the window on the monitor using its actual DPI-aware
                 // working area (its CenterScreen path double-applies DPI scaling and can go off-screen at 125%).
-                // 1260x700 logical also fits a 1366x768 work area while remaining comfortable at 125%/150%.
+                // Taller default workspace (1280x840 logical): shows the overview strip and more process rows,
+                // while remaining comfortable on 1440p/1080p displays at 125%/150% scaling.
                 var window = new Window(new WindowOptions
                 {
                     Title = Loc.T("Awam · Awa Task Manager — Argus 复刻验证（AwAUI）"),
-                    Size = new Size(1260, 700),
+                    Size = new Size(1280, 840),
                     MinWidth = 920,
-                    MinHeight = 600,
+                    MinHeight = 640,
                     Icon = AppIcon.WindowBitmap,
                     Decorations = WindowDecorations.None,
                     StartupLocation = WindowStartupLocation.Manual,
+                    TextAntialiasing = TextAntialiasingMode.Grayscale,
                 });
                 _store.HostWindow = window;
                 _cardHost = new TrayCardHost(_store);

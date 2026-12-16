@@ -58,9 +58,9 @@ public sealed partial class AboutPage : Component
                 InfoCard(Loc.T("性能设计"), [
                     Loc.T("• 原生优先：NtQuerySystemInformation 读取进程、每核 CPU、专用工作集偏移 8、完整工作集偏移 144、私有提交偏移 200；PDH 读取磁盘、网络与 GPU；GetExtendedTcpTable 读取连接；SCM 与 Restart Manager 直接调用系统 API。"),
                     Loc.T("• 复用缓冲区与上一采样映射，不逐进程调用 WMI、不启动 sc.exe 或 netstat.exe；稳定进程的名称字符串与元数据对象直接复用。"),
-                    Loc.T("• 体积与依赖：显式引用 AwAUI 0.2.19 UI/Themes/Desktop/Icons 与 Arc 0.1.9；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json，NativeAOT 单文件约 15.4 MiB。"),
+                    Loc.T("• 体积与依赖：显式引用 AwAUI 0.2.19 UI/Themes/Desktop/Icons 与 AwA.Arc Primitives 0.1.9；更新中心使用 WinHTTP 与内置轻量 JSON 解析器，避免引入 HttpClient/System.Text.Json；NativeAOT 启用 SizeOptimized 后单文件约 13.5 MiB。"),
                     Loc.T("• PDH 将高频核心计数器与 GPU 通配查询拆分，GPU 查询降频到每 4 个采样点一次；可见窗口枚举每 2 个采样点刷新一次；实例名直接从原生 UTF-16 缓冲区解析，不分配字符串，并按 PID 聚合出逐进程 GPU。"),
-                    Loc.T("• 历史样本为 28 字节值类型，按 4096 点分块惰性分配；查询用二分定位窗口、单遍平均降采样。"),
+                    Loc.T("• 历史样本按 22 字节紧凑格式（Int64 时间戳 + 3 个百分比 ushort + 4 个 Half 速率）存入按需分配的 4096 点分块，30 天 1 Hz 满容量约 57 MB；查询在输出数组上原地累加并使用池化计数数组，半价分配。"),
                     Loc.T("• 曲线由 DrawingSurface 直接录制 DrawingContext；悬停只触发 InvalidatePaint，不修改 State、不重建组件树。"),
                     Loc.T("• 根组件仅订阅页面、主题与弹窗等结构状态；1 Hz 采样不会重建 Shell。"),
                 ]),

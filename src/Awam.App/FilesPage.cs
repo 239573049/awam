@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using Awam.Core;
@@ -79,45 +80,33 @@ public sealed partial class FilesPage : Component
         }
         else
         {
-            var scroll = new Div { Class = (ClassValue)"list-scroll" };
-            foreach (var holder in result.Holders)
+            var columns = new DataTableColumn[]
             {
-                var h = holder;
-                scroll.Children.Add(new Div
+                new("name", Loc.T("进程名称"), 190, 120, 620, Flexible: true),
+                new("image", Loc.T("映像"), 190, 110, 620),
+                new("pid", "PID", 64, 48, 160, AlignRight: true),
+                new("path", Loc.T("应用程序路径"), 320, 180, 1200),
+                new("actions", Loc.T("操作"), 104, 92, 240, AlignRight: true),
+            };
+            var tableState = store.GetDataTable("files", () => DataTableLayout.Create(columns));
+            var rows = new List<DataTableRow>(result.Holders.Length);
+            foreach (var h in result.Holders)
+            {
+                var cells = new Dictionary<string, Node?>
                 {
-                    Key = "holder:" + h.Pid.ToString(CultureInfo.InvariantCulture),
-                    Class = (ClassValue)"list-row",
-                    Children =
-                    [
-                        new Text(h.FriendlyName) { Class = (ClassValue)"col-name strong-text" },
-                        new Text(h.ImageName) { Class = (ClassValue)"col-mid mono" },
-                        new Text(h.Pid.ToString(CultureInfo.InvariantCulture)) { Class = (ClassValue)"col-narrow mono" },
-                        new Text(string.IsNullOrEmpty(h.ApplicationPath) ? Loc.T("无法读取路径") : h.ApplicationPath) { Class = (ClassValue)"col-wide mono" },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-actions",
-                            Style = "width: 96px;",
-                            Children = [Ui.Button("holder-kill-" + h.Pid.ToString(CultureInfo.InvariantCulture), Loc.T("结束任务"), _ => RequestKillHolder(h), "btn sm danger")],
-                        },
-                    ],
-                });
+                    ["name"] = new Div { Class = (ClassValue)"tcell strong", Children = [new Text(h.FriendlyName)] },
+                    ["image"] = new Div { Class = (ClassValue)"tcell mono", Children = [new Text(h.ImageName)] },
+                    ["pid"] = new Div { Class = (ClassValue)"tcell num mono", Children = [new Text(h.Pid.ToString(CultureInfo.InvariantCulture))] },
+                    ["path"] = new Div { Class = (ClassValue)"tcell mono", Children = [new Text(string.IsNullOrEmpty(h.ApplicationPath) ? Loc.T("无法读取路径") : h.ApplicationPath)] },
+                    ["actions"] = new Div
+                    {
+                        Class = (ClassValue)"tcell actions",
+                        Children = [Ui.Button("holder-kill-" + h.Pid.ToString(CultureInfo.InvariantCulture), Loc.T("结束任务"), _ => RequestKillHolder(h), "btn sm danger")],
+                    },
+                };
+                rows.Add(new DataTableRow("holder:" + h.Pid.ToString(CultureInfo.InvariantCulture), cells));
             }
-            body = new Fragment(
-            [
-                new Div
-                {
-                    Class = (ClassValue)"list-head",
-                    Children =
-                    [
-                        new Text(Loc.T("进程名称")) { Class = (ClassValue)"col-name" },
-                        new Text(Loc.T("映像")) { Class = (ClassValue)"col-mid" },
-                        new Text("PID") { Class = (ClassValue)"col-narrow" },
-                        new Text(Loc.T("应用程序路径")) { Class = (ClassValue)"col-wide" },
-                        new Text(Loc.T("操作")) { Class = (ClassValue)"col-actions", Style = "width: 96px;" },
-                    ],
-                },
-                scroll,
-            ]);
+            body = DataTableWidget.Build(store, tableState, columns, rows);
         }
 
         return new Div

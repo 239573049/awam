@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -89,9 +90,13 @@ public static class ProcessIcons
 
     readonly record struct IconRequest(int Pid, long CreateTime);
 
+    const int MaxPathEntries = 8192;
+    const int MaxImageEntries = 384;
     static readonly ConcurrentDictionary<(int Pid, long CreateTime), string> s_paths = new();
     static readonly ConcurrentDictionary<string, ImageSource?> s_images = new(StringComparer.OrdinalIgnoreCase);
     static readonly ConcurrentDictionary<(int Pid, long CreateTime), byte> s_pending = new();
+    static readonly ConcurrentQueue<(int Pid, long CreateTime)> s_pathOrder = new();
+    static readonly ConcurrentQueue<string> s_imageOrder = new();
     static readonly ConcurrentQueue<IconRequest> s_queue = new();
     static readonly SemaphoreSlim s_signal = new(0);
     static Action? s_onResolved;
@@ -150,8 +155,6 @@ public static class ProcessIcons
     {
         if (s_paths.ContainsKey(key)) return;
         if (!s_pending.TryAdd(key, 0)) return;
-        // Keep the cache bounded during long sessions with heavy process churn.
-        if (s_paths.Count > 4096) s_paths.Clear();
         s_queue.Enqueue(new IconRequest(key.Pid, key.CreateTime));
         if (Interlocked.CompareExchange(ref s_workerStarted, 1, 0) == 0)
         {
@@ -184,14 +187,26 @@ public static class ProcessIcons
                     {
                         image = ExtractImage(path);
                         s_images[path] = image;
+                        s_imageOrder.Enqueue(path);
+                        while (s_images.Count > MaxImageEntries && s_imageOrder.TryDequeue(out string? oldPath))
+                        {
+                            if (!string.Equals(oldPath, path, StringComparison.OrdinalIgnoreCase))
+                                s_images.TryRemove(oldPath, out _);
+                        }
                     }
                     if (string.IsNullOrEmpty(path)) image = null;
                     s_paths[key] = path;
+                    s_pathOrder.Enqueue(key);
+                    while (s_paths.Count > MaxPathEntries && s_pathOrder.TryDequeue(out var oldKey))
+                    {
+                        if (oldKey != key) s_paths.TryRemove(oldKey, out _);
+                    }
                     if (image is not null) notify = true;
                 }
                 catch
                 {
                     s_paths[key] = string.Empty;
+                    s_pathOrder.Enqueue(key);
                 }
                 finally
                 {

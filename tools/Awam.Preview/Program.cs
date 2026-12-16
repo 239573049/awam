@@ -45,7 +45,7 @@ public static class Program
                 "v0.8.0", "Awam v0.8.0",
                 "- Added commit memory column with 10-column sorting, drag reorder and predictable edge resizing\n- Process table now scrolls horizontally when columns exceed the viewport\n- Close button behavior: minimize to tray (default) or exit directly\n- Tray hover performance card, live CPU icon, tooltip and right-click menu\n- Main-header language switch for Chinese / English / Korean",
                 "https://github.com/mrsealhh/awam/releases/tag/v0.8.0", "2026-12-16T00:00:00Z",
-                "https://github.com/mrsealhh/awam/releases/download/v0.8.0/Awam.exe", "Awam.exe", 16185344);
+                "https://github.com/mrsealhh/awam/releases/download/v0.8.0/Awam.exe", "Awam.exe", 14115328);
             store.OpenUpdateDialog();
         }
         store.Page.Value = page;

@@ -119,60 +119,49 @@ public sealed partial class ServicesPage : Component
         }
         else
         {
-            var scroll = new Div { Class = (ClassValue)"list-scroll" };
-            foreach (var s in filtered)
+            var columns = new DataTableColumn[]
             {
-                var svc = s;
-                scroll.Children.Add(new Div
+                new("name", Loc.T("服务名称"), 190, 120, 620, Flexible: true),
+                new("display", Loc.T("显示名称"), 240, 130, 900),
+                new("state", Loc.T("状态"), 88, 68, 200),
+                new("start", Loc.T("启动类型"), 104, 76, 240),
+                new("pid", "PID", 64, 48, 160, AlignRight: true),
+                new("actions", Loc.T("操作"), 150, 128, 320, AlignRight: true),
+            };
+            var tableState = store.GetDataTable("services", () => DataTableLayout.Create(columns));
+            var rows = new List<DataTableRow>(filtered.Count);
+            foreach (var svc in filtered)
+            {
+                var cells = new Dictionary<string, Node?>
                 {
-                    Key = svc.Name,
-                    Class = (ClassValue)"list-row",
-                    Children =
-                    [
-                        new Text(svc.Name) { Class = (ClassValue)"col-name strong-text" },
-                        new Text(svc.DisplayName) { Class = (ClassValue)"col-wide" },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-narrow",
-                            Children =
-                            [
-                                new Text(svc.StateLabel)
-                                {
-                                    Class = (ClassValue)("state-pill " + (svc.IsRunning ? "ok" : svc.State == ServiceState.Stopped ? "off" : "warn")),
-                                },
-                            ],
-                        },
-                        new Text(svc.StartTypeLabel) { Class = (ClassValue)"col-narrow" },
-                        new Text(svc.ProcessId > 0 ? svc.ProcessId.ToString(CultureInfo.InvariantCulture) : "—") { Class = (ClassValue)"col-narrow mono" },
-                        new Div
-                        {
-                            Class = (ClassValue)"col-actions",
-                            Children = OperatingSystem.IsMacOS() ? [new Text(Loc.T("只读")) { Class = (ClassValue)"card-sub" }] :
-                            [
-                                Ui.Button("svc-start-" + svc.Name, Loc.T("启动"), _ => RequestAction(svc, true), "btn sm", disabled: !svc.CanStart),
-                                Ui.Button("svc-stop-" + svc.Name, Loc.T("停止"), _ => RequestAction(svc, false), "btn sm danger", disabled: !svc.CanStop),
-                            ],
-                        },
-                    ],
-                });
+                    ["name"] = new Div { Class = (ClassValue)"tcell strong", Children = [new Text(svc.Name)] },
+                    ["display"] = new Div { Class = (ClassValue)"tcell", Children = [new Text(svc.DisplayName)] },
+                    ["state"] = new Div
+                    {
+                        Class = (ClassValue)"tcell vcenter",
+                        Children =
+                        [
+                            new Text(svc.StateLabel)
+                            {
+                                Class = (ClassValue)("state-pill " + (svc.IsRunning ? "ok" : svc.State == ServiceState.Stopped ? "off" : "warn")),
+                            },
+                        ],
+                    },
+                    ["start"] = new Div { Class = (ClassValue)"tcell", Children = [new Text(svc.StartTypeLabel)] },
+                    ["pid"] = new Div { Class = (ClassValue)"tcell num mono", Children = [new Text(svc.ProcessId > 0 ? svc.ProcessId.ToString(CultureInfo.InvariantCulture) : "—")] },
+                    ["actions"] = new Div
+                    {
+                        Class = (ClassValue)"tcell actions",
+                        Children = OperatingSystem.IsMacOS() ? [new Text(Loc.T("只读")) { Class = (ClassValue)"card-sub" }] :
+                        [
+                            Ui.Button("svc-start-" + svc.Name, Loc.T("启动"), _ => RequestAction(svc, true), "btn sm", disabled: !svc.CanStart),
+                            Ui.Button("svc-stop-" + svc.Name, Loc.T("停止"), _ => RequestAction(svc, false), "btn sm danger", disabled: !svc.CanStop),
+                        ],
+                    },
+                };
+                rows.Add(new DataTableRow(svc.Name, cells));
             }
-            body = new Fragment(
-            [
-                new Div
-                {
-                    Class = (ClassValue)"list-head",
-                    Children =
-                    [
-                        new Text(Loc.T("服务名称")) { Class = (ClassValue)"col-name" },
-                        new Text(Loc.T("显示名称")) { Class = (ClassValue)"col-wide" },
-                        new Text(Loc.T("状态")) { Class = (ClassValue)"col-narrow" },
-                        new Text(Loc.T("启动类型")) { Class = (ClassValue)"col-narrow" },
-                        new Text("PID") { Class = (ClassValue)"col-narrow" },
-                        new Text(Loc.T("操作")) { Class = (ClassValue)"col-actions" },
-                    ],
-                },
-                scroll,
-            ]);
+            body = DataTableWidget.Build(store, tableState, columns, rows);
         }
 
         return new Div

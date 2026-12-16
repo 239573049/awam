@@ -5,10 +5,10 @@ public static class AppStyles
 {
     public const string Css = """
         @keyframes awam-enter {
-            from { opacity: 0; transform: translateY(4px); }
-            to { opacity: 1; transform: translateY(0px); }
+            from { opacity: 0; }
+            to { opacity: 1; }
         }
-        .page-enter { animation: awam-enter 155ms ease-out; }
+        .page-enter { animation: awam-enter 140ms ease-out; }
         .motion .nav-item, .motion .chip, .motion .icon-btn, .motion .stat-card {
             transition: background-color 125ms ease-out, color 125ms ease-out, border-color 125ms ease-out;
         }
@@ -608,5 +608,22 @@ public static class AppStyles
         .file-hero { flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; padding: 13px 14px; border-bottom: 1px solid var(--border-soft); }
         .file-row { display: flex; align-items: center; gap: 7px; }
         .file-tip { color: var(--muted); font-size: 10.5px; line-height: 16px; white-space: normal; }
+
+        /* Secondary pages use the same grid table as the process page, with draggable headers and resizable columns. */
+        .list-table-viewport { flex: 1; min-height: 0; }
+        .list-thead { height: 32px; border-top-left-radius: 0; border-top-right-radius: 0; }
+        .list-thead .th-wrap { height: 32px; }
+        .list-thead .th-wrap .th { height: 32px; }
+        .list-thead .th-resizer { height: 32px; }
+        .list-thead .th.left { justify-content: flex-start; }
+        .list-thead .th.num { justify-content: flex-end; }
+        .list-trow { height: 38px; font-size: 11.5px; color: var(--text-2); border-bottom: 1px solid var(--border-soft); }
+        .tcell.vcenter { display: flex; align-items: center; }
+        .tcell.actions { display: flex; align-items: center; justify-content: flex-end; gap: 5px; overflow: visible; padding: 0 5px; }
+        .tcell.strong { color: var(--text); font-weight: 600; }
+        .tcell.sub { color: var(--muted); font-size: 10.5px; }
+        .conn-process { min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
+        .conn-process .pfriendly { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .conn-process .pexename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         """;
 }

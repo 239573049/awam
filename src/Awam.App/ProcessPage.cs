@@ -288,26 +288,26 @@ public sealed partial class ProcessPage : Component
             };
         }
 
-        var cells = new Dictionary<ProcessSortColumn, Node>(10);
+        var cells = new Node?[10];
         string rowClass;
         ProcessRow currentRow = row;
 
         if (row.IsGroup)
         {
-            cells[ProcessSortColumn.Name] = new Div
+            cells[(int)ProcessSortColumn.Name] = new Div
             {
                 Class = (AwAUI.UI.ClassValue)"tcell name",
                 Children = BuildGroupNameChildren(row),
             };
-            cells[ProcessSortColumn.Pid] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
-            cells[ProcessSortColumn.Cpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Percent(row.CpuPercent))] };
-            cells[ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(row.MemoryPercent), true, macLive);
-            cells[ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(row.CommitBytes));
-            cells[ProcessSortColumn.DiskRead] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskRead))] };
-            cells[ProcessSortColumn.DiskWrite] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskWrite))] };
-            cells[ProcessSortColumn.Gpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(macLive ? "—" : Formatting.Percent(row.GpuPercent))] };
-            cells[ProcessSortColumn.Threads] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
-            cells[ProcessSortColumn.Priority] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
+            cells[(int)ProcessSortColumn.Pid] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
+            cells[(int)ProcessSortColumn.Cpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Percent(row.CpuPercent))] };
+            cells[(int)ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(row.MemoryPercent), true, macLive);
+            cells[(int)ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(row.CommitBytes));
+            cells[(int)ProcessSortColumn.DiskRead] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskRead))] };
+            cells[(int)ProcessSortColumn.DiskWrite] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(Formatting.Rate(row.DiskWrite))] };
+            cells[(int)ProcessSortColumn.Gpu] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(macLive ? "—" : Formatting.Percent(row.GpuPercent))] };
+            cells[(int)ProcessSortColumn.Threads] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
+            cells[(int)ProcessSortColumn.Priority] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num" };
             rowClass = "trow group";
         }
         else
@@ -363,42 +363,42 @@ public sealed partial class ProcessPage : Component
             if (row.Leak is { } leak)
                 nameChildren.Add(BuildLeakTag(leak));
 
-            cells[ProcessSortColumn.Name] = new Div
+            cells[(int)ProcessSortColumn.Name] = new Div
             {
                 Class = (AwAUI.UI.ClassValue)"tcell name",
                 Children = new NodeList { chevron, new Div { Class = (AwAUI.UI.ClassValue)"spacer pname-fill", Children = nameChildren } },
             };
-            cells[ProcessSortColumn.Pid] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num mono", Children = [new Text(p.Pid.ToString(CultureInfo.InvariantCulture))] };
-            cells[ProcessSortColumn.Cpu] = new Div
+            cells[(int)ProcessSortColumn.Pid] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num mono", Children = [new Text(p.Pid.ToString(CultureInfo.InvariantCulture))] };
+            cells[(int)ProcessSortColumn.Cpu] = new Div
             {
                 Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.CpuPercent, 16.0)),
                 Children = [new Text(Formatting.Percent(row.CpuPercent))],
             };
-            cells[ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(memPercent), false, macLive);
-            cells[ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(p.CommitBytes));
-            cells[ProcessSortColumn.DiskRead] = new Div
+            cells[(int)ProcessSortColumn.Memory] = MemoryCell(row, "tcell num mono " + Ui.MemoryHeat(memPercent), false, macLive);
+            cells[(int)ProcessSortColumn.Commit] = CommitCell(Formatting.Bytes(p.CommitBytes));
+            cells[(int)ProcessSortColumn.DiskRead] = new Div
             {
                 Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.DiskRead / 1048576.0, 8.0)),
                 Children = [new Text(Formatting.Rate(row.DiskRead))],
             };
-            cells[ProcessSortColumn.DiskWrite] = new Div
+            cells[(int)ProcessSortColumn.DiskWrite] = new Div
             {
                 Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.DiskWrite / 1048576.0, 8.0)),
                 Children = [new Text(Formatting.Rate(row.DiskWrite))],
             };
-            cells[ProcessSortColumn.Gpu] = new Div
+            cells[(int)ProcessSortColumn.Gpu] = new Div
             {
                 Class = (AwAUI.UI.ClassValue)("tcell num mono " + Ui.Heat(row.GpuPercent, 12.0)),
                 Children = [new Text(macLive ? "—" : Formatting.Percent(row.GpuPercent))],
             };
-            cells[ProcessSortColumn.Threads] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num mono", Children = [new Text(row.Threads.ToString(CultureInfo.InvariantCulture))] };
-            cells[ProcessSortColumn.Priority] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(macLive ? "—" : Formatting.Priority(p.PriorityClass))] };
+            cells[(int)ProcessSortColumn.Threads] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num mono", Children = [new Text(row.Threads.ToString(CultureInfo.InvariantCulture))] };
+            cells[(int)ProcessSortColumn.Priority] = new Div { Class = (AwAUI.UI.ClassValue)"tcell num", Children = [new Text(macLive ? "—" : Formatting.Priority(p.PriorityClass))] };
             rowClass = "trow" + (selected ? " is-selected" : "") + (row.IsApplicationRoot ? " app-parent" : "");
         }
 
         var orderedCells = new NodeList();
         foreach (var column in layout.Order)
-            orderedCells.Add(cells.TryGetValue(column, out var cell) ? cell : new Div { Class = (AwAUI.UI.ClassValue)"tcell num" });
+            orderedCells.Add(cells[(int)column] ?? new Div { Class = (AwAUI.UI.ClassValue)"tcell num" });
         var div = new Div
         {
             Key = row.Key,

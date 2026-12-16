@@ -14,7 +14,15 @@ public sealed partial class HistoryPage : Component
     readonly State<int> _windowSeconds = new(3600);
     readonly State<HistoryMetric> _metric = new(HistoryMetric.Cpu);
     readonly State<long> _selectedMs = new(0);
+    ChartMotionTicker? _ticker;
     AwamStore? _store;
+
+    protected override void OnUnmount()
+    {
+        _ticker?.Dispose();
+        _ticker = null;
+        base.OnUnmount();
+    }
 
     static readonly (int Seconds, string Label)[] s_windows =
     [
@@ -49,10 +57,15 @@ public sealed partial class HistoryPage : Component
         var window = TimeSpan.FromSeconds(windowSeconds);
         var frame = store.History.Query(window, Buckets);
         bool hasData = frame.BucketCount > 0 && frame.SamplesInRange > 0 && frame.EndMs > frame.StartMs;
+        var ticker = _ticker ??= new ChartMotionTicker(() => store.IsWindowVisibleForAnimation);
+        ticker.Begin(Root);
         long effectiveSelected = requestedSelected > 0 && hasData && requestedSelected >= frame.StartMs && requestedSelected <= frame.EndMs
             ? requestedSelected
             : frame.EndMs;
         bool isLatest = requestedSelected <= 0 || !hasData || effectiveSelected == frame.EndMs;
+        bool liveScroll = hasData && isLatest && !store.Paused.Peek();
+        ticker.Active = liveScroll;
+        var scroll = new ChartScroll(frame.EndMs, (long)window.TotalMilliseconds, store.IntervalMs.Peek(), liveScroll);
         double durationMs = Math.Max(1, frame.EndMs - frame.StartMs);
         float selectedRatio = hasData ? (float)Math.Clamp((effectiveSelected - frame.StartMs) / durationMs, 0.0, 1.0) : 1f;
 
@@ -130,7 +143,9 @@ public sealed partial class HistoryPage : Component
                     long ts = frame.StartMs + (long)Math.Round(ratio * (frame.EndMs - frame.StartMs));
                     _selectedMs.Value = ts;
                 },
-                className: "chart-main chart-h280");
+                className: "chart-main chart-h280",
+                ticker: ticker,
+                scroll: scroll);
         }
         else
         {

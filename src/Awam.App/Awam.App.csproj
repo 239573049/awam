@@ -17,10 +17,12 @@
     <EventSourceSupport>false</EventSourceSupport>
     <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
     <EnableUnsafeUTF7Encoding>false</EnableUnsafeUTF7Encoding>
+    <!-- Compact NativeAOT profile (no symbols/stack traces, folded identical methods, trimmed metadata) while keeping speed. -->
+    <SizeOptimized Condition="'$(PublishAot)' == 'true'">true</SizeOptimized>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\awam-icon.png" LogicalName="Awam.App.Assets.awam-icon.png" />
-    <PackageReference Include="AwAUI.Arc" />
+    <PackageReference Include="AwAUI.Arc.Primitives" />
     <PackageReference Include="AwAUI.UI" />
     <PackageReference Include="AwAUI.Themes.Fluent" />
     <PackageReference Include="AwAUI.Desktop.Windows" Condition="'$(AwamMacOS)' != 'true'" />
