@@ -69,7 +69,7 @@ public sealed partial class AboutPage : Component
                     Loc.T("• CSS Flex + Grid 足以复刻 Argus 风格的顶部概览卡、可排序表格、右侧详情栏与底部状态栏。"),
                     Loc.T("• DrawingSurface 原生自绘折线与渐变面积接入成本低，悬停十字线无需每帧 VDOM 重建。"),
                     Loc.T("• 需要留意的点：DrawingSurface 在弹性布局中应使用确定高度；无手写 Props 胶水时优先通过 Context + 纯投影方法拆分组件。"),
-                    Loc.T("• 当前未覆盖：内核温度/功耗传感器、MFT 全局文件枚举、启动文件夹/计划任务、系统级全局热键、多选批量操作、安装器；这些是后续迭代项。"),
+                    Loc.T("• 当前未覆盖：内核温度/功耗传感器、MFT 全局文件枚举、启动文件夹/计划任务、自定义全局热键、批量复制、安装器；这些是后续迭代项。"),
                 ]),
                 InfoCard(Loc.T("Argus 复刻验证声明"), [
                     Loc.T("• Argus 是 Ray-lea 使用 Rust 与 GPUI Kit 开发的现代 Windows 任务管理器（AGPL-3.0-or-later）：https://github.com/Ray-lea/Argus"),

@@ -39,6 +39,7 @@ public sealed class TrayStatus : IDisposable
         _surface.DoubleClicked += OnTrayClicked;
         _surface.HoverOpen += OnHoverOpen;
         _surface.HoverClose += OnHoverClose;
+        if (_surface is IGlobalHotkeySurface hotkey) hotkey.HotkeyPressed += OnHotkeyPressed;
         _snapshot = store.Snapshot.Peek();
         _paused = store.Paused.Peek();
         if (!_snapshot.IsEmpty)
@@ -66,6 +67,17 @@ public sealed class TrayStatus : IDisposable
     }
 
     void OnTrayClicked() => _store.ShowMainWindow();
+
+    void OnHotkeyPressed()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(OnHotkeyPressed);
+            return;
+        }
+        if (!_disposed) _store.ToggleMainWindowVisibility();
+    }
 
     void OnHoverOpen(TrayAnchor anchor)
     {
@@ -224,6 +236,7 @@ public sealed class TrayStatus : IDisposable
         _surface.DoubleClicked -= OnTrayClicked;
         _surface.HoverOpen -= OnHoverOpen;
         _surface.HoverClose -= OnHoverClose;
+        if (_surface is IGlobalHotkeySurface hotkey) hotkey.HotkeyPressed -= OnHotkeyPressed;
         _surface.Dispose();
     }
 }

@@ -131,6 +131,16 @@ internal sealed class HeadlessSession : IDisposable
         Settle(3);
     }
 
+    /// <summary>Dispatches a real left click with Ctrl/Shift modifiers for multi-selection tests.</summary>
+    public void ClickWithModifiers(Element element, KeyModifiers modifiers)
+    {
+        var p = element.BoundingRect.Center;
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Move, PointerType.Mouse, 1, p, PointerButtons.None, PointerButtons.None, modifiers, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Down, PointerType.Mouse, 1, p, PointerButtons.Left, PointerButtons.Left, modifiers, TimeSpan.Zero, 0.5f, 0, 0));
+        Window.SendPointer(new RawPointerEvent(RawPointerEventType.Up, PointerType.Mouse, 1, p, PointerButtons.Left, PointerButtons.None, modifiers, TimeSpan.Zero, 0.5f, 0, 0));
+        Settle(3);
+    }
+
     /// <summary>Dispatches a real right-button move/down/up sequence at an element's layout center.</summary>
     public void RightClick(Element element)
     {

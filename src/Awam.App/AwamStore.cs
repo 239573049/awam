@@ -40,6 +40,10 @@ public sealed class AwamStore : IDisposable
     static readonly AwamPage[] s_pages = Enum.GetValues<AwamPage>();
 
     readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal) { "group:sys" };
+    readonly HashSet<int> _selectedPids = new();
+    int _selectionAnchorPid;
+    readonly List<ProcessRule> _rules = new();
+    readonly HashSet<(int Pid, long CreateTime)> _ruleApplied = new();
     readonly object _engineGate = new();
     readonly LeakTracker _leakTracker = new();
     HistoryJournal? _journal;
@@ -183,6 +187,33 @@ public sealed class AwamStore : IDisposable
         }
     }
 
+    /// <summary>Ctrl+Alt+Esc global hotkey: hide the main window when visible, otherwise restore and activate it.</summary>
+    public void ToggleMainWindowVisibility()
+    {
+        if (_disposed) return;
+        if (_dispatcher is not null && !_dispatcher.CheckAccess())
+        {
+            _dispatcher.Post(ToggleMainWindowVisibility);
+            return;
+        }
+        try
+        {
+            if (HostWindow is { IsClosed: false } window && window.IsVisible && window.WindowState != WindowState.Minimized)
+            {
+                HideTrayCard();
+                window.Hide();
+            }
+            else
+            {
+                ShowMainWindow();
+            }
+        }
+        catch
+        {
+            // Window may be in the middle of closing.
+        }
+    }
+
     public void ShowSettingsFromTray()
     {
         if (_disposed) return;
@@ -251,6 +282,11 @@ public sealed class AwamStore : IDisposable
     public State<ProcessSortColumn> SortColumn { get; } = new(ProcessSortColumn.Name);
     public State<bool> SortDescending { get; } = new(false);
     public State<int> SelectedPid { get; } = new(0);
+    public State<int> SelectionVersion { get; } = new(0);
+    public State<int> RulesVersion { get; } = new(0);
+    public IReadOnlyList<ProcessRule> Rules => _rules;
+    public int SelectedCount => _selectedPids.Count;
+    public bool IsProcessSelected(int pid) => _selectedPids.Contains(pid);
     public State<int> LayoutVersion { get; } = new(0);
     public State<int> PerformanceDevice { get; } = new(0);
     public State<bool> ReduceMotion { get; } = new(false);
@@ -263,6 +299,7 @@ public sealed class AwamStore : IDisposable
     public State<PendingAction?> Pending { get; } = new((PendingAction?)null);
     public State<ContextMenuRequest?> ContextMenu { get; } = new((ContextMenuRequest?)null);
     public State<bool> ContextPriorityOpen { get; } = new(false);
+    public State<bool> ContextRulePriorityOpen { get; } = new(false);
     public const string AppVersion = "0.8.0";
     public State<bool> IsMaximized { get; } = new(false);
     public State<ProcessTableLayout> TableLayout { get; } = new(ProcessTableLayout.Default);
@@ -410,6 +447,10 @@ public sealed class AwamStore : IDisposable
         UpdateAutoUpdate.Value = preferences.AutoUpdate;
         UpdateAllowPrerelease.Value = preferences.AllowPrerelease;
         CloseToTray.Value = preferences.CloseToTray;
+        _rules.Clear();
+        _rules.AddRange(preferences.Rules);
+        _ruleApplied.Clear();
+        RulesVersion.Value = RulesVersion.Peek() + 1;
     }
 
     void SavePreferences()
@@ -421,6 +462,8 @@ public sealed class AwamStore : IDisposable
         _preferences.AutoUpdate = UpdateAutoUpdate.Peek();
         _preferences.AllowPrerelease = UpdateAllowPrerelease.Peek();
         _preferences.CloseToTray = CloseToTray.Peek();
+        _preferences.Rules.Clear();
+        _preferences.Rules.AddRange(_rules);
         _preferences.Save();
     }
 
@@ -498,6 +541,8 @@ public sealed class AwamStore : IDisposable
             _leakTracker.Observe(snapshot);
         }
         Snapshot.Value = snapshot;
+        PruneSelection(snapshot);
+        ApplyProcessRules(snapshot);
         _journal?.Enqueue(snapshot);
         _tray?.Update(snapshot);
     }
@@ -644,7 +689,11 @@ public sealed class AwamStore : IDisposable
                 Snapshot.Value = MonitorSnapshot.Empty;
                 OnEngineSnapshot(Engine.SampleOnce());
             }
+            _selectedPids.Clear();
+            _selectionAnchorPid = 0;
+            _ruleApplied.Clear();
             SelectedPid.Value = 0;
+            SelectionVersion.Value = SelectionVersion.Peek() + 1;
             LayoutVersion.Value = LayoutVersion.Peek() + 1;
             _tray?.Update(Snapshot.Peek());
             if (wasRunning)
@@ -701,6 +750,17 @@ public sealed class AwamStore : IDisposable
         {
             if (ContextMenu.Peek() is not null) { CloseRowContextMenu(); return true; }
             if (Pending.Peek() is not null) { DismissPending(); return true; }
+            if (_selectedPids.Count > 1) { ClearSelection(); return true; }
+            return false;
+        }
+        if (key.Equals("Delete", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_selectedPids.Count > 1) { RequestKillSelected(); return true; }
+            if (SelectedPid.Peek() is int pid && pid != 0 && Snapshot.Peek().FindProcess(pid) is { } proc)
+            {
+                RequestKill(proc, false);
+                return true;
+            }
             return false;
         }
         if (key.Equals("F5", StringComparison.OrdinalIgnoreCase))
@@ -769,9 +829,213 @@ public sealed class AwamStore : IDisposable
         LayoutVersion.Value = LayoutVersion.Peek() + 1;
     }
 
-    public void SelectProcess(int pid) => SelectedPid.Value = SelectedPid.Value == pid ? 0 : pid;
+    public void SelectProcess(int pid)
+    {
+        if (SelectedPid.Peek() == pid && _selectedPids.Count <= 1)
+        {
+            _selectedPids.Clear();
+            SelectedPid.Value = 0;
+        }
+        else
+        {
+            _selectedPids.Clear();
+            if (pid != 0) _selectedPids.Add(pid);
+            SelectedPid.Value = pid;
+        }
+        _selectionAnchorPid = pid;
+        SelectionVersion.Value = SelectionVersion.Peek() + 1;
+    }
 
-    public void SelectProcessExplicit(int pid) => SelectedPid.Value = pid;
+    public void SelectProcessExplicit(int pid)
+    {
+        _selectedPids.Clear();
+        if (pid != 0) _selectedPids.Add(pid);
+        _selectionAnchorPid = pid;
+        SelectedPid.Value = pid;
+        SelectionVersion.Value = SelectionVersion.Peek() + 1;
+    }
+
+    public void ToggleMultiSelection(int pid)
+    {
+        if (pid == 0) return;
+        if (!_selectedPids.Add(pid))
+        {
+            _selectedPids.Remove(pid);
+            if (SelectedPid.Peek() == pid)
+            {
+                int next = 0;
+                foreach (int remaining in _selectedPids) { next = remaining; break; }
+                SelectedPid.Value = next;
+            }
+        }
+        else
+        {
+            SelectedPid.Value = pid;
+        }
+        _selectionAnchorPid = pid;
+        SelectionVersion.Value = SelectionVersion.Peek() + 1;
+    }
+
+    public void SelectProcessRange(IReadOnlyList<ProcessRow> rows, int targetIndex, int pid)
+    {
+        int anchor = _selectionAnchorPid != 0 ? _selectionAnchorPid : SelectedPid.Peek();
+        int anchorIndex = -1;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (!rows[i].IsGroup && rows[i].Process.Pid == anchor) { anchorIndex = i; break; }
+        }
+        if (anchorIndex < 0 || targetIndex < 0 || targetIndex >= rows.Count)
+        {
+            SelectProcessExplicit(pid);
+            return;
+        }
+        int from = Math.Min(anchorIndex, targetIndex);
+        int to = Math.Max(anchorIndex, targetIndex);
+        _selectedPids.Clear();
+        for (int i = from; i <= to; i++)
+        {
+            if (!rows[i].IsGroup) _selectedPids.Add(rows[i].Process.Pid);
+        }
+        if (_selectedPids.Count == 0) _selectedPids.Add(pid);
+        SelectedPid.Value = pid;
+        SelectionVersion.Value = SelectionVersion.Peek() + 1;
+    }
+
+    public void ClearSelection()
+    {
+        _selectedPids.Clear();
+        _selectionAnchorPid = 0;
+        SelectedPid.Value = 0;
+        SelectionVersion.Value = SelectionVersion.Peek() + 1;
+    }
+
+    void PruneSelection(MonitorSnapshot snapshot)
+    {
+        if (_selectedPids.Count == 0 || snapshot.IsEmpty) return;
+        int removed = 0;
+        var stale = new List<int>();
+        foreach (int pid in _selectedPids)
+            if (snapshot.FindProcess(pid) is null) stale.Add(pid);
+        for (int i = 0; i < stale.Count; i++)
+            if (_selectedPids.Remove(stale[i])) removed++;
+        if (removed == 0) return;
+        if (snapshot.FindProcess(SelectedPid.Peek()) is null)
+        {
+            int next = 0;
+            foreach (int remaining in _selectedPids) { next = remaining; break; }
+            SelectedPid.Value = next;
+        }
+        SelectionVersion.Value = SelectionVersion.Peek() + 1;
+    }
+
+    public ProcessInfo[] GetSelectedProcesses()
+    {
+        if (_selectedPids.Count == 0) return [];
+        var snapshot = Snapshot.Peek();
+        var list = new List<ProcessInfo>(_selectedPids.Count);
+        foreach (int pid in _selectedPids)
+            if (snapshot.FindProcess(pid) is { } p) list.Add(p);
+        return list.ToArray();
+    }
+
+    public ProcessRule? FindRule(ProcessInfo process)
+    {
+        string image = ProcessRule.ImageKey(process);
+        if (image.Length == 0) return null;
+        for (int i = 0; i < _rules.Count; i++)
+            if (string.Equals(_rules[i].NormalizedImage, image, StringComparison.OrdinalIgnoreCase)) return _rules[i];
+        return null;
+    }
+
+    void SaveRules()
+    {
+        _ruleApplied.Clear();
+        RulesVersion.Value = RulesVersion.Peek() + 1;
+        SavePreferences();
+    }
+
+    public void SetRulePriority(ProcessInfo process, uint priorityClass)
+    {
+        string image = ProcessRule.ImageKey(process);
+        if (image.Length == 0) return;
+        int index = -1;
+        for (int i = 0; i < _rules.Count; i++)
+            if (string.Equals(_rules[i].NormalizedImage, image, StringComparison.OrdinalIgnoreCase)) { index = i; break; }
+        bool? eco = index >= 0 ? _rules[index].EfficiencyMode : null;
+        var rule = new ProcessRule(image, priorityClass, eco);
+        if (index >= 0) _rules[index] = rule; else _rules.Add(rule);
+        SaveRules();
+        Notify(Loc.F("已为 {0} 保存启动规则：优先级 {1}。", image, Formatting.Priority((int)priorityClass)), NoticeKind.Success);
+    }
+
+    public void SetRuleEfficiency(ProcessInfo process, bool enable)
+    {
+        string image = ProcessRule.ImageKey(process);
+        if (image.Length == 0) return;
+        int index = -1;
+        for (int i = 0; i < _rules.Count; i++)
+            if (string.Equals(_rules[i].NormalizedImage, image, StringComparison.OrdinalIgnoreCase)) { index = i; break; }
+        uint? priority = index >= 0 ? _rules[index].PriorityClass : null;
+        bool? eco = enable ? true : null;
+        if (priority is null && eco is null)
+        {
+            if (index >= 0) _rules.RemoveAt(index);
+            SaveRules();
+            Notify(Loc.F("已移除 {0} 的启动规则。", image), NoticeKind.Info);
+            return;
+        }
+        var rule = new ProcessRule(image, priority, eco);
+        if (index >= 0) _rules[index] = rule; else _rules.Add(rule);
+        SaveRules();
+        Notify(enable ? Loc.F("已为 {0} 开启启动时效率模式规则。", image) : Loc.F("已取消 {0} 的启动时效率模式规则。", image), NoticeKind.Success);
+    }
+
+    public void RemoveRule(string imageName)
+    {
+        string image = ProcessRule.NormalizeImage(imageName);
+        int index = -1;
+        for (int i = 0; i < _rules.Count; i++)
+            if (string.Equals(_rules[i].NormalizedImage, image, StringComparison.OrdinalIgnoreCase)) { index = i; break; }
+        if (index < 0) return;
+        _rules.RemoveAt(index);
+        SaveRules();
+        Notify(Loc.F("已移除 {0} 的启动规则。", image), NoticeKind.Info);
+    }
+
+    void ApplyProcessRules(MonitorSnapshot snapshot)
+    {
+        if (_rules.Count == 0 || snapshot.IsEmpty || snapshot.IsDemo || !OperatingSystem.IsWindows()) return;
+        for (int i = 0; i < snapshot.Processes.Length; i++)
+        {
+            var p = snapshot.Processes[i];
+            if (ProcessActions.IsProtected(p.Pid)) continue;
+            var key = (p.Pid, p.CreateTime100ns);
+            if (_ruleApplied.Contains(key)) continue;
+            ProcessRule? rule = null;
+            for (int r = 0; r < _rules.Count; r++)
+            {
+                if (_rules[r].Matches(p)) { rule = _rules[r]; break; }
+            }
+            if (rule is null) continue;
+            _ruleApplied.Add(key);
+            try
+            {
+                if (rule.PriorityClass is uint priority) ProcessActions.SetPriority(p.Pid, priority);
+                if (rule.EfficiencyMode == true) ProcessActions.SetEfficiencyMode(p.Pid, true);
+            }
+            catch
+            {
+                // Rules are best-effort; access denied for elevated/system processes is expected.
+            }
+        }
+        if (_ruleApplied.Count > 4096)
+        {
+            var live = new HashSet<(int Pid, long CreateTime)>();
+            for (int i = 0; i < snapshot.Processes.Length; i++)
+                live.Add((snapshot.Processes[i].Pid, snapshot.Processes[i].CreateTime100ns));
+            _ruleApplied.RemoveWhere(k => !live.Contains(k));
+        }
+    }
 
     public void Notify(string text, NoticeKind kind = NoticeKind.Info)
     {
@@ -868,7 +1132,10 @@ public sealed class AwamStore : IDisposable
         ViewMode.Value = ProcessViewMode.Applications;
         SortColumn.Value = ProcessSortColumn.Name;
         SortDescending.Value = false;
+        _selectedPids.Clear();
+        _selectionAnchorPid = 0;
         SelectedPid.Value = 0;
+        SelectionVersion.Value = SelectionVersion.Peek() + 1;
         ContextMenu.Value = null;
         TableLayout.Value = ProcessTableLayout.Default;
         foreach (var table in _dataTables.Values) table.Reset();
@@ -879,15 +1146,17 @@ public sealed class AwamStore : IDisposable
 
     public void OpenRowContextMenu(ProcessRow row, double x, double y)
     {
-        if (row.Kind == ProcessRowKind.Process)
-            SelectedPid.Value = row.Process.Pid;
+        if (row.Kind == ProcessRowKind.Process && !_selectedPids.Contains(row.Process.Pid))
+            SelectProcessExplicit(row.Process.Pid);
         ContextPriorityOpen.Value = false;
+        ContextRulePriorityOpen.Value = false;
         ContextMenu.Value = new ContextMenuRequest(Math.Max(0, x), Math.Max(0, y), row);
     }
 
     public void CloseRowContextMenu()
     {
         ContextPriorityOpen.Value = false;
+        ContextRulePriorityOpen.Value = false;
         ContextMenu.Value = null;
     }
 
@@ -935,6 +1204,128 @@ public sealed class AwamStore : IDisposable
                 Notify(Loc.F("已结束 {0} 个进程，{1} 个失败：{2}", allowed.Length - errors.Count, errors.Count, errors[0]), NoticeKind.Error);
             }
         });
+    }
+
+    public void RequestKillSelected()
+    {
+        var targets = GetSelectedProcesses();
+        if (targets.Length == 0) { Notify(Loc.T("没有选中的进程。"), NoticeKind.Info); return; }
+        var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
+        if (allowed.Length == 0)
+        {
+            Notify(Loc.T("选中的进程均受保护，不能结束。"), NoticeKind.Error);
+            return;
+        }
+        string title = Loc.T("结束所选进程");
+        string message = Loc.F("将结束选中的 {0} 个进程（共 {1} 个，受保护进程会跳过）。未保存的数据可能会丢失。", allowed.Length, targets.Length);
+        bool simulated = IsDemo.Peek();
+        RequestConfirm(title, message, title, true, async () =>
+        {
+            if (simulated || IsDemo.Peek()) { Notify(Loc.T("演示数据不会操作系统进程。")); return; }
+            var errors = await Task.Run(() =>
+            {
+                var failures = new List<string>();
+                foreach (var p in allowed)
+                {
+                    string? error = ProcessActions.Kill(p.Pid, false, p.CreateTime100ns);
+                    if (error is not null) failures.Add($"{p.FriendlyName} (PID {p.Pid}): {error}");
+                }
+                return failures;
+            }).ConfigureAwait(true);
+            if (errors.Count == 0)
+            {
+                Notify(Loc.F("已结束所选的 {0} 个进程。", allowed.Length), NoticeKind.Success);
+                ClearSelection();
+                RefreshAfterAction();
+            }
+            else
+            {
+                Notify(Loc.F("已结束 {0} 个进程，{1} 个失败：{2}", allowed.Length - errors.Count, errors.Count, errors[0]), NoticeKind.Error);
+                RefreshAfterAction();
+            }
+        });
+    }
+
+    public void RequestPrioritySelected(uint priorityClass, string label)
+    {
+        var targets = GetSelectedProcesses();
+        if (targets.Length == 0) { Notify(Loc.T("没有选中的进程。"), NoticeKind.Info); return; }
+        var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
+        if (allowed.Length == 0)
+        {
+            Notify(Loc.T("选中的进程均受保护，不能调整优先级。"), NoticeKind.Error);
+            return;
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            Notify(Loc.T("当前平台不支持调整进程优先级。"), NoticeKind.Error);
+            return;
+        }
+        bool simulated = IsDemo.Peek();
+        RequestConfirm(Loc.T("调整优先级"), Loc.F("将选中的 {0} 个进程优先级设为「{1}」？", allowed.Length, label), Loc.T("应用"), false, async () =>
+        {
+            if (simulated || IsDemo.Peek()) { Notify(Loc.T("演示数据不会操作系统进程。")); return; }
+            var errors = await Task.Run(() =>
+            {
+                var failures = new List<string>();
+                foreach (var p in allowed)
+                {
+                    string? error = ProcessActions.SetPriority(p.Pid, priorityClass);
+                    if (error is not null) failures.Add($"{p.FriendlyName} (PID {p.Pid}): {error}");
+                }
+                return failures;
+            }).ConfigureAwait(true);
+            if (errors.Count == 0)
+            {
+                Notify(Loc.F("已将选中的 {0} 个进程优先级设为「{1}」。", allowed.Length, label), NoticeKind.Success);
+                RefreshAfterAction();
+            }
+            else
+            {
+                Notify(Loc.F("部分选中进程优先级设置失败：{0}", errors[0]), NoticeKind.Error);
+            }
+        });
+    }
+
+    public void RequestEfficiencySelected(bool enable)
+    {
+        var targets = GetSelectedProcesses();
+        if (targets.Length == 0) { Notify(Loc.T("没有选中的进程。"), NoticeKind.Info); return; }
+        var allowed = targets.Where(p => !ProcessActions.IsProtected(p.Pid)).ToArray();
+        if (allowed.Length == 0)
+        {
+            Notify(Loc.T("选中的进程均受保护，不能调整效率模式。"), NoticeKind.Error);
+            return;
+        }
+        if (IsDemo.Peek() || !OperatingSystem.IsWindows())
+        {
+            Notify(IsDemo.Peek() ? Loc.T("演示数据不会操作系统进程。") : Loc.T("当前平台不支持效率模式。"), NoticeKind.Error);
+            return;
+        }
+        _ = ApplyEfficiencySelectedAsync(allowed, enable);
+    }
+
+    async Task ApplyEfficiencySelectedAsync(ProcessInfo[] targets, bool enable)
+    {
+        var errors = await Task.Run(() =>
+        {
+            var failures = new List<string>();
+            foreach (var p in targets)
+            {
+                string? error = ProcessActions.SetEfficiencyMode(p.Pid, enable);
+                if (error is not null) failures.Add(error);
+            }
+            return failures;
+        }).ConfigureAwait(true);
+        if (errors.Count == 0)
+        {
+            Notify(Loc.F("已为选中的 {0} 个进程{1}效率模式。", targets.Length, enable ? Loc.T("开启") : Loc.T("关闭")), NoticeKind.Success);
+            RefreshAfterAction();
+        }
+        else
+        {
+            Notify(Loc.F("部分选中进程效率模式调整失败：{0}", errors[0]), NoticeKind.Error);
+        }
     }
 
     public void RequestPriorityRow(ProcessRow row, uint priorityClass, string label)

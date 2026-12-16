@@ -24,6 +24,8 @@ public sealed partial class ProcessPage : Component
         string tableScrollStyle = string.Create(CultureInfo.InvariantCulture, $"min-width:{layout.MinTableWidth:0.#}px;");
         bool demo = store.IsDemo.Value;
         _ = store.LayoutVersion.Value; // group expand/collapse changes re-render the row list
+        _ = store.SelectionVersion.Value;
+        int selectedCount = store.SelectedCount;
 
         var rows = ProcessViewLogic.BuildRows(snap, mode, query, column, descending, store.IsCollapsed, store.GetLeak);
         ProcessInfo? selected = selectedPid != 0 ? snap.FindProcess(selectedPid) : null;
@@ -75,11 +77,17 @@ public sealed partial class ProcessPage : Component
         toolbarChildren.Add(Ui.IconTextButton(
             "kill-selected",
             UiIcons.Close,
-            Loc.T("结束任务"),
-            _ => { if (selected is { } p) store.RequestKill(p, false); },
+            selectedCount > 1 ? Loc.F("结束所选 ({0})", selectedCount) : Loc.T("结束任务"),
+            _ =>
+            {
+                if (store.SelectedCount > 1) store.RequestKillSelected();
+                else if (selected is { } p) store.RequestKill(p, false);
+            },
             "btn danger",
-            disabled: selected is null,
-            tooltip: selected is null ? Loc.T("先选择进程或应用") : Loc.T("结束当前选中的进程或应用（右键可结束全部子进程）")));
+            disabled: selectedCount == 0,
+            tooltip: selectedCount > 1
+                ? Loc.F("结束当前选中的 {0} 个进程", selectedCount)
+                : selected is null ? Loc.T("先选择进程或应用") : Loc.T("结束当前选中的进程或应用（右键可结束全部子进程）")));
 
         Node tableBody;
         if (snap.IsEmpty)
@@ -112,34 +120,36 @@ public sealed partial class ProcessPage : Component
             var list = new Div { Class = (AwAUI.UI.ClassValue)"tbody" };
             list.Attributes["data-row-count"] = rows.Count.ToString(CultureInfo.InvariantCulture);
             for (int i = 0; i < rows.Count; i++)
-                list.Children.Add(BuildRow(store, rows[i], column, selectedPid, snap.MemoryTotalBytes, layout, gridStyle, demo));
+                list.Children.Add(BuildRow(store, rows[i], i, rows, column, selectedPid, snap.MemoryTotalBytes, layout, gridStyle, demo));
             tableBody = list;
         }
 
-        var tableCard = new Div
+        var tableChildren = new NodeList
         {
-            Class = (AwAUI.UI.ClassValue)"card table-card",
+            new Div { Class = (AwAUI.UI.ClassValue)"card-toolbar", Children = toolbarChildren },
+        };
+        if (selectedCount > 1) tableChildren.Add(BuildSelectionBar(store, selectedCount));
+        tableChildren.Add(new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"table-viewport",
             Children =
             [
-                new Div { Class = (AwAUI.UI.ClassValue)"card-toolbar", Children = toolbarChildren },
                 new Div
                 {
-                    Class = (AwAUI.UI.ClassValue)"table-viewport",
+                    Class = (AwAUI.UI.ClassValue)"table-scroll",
+                    Style = tableScrollStyle,
                     Children =
                     [
-                        new Div
-                        {
-                            Class = (AwAUI.UI.ClassValue)"table-scroll",
-                            Style = tableScrollStyle,
-                            Children =
-                            [
-                                BuildHeader(store, column, descending, layout, gridStyle),
-                                tableBody,
-                            ],
-                        },
+                        BuildHeader(store, column, descending, layout, gridStyle),
+                        tableBody,
                     ],
                 },
             ],
+        });
+        var tableCard = new Div
+        {
+            Class = (AwAUI.UI.ClassValue)"card table-card",
+            Children = tableChildren,
         };
 
         Node side = selected is not null ? new ProcessDetailPanel() : new HardwarePanel();
@@ -159,6 +169,25 @@ public sealed partial class ProcessPage : Component
             current == value ? "seg-btn is-active" : "seg-btn",
             tooltip: label,
             iconSize: "12px");
+
+    static Node BuildSelectionBar(AwamStore store, int count) => new Div
+    {
+        Id = "selection-bar",
+        Class = (AwAUI.UI.ClassValue)"selection-bar",
+        Children = new NodeList
+        {
+            new Text(Loc.F("已选 {0} 个进程", count)) { Class = (AwAUI.UI.ClassValue)"selection-title" },
+            Ui.Button("batch-kill", Loc.T("结束所选进程"), _ => store.RequestKillSelected(), "btn sm danger"),
+            new Text(Loc.T("优先级")) { Class = (AwAUI.UI.ClassValue)"selection-label" },
+            Ui.Button("batch-priority-low", Loc.T("低"), _ => store.RequestPrioritySelected(0x40, Loc.T("低")), "btn sm"),
+            Ui.Button("batch-priority-normal", Loc.T("正常"), _ => store.RequestPrioritySelected(0x20, Loc.T("正常")), "btn sm"),
+            Ui.Button("batch-priority-high", Loc.T("高"), _ => store.RequestPrioritySelected(0x80, Loc.T("高")), "btn sm"),
+            Ui.Button("batch-eco-on", Loc.T("开启效率模式"), _ => store.RequestEfficiencySelected(true), "btn sm"),
+            Ui.Button("batch-eco-off", Loc.T("关闭效率模式"), _ => store.RequestEfficiencySelected(false), "btn sm"),
+            new Div { Class = (AwAUI.UI.ClassValue)"spacer" },
+            Ui.Button("batch-clear", Loc.T("清除选择"), _ => store.ClearSelection(), "btn sm ghost"),
+        },
+    };
 
     static string HeaderId(ProcessSortColumn column) => column switch
     {
@@ -275,7 +304,7 @@ public sealed partial class ProcessPage : Component
         };
     }
 
-    static Node BuildRow(AwamStore store, ProcessRow row, ProcessSortColumn sortColumn, int selectedPid, long totalMemory, ProcessTableLayout layout, string gridStyle, bool demo)
+    static Node BuildRow(AwamStore store, ProcessRow row, int rowIndex, IReadOnlyList<ProcessRow> visibleRows, ProcessSortColumn sortColumn, int selectedPid, long totalMemory, ProcessTableLayout layout, string gridStyle, bool demo)
     {
         bool macLive = OperatingSystem.IsMacOS() && !store.IsDemo.Peek();
         void AttachPointer(ElementNode node)
@@ -314,7 +343,7 @@ public sealed partial class ProcessPage : Component
         {
             var p = row.Process;
             string indent = row.Depth switch { 1 => " pindent-1", 2 => " pindent-2", >= 3 => " pindent-3", _ => "" };
-            bool selected = p.Pid == selectedPid;
+            bool selected = store.IsProcessSelected(p.Pid);
             double memPercent = row.MemoryPercent;
             bool hasChildren = row.IsApplicationRoot && row.HasChildren;
 
@@ -404,7 +433,12 @@ public sealed partial class ProcessPage : Component
             Key = row.Key,
             Class = (AwAUI.UI.ClassValue)rowClass,
             Style = gridStyle,
-            OnClick = row.IsGroup ? _ => store.ToggleGroup(row.Key) : _ => store.SelectProcess(row.Process.Pid),
+            OnClick = row.IsGroup ? _ => store.ToggleGroup(row.Key) : e =>
+            {
+                if ((e.Modifiers & KeyModifiers.Control) != 0) store.ToggleMultiSelection(row.Process.Pid);
+                else if ((e.Modifiers & KeyModifiers.Shift) != 0) store.SelectProcessRange(visibleRows, rowIndex, row.Process.Pid);
+                else store.SelectProcess(row.Process.Pid);
+            },
             Children = orderedCells,
         };
         AttachPointer(div);
@@ -414,6 +448,7 @@ public sealed partial class ProcessPage : Component
             div.Attributes["data-collapsed"] = row.Collapsed ? "true" : "false";
             return div;
         }
+        if (store.IsProcessSelected(row.Process.Pid)) div.Attributes["data-selected"] = "true";
         var proc = row.Process;
         div.Attributes["data-process-id"] = proc.Pid.ToString(CultureInfo.InvariantCulture);
         div.Attributes["data-process-name"] = proc.Name;

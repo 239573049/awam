@@ -26,6 +26,13 @@ public interface ITraySurface : IDisposable
     event Action? HoverClose;
 }
 
+/// <summary>Optional Windows-only surface capability: system-wide show/hide hotkey (Ctrl+Alt+Esc).</summary>
+public interface IGlobalHotkeySurface
+{
+    bool HotkeyRegistered { get; }
+    event Action? HotkeyPressed;
+}
+
 /// <summary>Adapter over AwAUI's <see cref="TrayIcon"/> + <see cref="NativeMenu"/> (used by headless tests and non-Win32 fallback).</summary>
 public sealed class AwAuiTraySurface : ITraySurface
 {

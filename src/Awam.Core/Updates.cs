@@ -20,6 +20,7 @@ public sealed class UserPreferences
     public bool AutoUpdate { get; set; } = true;
     public bool AllowPrerelease { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
+    public List<ProcessRule> Rules { get; } = new();
 
     UserPreferences(string path) => FilePath = path;
 
@@ -45,6 +46,10 @@ public sealed class UserPreferences
                         case "autoUpdate" when bool.TryParse(value, out var auto): prefs.AutoUpdate = auto; break;
                         case "allowPrerelease" when bool.TryParse(value, out var pre): prefs.AllowPrerelease = pre; break;
                         case "closeToTray" when bool.TryParse(value, out var closeTray): prefs.CloseToTray = closeTray; break;
+                        case "rule" when ProcessRule.TryParse(value, out var rule) && rule is not null:
+                            prefs.Rules.RemoveAll(r => string.Equals(r.ImageName, rule.ImageName, StringComparison.OrdinalIgnoreCase));
+                            prefs.Rules.Add(rule);
+                            break;
                     }
                 }
             }
@@ -61,15 +66,17 @@ public sealed class UserPreferences
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllLines(FilePath,
-            [
+            var lines = new List<string>
+            {
                 "language=" + (Language == AppLanguage.English ? "en" : Language == AppLanguage.Korean ? "ko" : "zh"),
                 "light=" + (IsLight ? "true" : "false"),
                 "reduceMotion=" + (ReduceMotion ? "true" : "false"),
                 "autoUpdate=" + (AutoUpdate ? "true" : "false"),
                 "allowPrerelease=" + (AllowPrerelease ? "true" : "false"),
                 "closeToTray=" + (CloseToTray ? "true" : "false"),
-            ]);
+            };
+            for (int i = 0; i < Rules.Count; i++) lines.Add("rule=" + Rules[i].Serialize());
+            File.WriteAllLines(FilePath, lines);
         }
         catch
         {

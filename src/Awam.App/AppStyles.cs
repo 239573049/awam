@@ -239,6 +239,12 @@ public static class AppStyles
             border-bottom: 1px solid var(--border-soft); overflow: hidden;
         }
         .card-toolbar > .card-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .selection-bar {
+            height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+            background-color: var(--accent-soft); border-bottom: 1px solid var(--border-soft); overflow-x: auto; overflow-y: hidden;
+        }
+        .selection-title { color: var(--text); font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .selection-label { color: var(--muted); font-size: 10px; white-space: nowrap; margin-left: 4px; }
         .card-title { color: var(--text); font-size: 14px; font-weight: 700; white-space: nowrap; }
         .card-sub { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
         .spacer { flex: 1; }

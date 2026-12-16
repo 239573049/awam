@@ -12,8 +12,13 @@ namespace Awam.App;
 /// notifications (NIN_POPUPOPEN/NIN_POPUPCLOSE) are delivered. AwAUI 0.2.16's TrayIcon adapter has no hover
 /// event, hence this small dedicated surface. Also renders a custom native popup menu from the surface model.
 /// </summary>
-public sealed class WindowsTraySurface : ITraySurface
+public sealed class WindowsTraySurface : ITraySurface, IGlobalHotkeySurface
 {
+    const int HotkeyId = 0xA1;
+    const uint WM_HOTKEY = 0x0312;
+    const uint MOD_ALT = 0x0001;
+    const uint MOD_CONTROL = 0x0002;
+    const uint VK_ESCAPE = 0x1B;
     const uint NIM_ADD = 0;
     const uint NIM_MODIFY = 1;
     const uint NIM_DELETE = 2;
@@ -199,6 +204,10 @@ public sealed class WindowsTraySurface : ITraySurface
     static extern int Shell_NotifyIconW(uint dwMessage, ref NotifyIconDataW lpData);
     [DllImport("shell32.dll")]
     static extern int Shell_NotifyIconGetRect(ref NotifyIconIdentifier identifier, out Rect iconLocation);
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     readonly WndProcDelegate _wndProc;
     readonly string _className;
@@ -213,6 +222,7 @@ public sealed class WindowsTraySurface : ITraySurface
     bool _disposed;
     bool _hoverTimerSet;
     bool _cardOpen;
+    bool _hotkeyRegistered;
 
     public WindowsTraySurface()
     {
@@ -238,12 +248,15 @@ public sealed class WindowsTraySurface : ITraySurface
         _hIcon = LoadIconW(IntPtr.Zero, new IntPtr(IDI_APPLICATION));
         _ownsIcon = false;
         AddIcon();
+        try { _hotkeyRegistered = RegisterHotKey(_hwnd, HotkeyId, MOD_CONTROL | MOD_ALT, VK_ESCAPE); } catch { _hotkeyRegistered = false; }
     }
 
     public event Action? Clicked;
     public event Action? DoubleClicked;
     public event Action<TrayAnchor>? HoverOpen;
     public event Action? HoverClose;
+    public event Action? HotkeyPressed;
+    public bool HotkeyRegistered => _hotkeyRegistered;
 
     public void SetIcon(Bitmap? icon)
     {
@@ -332,6 +345,11 @@ public sealed class WindowsTraySurface : ITraySurface
             AddIcon();
             return IntPtr.Zero;
         }
+        if (msg == WM_HOTKEY && wParam.ToInt64() == HotkeyId)
+        {
+            HotkeyPressed?.Invoke();
+            return IntPtr.Zero;
+        }
         switch (msg)
         {
             case WM_TIMER:
@@ -349,6 +367,7 @@ public sealed class WindowsTraySurface : ITraySurface
             case WM_DESTROY:
                 if (_hoverTimerSet) KillTimer(_hwnd, new UIntPtr(HoverTimerId));
                 _hoverTimerSet = false;
+                if (_hotkeyRegistered) { UnregisterHotKey(_hwnd, HotkeyId); _hotkeyRegistered = false; }
                 return IntPtr.Zero;
         }
         if (msg == TrayMessage)
@@ -515,6 +534,7 @@ public sealed class WindowsTraySurface : ITraySurface
         _disposed = true;
         if (_hoverTimerSet) KillTimer(_hwnd, new UIntPtr(HoverTimerId));
         _hoverTimerSet = false;
+        if (_hotkeyRegistered) { UnregisterHotKey(_hwnd, HotkeyId); _hotkeyRegistered = false; }
         if (_added)
         {
             var data = new NotifyIconDataW

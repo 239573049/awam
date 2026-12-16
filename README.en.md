@@ -14,6 +14,7 @@ Current version: **v0.8.0**
 
 - **Process page**: app grouping with parent/group aggregation, real exe process icons, 10 columns including **Commit memory**, sorting, drag-to-reorder, right-edge resizing, and a horizontal scrollbar when columns exceed the viewport.
 - **Predictable resize**: beginning a resize freezes the flexible Name column at its measured rendered width so only the dragged boundary moves; pointer capture keeps dragging smooth outside the header.
+- **Process multi-select & rules**: Ctrl/Shift+click selects a range or several processes; a selection bar ends selected processes, sets low/normal/high priority, toggles efficiency mode or clears selection (Delete/Esc shortcuts included). Right-click Startup rules save per-executable launch priority/efficiency mode to local `preferences.txt` and apply once to each new live process; Settings lists and removes rules. Windows global `Ctrl+Alt+Esc` shows/hides the main window.
 - **UI polish & C# optimizations**: default window is taller (1280×840), text uses grayscale antialiasing with opacity-only page transitions for sharper glyphs, Services / Startup / Connections / Files tables also support drag-reorder, right-edge resize and horizontal scroll, sampling curves scroll continuously at ~30 fps via paint-only invalidation, history storage is compacted to 22 bytes per sample (~57 MB for 30 days at 1 Hz), and NativeAOT drops to ~13.5 MiB.
 - **Close behavior**: closing the main window minimizes to the system tray by default; Settings → Close behavior can switch to **Exit directly**. Tray → Exit always quits.
 - **Tray hover widget**: hover the tray icon for a compact **Bento-grid mini trend card** in a macOS-widget / Linear-minimal style. CPU, memory, GPU, and network tiles show 60-second realtime sparklines with soft gradient fills, plus disk read/write in the footer. Supports Simplified Chinese, English, Korean, light and dark themes.
@@ -126,10 +127,10 @@ scripts/              verify, perf gate, screenshot renderer, macOS packaging
 
 | Item | Result |
 | --- | --- |
-| Automated tests | **97 / 97 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, upstream `MacAndArcTests`, secondary-table drag/resize, compact history storage, query allocation budget and ChartScroll phase tests |
-| Localization audit | 673 used keys / 830 dictionary entries / **0 missing** |
+| Automated tests | **107 / 107 passed** in Release and Debug, including commit column/sorting, horizontal scroll, header language cycle, close-to-tray behavior, tray hover surface/placement, Korean/English card rendering, upstream `MacAndArcTests`, secondary-table drag/resize, compact history storage, query allocation budget, ChartScroll phase, multi-select batch bar, real Ctrl/Shift clicks, startup rule persistence/menu/settings and global hotkey tests |
+| Localization audit | 705 used keys / 865 dictionary entries / **0 missing** |
 | `scripts/verify.ps1` | Exit code 0; Release build 0 warnings 0 errors; perf gate PASSED; **24** headless screenshots with `warnings=0, errors=0` |
-| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,115,840 bytes (~13.5 MiB)**, version 0.8.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support |
+| NativeAOT (win-x64) | `artifacts/publish-aot/Awam.exe` — **14,172,160 bytes (~13.5 MiB)**, version 0.8.0.0; SizeOptimized profile and `AwAUI.Arc.Primitives` trim unused Arc packages while keeping AwAUI 0.2.19 + macOS bridge support, multi-select, rules and global hotkey |
 | GitHub Actions | `main` and `v0.8.0` CI both green |
 
 ## Roadmap

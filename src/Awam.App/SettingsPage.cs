@@ -56,6 +56,42 @@ public sealed partial class SettingsPage : Component
                 ]),
             ]));
 
+        _ = store.RulesVersion.Value;
+        var ruleChildren = new NodeList();
+        if (store.Rules.Count == 0)
+        {
+            ruleChildren.Add(new Text(Loc.T("尚无启动规则。在进程页右键菜单中可为程序设置启动时优先级或效率模式。")) { Class = (ClassValue)"settings-desc" });
+        }
+        else
+        {
+            for (int i = 0; i < store.Rules.Count; i++)
+            {
+                var rule = store.Rules[i];
+                var labels = new NodeList
+                {
+                    new Text(rule.ImageName) { Class = (ClassValue)"settings-title" },
+                };
+                if (rule.PriorityClass is uint priority)
+                    labels.Add(new Text(Loc.F("优先级：{0}", Formatting.Priority((int)priority))) { Class = (ClassValue)"settings-desc" });
+                if (rule.EfficiencyMode == true)
+                    labels.Add(new Text(Loc.T("启动时自动开启效率模式")) { Class = (ClassValue)"settings-desc" });
+                ruleChildren.Add(new Div
+                {
+                    Class = (ClassValue)"option-row",
+                    Style = "justify-content: space-between;",
+                    Children =
+                    [
+                        new Div { Class = (ClassValue)"option-row", Style = "flex: 1; min-width: 0;", Children = labels },
+                        Ui.Button("rule-remove-" + rule.NormalizedImage, Loc.T("删除"), _ => store.RemoveRule(rule.ImageName), "btn sm danger"),
+                    ],
+                });
+            }
+        }
+        scroll.Children.Add(Card(
+            Loc.T("启动规则"),
+            Loc.T("为指定程序保存启动时的优先级或效率模式规则，实时采样发现该程序的新进程时自动应用一次；规则仅保存在本机 preferences.txt。"),
+            ruleChildren));
+
         var intervalButtons = new NodeList();
         foreach (int option in AwamStore.IntervalOptions)
         {
@@ -115,10 +151,11 @@ public sealed partial class SettingsPage : Component
 
         scroll.Children.Add(Card(
             Loc.T("键盘快捷键"),
-            Loc.T("仅在 Awam 窗口获得焦点时生效，不注册操作系统级全局热键。按键事件从当前焦点控件冒泡到根组件处理。"),
+            Loc.T("窗口内快捷键仅在 Awam 窗口获得焦点时生效；Windows 下另注册 Ctrl+Alt+Esc 全局热键显示或隐藏主窗口。按键事件从当前焦点控件冒泡到根组件处理。"),
             [
                 new Text(Loc.T("Ctrl+F 聚焦搜索框　·　Ctrl+1 … Ctrl+9 切换到第 1–9 个页面　·　Ctrl+Tab / Ctrl+Shift+Tab 下一个 / 上一个页面")) { Class = (ClassValue)"about-list" },
                 new Text(Loc.T("F5 立即采样一次　·　Ctrl+P 暂停 / 恢复采样　·　Ctrl+L 切换深色 / 浅色主题")) { Class = (ClassValue)"about-list" },
+                new Text(Loc.T("Ctrl+Alt+Esc：Windows 全局显示或隐藏主窗口　·　Ctrl/Shift+单击进程：多选与范围选择　·　Delete：结束所选进程　·　Esc：清除多选")) { Class = (ClassValue)"about-list" },
             ]));
 
         scroll.Children.Add(Card(

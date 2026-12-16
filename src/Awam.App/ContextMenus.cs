@@ -31,6 +31,7 @@ public sealed partial class ContextMenuOverlay : Component
 
         var row = request.Row;
         bool priorityOpen = store.ContextPriorityOpen.Value;
+        bool rulePriorityOpen = store.ContextRulePriorityOpen.Value;
         bool light = store.IsLight.Value;
         var viewport = Root?.ViewportSize ?? new Size(1340, 800);
         bool multi = row.Members.Length > 1;
@@ -44,7 +45,7 @@ public sealed partial class ContextMenuOverlay : Component
                 if (!ProcessActions.IsProtected(members[i].Pid)) { anyUnprotected = true; break; }
         }
 
-        double estimatedHeight = isGroup ? 132 : 396 + (priorityOpen ? 5 * 30 : 0);
+        double estimatedHeight = isGroup ? 132 : 510 + (priorityOpen ? 5 * 30 : 0) + (rulePriorityOpen ? 5 * 30 : 0);
         double x = Math.Clamp(request.X, 8, Math.Max(8, viewport.Width - MenuWidth - 8));
         double y = Math.Clamp(request.Y, 8, Math.Max(8, viewport.Height - Math.Min(estimatedHeight, viewport.Height - 16) - 8));
 
@@ -92,7 +93,11 @@ public sealed partial class ContextMenuOverlay : Component
             items.Add(Separator());
             items.Add(SectionLabel(Loc.T("优先级")));
             items.Add(Item("ctx-priority", Loc.T("设置优先级"), UiIcons.ChevronRight,
-                () => store.ContextPriorityOpen.Value = !store.ContextPriorityOpen.Peek(),
+                () =>
+                {
+                    store.ContextPriorityOpen.Value = !store.ContextPriorityOpen.Peek();
+                    store.ContextRulePriorityOpen.Value = false;
+                },
                 disabled: !OperatingSystem.IsWindows() || !anyUnprotected));
             if (priorityOpen)
             {
@@ -115,6 +120,38 @@ public sealed partial class ContextMenuOverlay : Component
                 UiIcons.Leaf,
                 () => { store.RequestEfficiencyRow(row, !ecoEnabled); store.CloseRowContextMenu(); },
                 disabled: !ecoSupported || !anyUnprotected));
+
+            if (OperatingSystem.IsWindows())
+            {
+                var existingRule = store.FindRule(row.Process);
+                items.Add(Separator());
+                items.Add(SectionLabel(Loc.T("启动规则")));
+                items.Add(Item("ctx-rule-priority", Loc.T("启动时优先级"), UiIcons.ChevronRight,
+                    () =>
+                    {
+                        store.ContextRulePriorityOpen.Value = !store.ContextRulePriorityOpen.Peek();
+                        store.ContextPriorityOpen.Value = false;
+                    },
+                    disabled: !anyUnprotected));
+                if (rulePriorityOpen)
+                {
+                    items.Add(RulePriorityItem(store, row, "ctx-rule-priority-high", Loc.T("高"), 0x80));
+                    items.Add(RulePriorityItem(store, row, "ctx-rule-priority-above", Loc.T("高于正常"), 0x8000));
+                    items.Add(RulePriorityItem(store, row, "ctx-rule-priority-normal", Loc.T("正常"), 0x20));
+                    items.Add(RulePriorityItem(store, row, "ctx-rule-priority-below", Loc.T("低于正常"), 0x4000));
+                    items.Add(RulePriorityItem(store, row, "ctx-rule-priority-low", Loc.T("低"), 0x40));
+                }
+                items.Add(Item("ctx-rule-eco",
+                    existingRule?.EfficiencyMode == true ? Loc.T("取消启动时效率模式") : Loc.T("启动时自动开启效率模式"),
+                    UiIcons.Leaf,
+                    () => { store.SetRuleEfficiency(row.Process, existingRule?.EfficiencyMode != true); store.CloseRowContextMenu(); },
+                    disabled: !anyUnprotected));
+                if (existingRule is not null)
+                {
+                    items.Add(Item("ctx-rule-remove", Loc.T("清除此程序的启动规则"), null,
+                        () => { store.RemoveRule(existingRule.ImageName); store.CloseRowContextMenu(); }));
+                }
+            }
 
             items.Add(Separator());
             items.Add(SectionLabel(Loc.T("复制")));
@@ -190,6 +227,13 @@ public sealed partial class ContextMenuOverlay : Component
             store.RequestPriorityRow(row, priorityClass, label);
             store.CloseRowContextMenu();
         });
+
+    static Node RulePriorityItem(AwamStore store, ProcessRow row, string id, string label, uint priorityClass) =>
+        Item(id, label, null, () =>
+        {
+            store.SetRulePriority(row.Process, priorityClass);
+            store.CloseRowContextMenu();
+        }, disabled: ProcessActions.IsProtected(row.Process.Pid));
 
     static Node Item(string id, string label, SvgDocument? icon, Action onClick, bool danger = false, bool disabled = false, string? hint = null)
     {
